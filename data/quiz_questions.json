@@ -1,0 +1,167 @@
+{
+  "nombre_questions": 12,
+  "questions": [
+    {
+      "id": "reveil", "angle": "réveil", "principal": "mer", "theme": "Au réveil", "question": "Qu'est-ce qui te réveille le premier matin ?", "type": "duel",
+      "options": [
+        {"titre": "Le bruit des vagues", "effets": [
+          {"critere": "mer", "valeur": 85, "poids": 1, "raison": "Tu dors assez près de la mer pour l'entendre."},
+          {"critere": "culture", "valeur": 35, "poids": 0.3, "raison": "Tu préfères ce réveil à celui d'une vieille église."}]},
+        {"titre": "La cloche d'une vieille église", "effets": [
+          {"critere": "culture", "valeur": 95, "poids": 0.9, "raison": "Une vieille église fait partie des sites historiques."},
+          {"critere": "mer", "valeur": 15, "poids": 0.6, "raison": "Tu préfères ce réveil à celui de la mer."}]}
+      ]
+    },
+    {
+      "id": "soir", "angle": "soirée", "principal": "villes", "theme": "Le soir", "question": "Où finit ta soirée ?", "type": "duel",
+      "options": [
+        {"titre": "Face aux tours illuminées d'une grande ville", "effets": [
+          {"critere": "villes", "valeur": 100, "poids": 1, "raison": "Tu passes la soirée dans une très grande ville."},
+          {"critere": "nature", "valeur": 30, "poids": 0.4, "raison": "Ta soirée se passe loin de la nature."}]},
+        {"titre": "Autour d'un feu de camp, en forêt", "effets": [
+          {"critere": "nature", "valeur": 90, "poids": 0.8, "raison": "Tu passes la soirée en pleine forêt."},
+          {"critere": "villes", "valeur": 5, "poids": 0.8, "raison": "Pour camper en forêt, il faut quitter les grandes villes."}]}
+      ]
+    },
+    {
+      "id": "logement", "angle": "logement", "principal": "prix", "theme": "La nuit", "question": "Où dors-tu ce soir ?", "type": "choix",
+      "options": [
+        {"titre": "Dans une auberge pas chère", "effets": [
+          {"critere": "prix", "valeur": 95, "poids": 0.9, "raison": "Tu cherches à payer peu."}]},
+        {"titre": "Dans une chambre à prix moyen", "effets": [
+          {"critere": "prix", "valeur": 50, "poids": 0.6, "raison": "Tu vises un prix moyen."}]},
+        {"titre": "Dans un bel hôtel avec vue", "effets": [
+          {"critere": "prix", "valeur": 10, "poids": 0.8, "raison": "Tu acceptes de payer pour le confort et la vue."}]}
+      ]
+    },
+    {
+      "id": "repas", "angle": "repas", "principal": "prix", "theme": "À table", "question": "Il est midi, tu as faim.", "type": "choix",
+      "options": [
+        {"titre": "Un plat de rue, mangé debout", "effets": [
+          {"critere": "prix", "valeur": 90, "poids": 0.8, "raison": "Manger dans la rue coûte peu."}]},
+        {"titre": "Une table réservée depuis des semaines", "effets": [
+          {"critere": "prix", "valeur": 10, "poids": 0.8, "raison": "Une table aussi demandée coûte cher."}]}
+      ]
+    },
+    {
+      "id": "trajet", "angle": "durée du vol", "principal": "distance", "theme": "Le vol", "question": "Combien d'heures de vol pour arriver ?", "type": "choix",
+      "options": [
+        {"titre": "Moins de trois heures", "effets": [
+          {"critere": "distance", "valeur": 5, "poids": 1, "raison": "Tu restes près de Paris."}]},
+        {"titre": "Entre quatre et huit heures", "effets": [
+          {"critere": "distance", "valeur": 45, "poids": 0.6, "raison": "Tu pars à une distance moyenne."}]},
+        {"titre": "Plus de douze heures", "effets": [
+          {"critere": "distance", "valeur": 100, "poids": 1, "raison": "Tu pars à l'autre bout du monde."}]}
+      ]
+    },
+    {
+      "id": "connexion", "angle": "connexion", "principal": "nature", "theme": "La connexion", "question": "Et ton téléphone, pendant ce temps ?", "type": "choix",
+      "options": [
+        {"titre": "Du réseau partout, en pleine ville", "effets": [
+          {"critere": "villes", "valeur": 80, "poids": 0.5, "raison": "Tu es en ville."},
+          {"critere": "nature", "valeur": 30, "poids": 0.3, "raison": "Tu restes loin des grands espaces."}]},
+        {"titre": "Trois jours sans réseau", "effets": [
+          {"critere": "nature", "valeur": 95, "poids": 0.9, "raison": "Tu pars dans un endroit isolé."},
+          {"critere": "villes", "valeur": 10, "poids": 0.3, "raison": "Les grandes villes sont loin."}]}
+      ]
+    },
+    {
+      "id": "souvenir", "angle": "souvenir", "principal": "culture", "theme": "Le souvenir", "question": "Qu'est-ce que tu glisses dans ta valise ?", "type": "choix",
+      "options": [
+        {"titre": "Une carte postale d'un vieux monument", "effets": [
+          {"critere": "culture", "valeur": 90, "poids": 0.8, "raison": "Tu gardes la trace d'un site historique."}]},
+        {"titre": "Un galet ramassé au bord de la mer", "effets": [
+          {"critere": "mer", "valeur": 80, "poids": 0.6, "raison": "Tu as passé du temps sur la côte."}]},
+        {"titre": "Une pierre trouvée sur un sentier", "effets": [
+          {"critere": "nature", "valeur": 85, "poids": 0.7, "raison": "Tu l'as ramassée en marchant dans la nature."}]}
+      ]
+    },
+    {
+      "id": "photo", "angle": "photo", "principal": "villes", "theme": "La photo", "question": "Quelle photo montres-tu au retour ?", "type": "duel",
+      "options": [
+        {"titre": "Des ruines au coucher du soleil", "effets": [
+          {"critere": "culture", "valeur": 100, "poids": 0.8, "raison": "Tu retiens un site historique."}]},
+        {"titre": "Une ville vue du ciel, la nuit", "effets": [
+          {"critere": "villes", "valeur": 100, "poids": 0.8, "raison": "Tu retiens une grande ville."}]},
+        {"titre": "Un paysage sans personne", "effets": [
+          {"critere": "nature", "valeur": 100, "poids": 0.8, "raison": "Tu retiens un grand espace naturel."},
+          {"critere": "villes", "valeur": 10, "poids": 0.4, "raison": "Personne à l'horizon : tu es loin des grandes villes."}]}
+      ]
+    },
+    {
+      "id": "marche", "angle": "marche", "principal": "nature", "theme": "L'après-midi", "question": "Tes chaussures sont lacées. Tu pars…", "type": "duel",
+      "options": [
+        {"titre": "Sur un sentier de crête", "effets": [
+          {"critere": "nature", "valeur": 90, "poids": 0.9, "raison": "Le sentier passe en pleine nature."},
+          {"critere": "culture", "valeur": 25, "poids": 0.3, "raison": "Tu laisses le château de côté."}]},
+        {"titre": "Dans les ruines d'un vieux château", "effets": [
+          {"critere": "culture", "valeur": 90, "poids": 0.8, "raison": "Tu visites un site ancien."},
+          {"critere": "nature", "valeur": 30, "poids": 0.4, "raison": "Tu laisses le sentier de côté."}]}
+      ]
+    },
+    {
+      "id": "chaleur", "angle": "chaleur", "principal": "mer", "theme": "La chaleur", "question": "Il fait 35 degrés à l'ombre.", "type": "duel",
+      "options": [
+        {"titre": "Tu sautes dans la mer", "effets": [
+          {"critere": "mer", "valeur": 90, "poids": 0.9, "raison": "Tu veux une mer chaude à portée."}]},
+        {"titre": "Tu te mets au frais dans une vieille église", "effets": [
+          {"critere": "culture", "valeur": 80, "poids": 0.4, "raison": "Tu passes ce moment dans un site ancien."},
+          {"critere": "mer", "valeur": 5, "poids": 0.8, "raison": "Tu ne cherches pas la mer."}]}
+      ]
+    },
+    {
+      "id": "taxi", "angle": "taxi", "principal": "prix", "theme": "Le taxi", "question": "Sur place, une course en taxi coûte…", "type": "choix",
+      "options": [
+        {"titre": "Presque rien", "effets": [
+          {"critere": "prix", "valeur": 100, "poids": 1, "raison": "Sur place, tout coûte peu."}]},
+        {"titre": "Très cher", "effets": [
+          {"critere": "prix", "valeur": 10, "poids": 1, "raison": "Sur place, tout coûte cher."}]}
+      ]
+    },
+    {
+      "id": "retour", "angle": "retour", "principal": "distance", "theme": "Le retour", "question": "Tu dois rentrer à Paris en urgence.", "type": "choix",
+      "options": [
+        {"titre": "Tu y es le soir même", "effets": [
+          {"critere": "distance", "valeur": 8, "poids": 0.8, "raison": "Tu n'es pas loin de Paris."}]},
+        {"titre": "Tu y es le lendemain", "effets": [
+          {"critere": "distance", "valeur": 30, "poids": 0.7, "raison": "Tu restes assez près de Paris."}]},
+        {"titre": "Il te faut plus d'une journée", "effets": [
+          {"critere": "distance", "valeur": 95, "poids": 0.8, "raison": "Tu es très loin de Paris."}]}
+      ]
+    },
+    {
+      "id": "deplacement", "angle": "déplacement", "principal": "villes", "theme": "Sur place", "question": "Pour te déplacer, ce sera…", "type": "choix",
+      "options": [
+        {"titre": "Un métro bondé à l'heure de pointe", "effets": [
+          {"critere": "villes", "valeur": 90, "poids": 0.7, "raison": "Un métro bondé suppose une très grande ville."},
+          {"critere": "nature", "valeur": 20, "poids": 0.2, "raison": "Tu passes tes journées loin de la nature."}]},
+        {"titre": "À pied, dans une petite ville", "effets": [
+          {"critere": "villes", "valeur": 30, "poids": 0.6, "raison": "Tu restes dans une petite ville."}]},
+        {"titre": "À vélo, sur une route déserte", "effets": [
+          {"critere": "villes", "valeur": 5, "poids": 0.7, "raison": "Une route déserte est loin des grandes villes."},
+          {"critere": "nature", "valeur": 65, "poids": 0.3, "raison": "Tu roules au milieu des paysages."}]}
+      ]
+    },
+    {
+      "id": "pluie", "angle": "pluie", "principal": "culture", "theme": "La pluie", "question": "Il pleut toute la journée.", "type": "choix",
+      "options": [
+        {"titre": "Tu explores un vieux palais", "effets": [
+          {"critere": "culture", "valeur": 95, "poids": 0.9, "raison": "Tu passes la journée dans un site historique."},
+          {"critere": "nature", "valeur": 35, "poids": 0.2, "raison": "Tu restes à l'intérieur."}]},
+        {"titre": "Tu pars marcher dans la nature quand même", "effets": [
+          {"critere": "nature", "valeur": 80, "poids": 0.5, "raison": "Même sous la pluie, tu veux être dehors."},
+          {"critere": "culture", "valeur": 30, "poids": 0.4, "raison": "Tu laisses le palais de côté."}]}
+      ]
+    },
+    {
+      "id": "carte", "angle": "carte", "principal": "culture", "theme": "La carte", "question": "Sur la carte, ton doigt s'arrête sur…", "type": "choix",
+      "options": [
+        {"titre": "Une cité vieille de mille ans", "effets": [
+          {"critere": "culture", "valeur": 100, "poids": 0.8, "raison": "Tu vises un lieu chargé d'histoire."}]},
+        {"titre": "La plus grande ville du pays", "effets": [
+          {"critere": "villes", "valeur": 85, "poids": 0.5, "raison": "Tu vises une très grande ville."},
+          {"critere": "culture", "valeur": 40, "poids": 0.2, "raison": "Tu passes devant la cité ancienne sans t'arrêter."}]}
+      ]
+    }
+  ]
+}
