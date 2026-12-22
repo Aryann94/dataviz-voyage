@@ -13,7 +13,7 @@ Contrôles bloquants (rien n'est écrit si l'un échoue) :
   - la photo a un auteur, une licence CC BY, CC BY-SA ou CC0, et un format paysage ;
   - sa page ne porte aucun avertissement de droits ni demande de suppression.
 
-Lancement depuis la racine :
+Lancement depuis la racine, puis build_photos.py qui télécharge et réduit les images :
     py scripts/build_quiz_photos.py
 """
 
@@ -40,35 +40,35 @@ LARGEURS = (960, 1280, 1920)     # tailles de vignettes standard de Wikimedia
 HAUTEUR_UTILE = 640              # hauteur minimale de la vignette, pour remplir la carte
 
 COLONNES = ["question", "option", "fichier", "description", "image_url", "auteur", "licence", "page",
-            "date_verification"]
+            "image", "largeur", "hauteur", "date_verification"]    # image, largeur, hauteur : fichiers de build_photos.py
 
 # (question, réponse) : (fichier Commons, ce qu'on voit sur la photo)
 PHOTOS = {
-    ("reveil", 0): ("Waves crashing at the Flat Point Tide Pools, Saba.jpg",
-                    "Des vagues se brisent en écume blanche sur des rochers sombres."),
+    ("reveil", 0): ("Waves at La Corniche.jpg",
+                    "Des vagues se brisent entre des rochers sombres, sous un ciel de fin de journée."),
     ("reveil", 1): ("On bell tower at Rizopolozhensky Monastery in Suzdal.jpg",
                     "Une grande cloche de bronze est suspendue sous la voûte blanche d'un clocher."),
-    ("soir", 0): ("Moon above city's night-lights as a lantern.jpg",
-                  "Des tours illuminées se détachent dans la nuit, sous une pleine lune."),
-    ("soir", 1): ("Campfire in Tulppio.jpg",
-                  "Un petit feu brûle entre des bancs de bois, au milieu d'une forêt de pins."),
+    ("soir", 0): ("Seattle I-5 skyline dllu.jpg",
+                  "Des tours illuminées se détachent dans le soir, au-dessus d'une route où filent les phares."),
+    ("soir", 1): ("Campfire by Lake Tahoe.jpg",
+                  "Un feu brûle entre des pierres, au bord d'un lac entouré de sapins."),
     ("marche", 0): ("Ridge of Veliki Vrh, Karawanks, Slovenia 11.jpg",
                     "Un sentier suit une crête herbeuse, avec des montagnes et de gros nuages au fond."),
-    ("marche", 1): ("Kastelos 1.jpg",
-                    "Les hauts murs de pierre d'un château en ruine dominent des buissons."),
+    ("marche", 1): ("Part of the ruins of Považský hrad in Považská Bystrica District, Slovakia, 2016 June.jpg",
+                    "Un pan de mur d'un château en ruine se dresse dans l'herbe, sous un ciel d'orage."),
     ("chaleur", 0): ("Sea-1019222.jpg",
                      "Des silhouettes sur un rocher en pleine mer, dont une qui saute dans l'eau."),
     ("chaleur", 1): ("Romanesque church. - panoramio.jpg",
                      "La nef sombre d'une église de pierre, sous un plafond de bois."),
-    ("photo", 0): ("Sunset at Grobiņa Castle ruins.jpg",
-                   "Les murs percés d'une ruine prennent la lumière dorée du soir, entre de grands arbres."),
+    ("photo", 0): ("Ruine Aggstein 20211024.jpg",
+                   "Les murs d'une ruine et une forêt d'automne prennent une lumière dorée, au-dessus d'un fleuve."),
     ("photo", 1): ("Aerial View of a city in night.jpg",
                    "Les lumières d'une ville s'étendent dans la nuit, vues d'avion."),
-    ("photo", 2): ("Landscape of upper Tyedalen, 2011 August.jpg",
-                   "Un plateau d'herbe et de rochers s'étend sous un ciel gris, sans personne ni maison."),
+    ("photo", 2): ("Stuor Dáhtá lake along the Kungsleden trail during golden hour in Kvikkjokk-Kabla fjällurskog (DSCF2557).jpg",
+                   "Un lac immobile reflète le ciel et des montagnes enneigées, sans personne ni maison."),
 }
 # La page Commons donne parfois un lien à la place d'un nom lisible.
-AUTEURS_AFFICHES = {"Sea-1019222.jpg": "slavikfi (Pixabay)"}
+AUTEURS_AFFICHES = {"Sea-1019222.jpg": "slavikfi (Pixabay)", "Campfire by Lake Tahoe.jpg": "ElijahBizcor"}
 
 
 def appeler(**parametres):
@@ -141,7 +141,7 @@ def main():
             "image_url": url_image(titre[len("File:"):], largeur=largeur_vignette(info["width"], info["height"])),
             "auteur": auteur, "licence": licence,
             "page": f"https://commons.wikimedia.org/w/index.php?title={titre_url}&oldid={page['revisions'][0]['revid']}",
-            "date_verification": aujourd_hui,
+            "image": f"{question}-{option}", "date_verification": aujourd_hui,
         })
     if erreurs:
         sys.exit("Contrôles échoués, rien n'a été écrit :\n  - " + "\n  - ".join(erreurs))

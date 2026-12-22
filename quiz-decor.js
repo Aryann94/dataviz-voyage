@@ -1,0 +1,281 @@
+// ===== Décor du quiz : l'espace, et la Terre qui se rapproche à chaque réponse =====
+// Un seul dessin (canvas) : étoiles, traits de chute et globe, avec les 41 pays du quiz allumés.
+import * as d3 from 'd3';
+
+// ----- Réglages -----
+const CIELS   = 13;                    // --alt-0 à --alt-12 dans variables.css : un ciel par question, plus le départ
+const JOUR    = 8;                     // à partir de ce ciel, le texte passe de crème à encre
+const ETOILES = 170;
+const BRILLANTES = 9;                  // grandes étoiles à quatre branches
+const TOUR    = 3.2;                   // la Terre tourne de 3,2 degrés par seconde
+const PENCHE  = -8;
+const OMBRES  = [[0.2, -0.16], [0.4, -0.32]];   // deux croissants d'ombre à bord net, comme les deux bandes grises des lettres
+const HAUTEUR_PAYS = 48;               // à la fin, le pays gagnant est à 48 degrés au-dessus du centre du globe
+// Place du globe (centre et rayon) pour un écran de W par H. n : numéro de la question
+const PLACES = {
+  depart:   (W, H) => (W < 760 ? { x: 0.62 * W, y: 0.86 * H, r: 0.62 * W } : { x: 0.765 * W, y: 0.55 * H, r: Math.min(0.28 * W, 0.42 * H) }),
+  question: (W, H, n) => {             // un dôme sous les cartes : plus haut et plus grand à chaque réponse
+    const k = (n - 1) / 11, r = entre(0.46, 0.62, k) * Math.max(W, 1.1 * H);
+    return { x: W / 2, y: entre(0.6, 0.42, k) * H + r, r };
+  },
+  arrivee:  (W, H) => (W < 760 ? { x: 0.5 * W, y: 0.8 * H, r: 0.42 * W } : { x: 0.74 * W, y: 0.52 * H, r: Math.min(0.24 * W, 0.4 * H) }),
+  fin:      (W, H) => { const r = Math.max(0.36 * W, 0.44 * H); return { x: W / 2, y: 0.56 * H + r, r }; },
+};
+
+const borne = v => Math.min(1, Math.max(0, v));
+const entre = (a, b, k) => a + (b - a) * k;
+const hasard = n => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };   // toujours le même ciel, sans motif visible
+
+export function creerDecor(page, terre) {
+  const calme = !window.gsap || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const cree = (balise, classe, parent) => {
+    const e = Object.assign(document.createElement(balise), { className: classe });
+    parent.append(e);
+    return e;
+  };
+  const racine = document.createElement('div');
+  racine.className = 'decor';
+  racine.setAttribute('aria-hidden', 'true');
+  page.prepend(racine);
+  const canvas = cree('canvas', 'decor-ciel', racine);
+  const g = canvas.getContext('2d');
+  const etiquette = cree('span', 'decor-nom', racine);          // le pays sous la souris
+  const epingle = cree('span', 'decor-nom decor-nom--fin', racine);   // le pays gagnant, à la fin
+
+  const style = getComputedStyle(document.documentElement);
+  const teinte = nom => style.getPropertyValue(nom).trim();
+  const ciels = Array.from({ length: CIELS }, (_, i) => teinte(`--alt-${i}`));
+  const T = { mer: teinte('--globe-sea'), terre: teinte('--globe-land'), pays: teinte('--globe-lit'), survol: teinte('--key-white'), choisi: teinte('--data-country'), encre: teinte('--ink'), creme: teinte('--cream') };
+
+  // ----- La Terre -----
+  const quiz = terre.features.filter(f => f.properties.iso3);
+  const reste = { type: 'FeatureCollection', features: terre.features.filter(f => !f.properties.iso3) };
+  const allumes = { type: 'FeatureCollection', features: quiz };
+  const projection = d3.geoOrthographic().clipAngle(90).precision(0.6);
+  const trace = d3.geoPath(projection, g);
+  const pays = iso3 => quiz.find(f => f.properties.iso3 === iso3);
+  // Centre du plus grand morceau : la France sans la Guyane, les États-Unis sans l'Alaska
+  function centre(iso3) {
+    const { type, coordinates } = pays(iso3).geometry;
+    const morceaux = (type === 'Polygon' ? [coordinates] : coordinates).map(c => ({ type: 'Polygon', coordinates: c }));
+    return d3.geoCentroid(morceaux.reduce((a, b) => (d3.geoArea(b) > d3.geoArea(a) ? b : a)));
+  }
+
+  // ----- État -----
+  const etat = { x: 0, y: 0, r: 0, trajet: 1, lon: -10, phi: -18, vitesse: 0 };
+  let cible = ['depart', 0], origine = { x: 0, y: 0, r: 0 }, W = 0, H = 0, animation = null;
+  let derive = 0, elan = 0, trajet = 0, temps = 0, dernier = 0;
+  let approche = 1;                      // fin de la page : 0 = la Terre est encore basse et tournée, 1 = le pays est devant nous
+  let fixe = false, nuit = true, visible = true, survol = -1, actif = null, lieu = null;
+  let mx = 0, my = 0, sx = 0, sy = 0, prise = null;
+
+  const etoiles = Array.from({ length: ETOILES }, (_, i) => ({ x: hasard(i), y: hasard(i + 500), z: 0.25 + 0.75 * hasard(i + 900), phase: i * 2.4 }));
+  etoiles.slice(0, BRILLANTES).forEach((e, i) => { e.branche = 7 + (i * 5) % 9; });
+
+  const place = () => PLACES[cible[0]](W, H, cible[1]);
+  // Le dessin suit toujours la taille de sa boîte. Vérifié à chaque image : un globe étiré est impossible.
+  function mesurer() {
+    const w = racine.clientWidth, h = racine.clientHeight;
+    if (!w || !h || (w === W && h === H)) return;
+    W = w; H = h;
+    const dpr = Math.min(devicePixelRatio || 1, 1.75);
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  // La place est recalculée à chaque image : si la fenêtre change pendant un trajet, le globe continue vers le bon endroit
+  function placer() {
+    const but = place(), k = etat.trajet;
+    for (const c of ['x', 'y', 'r']) etat[c] = entre(origine[c], but[c], k);
+  }
+
+  const rond = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 2 * Math.PI); };
+  function dessinerTerre() {
+    const { r } = etat, loin = cible[0] === 'fin' ? 1 - approche : 0, x = etat.x + sx * 10, y = etat.y + sy * 10 + loin * H * 0.22;
+    if (!r || y - r > H) return;
+    const trait = Math.min(6, Math.max(2.5, r * 0.009));
+    projection.translate([x, y]).scale(r).rotate([etat.lon + derive - 150 * loin + (fixe && !calme ? 4 * Math.sin(temps * 0.4) : 0), etat.phi, PENCHE]);
+    g.fillStyle = T.encre;                                       // relief : la même extrusion que les lettres
+    const ombre = Math.min(r * 0.05, 34);
+    for (let k = 0; k <= 6; k++) { rond(x - ombre * 0.5 * k / 6, y + ombre * k / 6, r + trait); g.fill(); }
+    g.save();
+    rond(x, y, r); g.fillStyle = T.mer; g.fill(); g.clip();
+    g.beginPath(); trace(reste); g.fillStyle = T.terre; g.fill();
+    g.beginPath(); trace(allumes); g.fillStyle = T.pays; g.fill();
+    g.strokeStyle = T.encre; g.lineWidth = Math.min(2, Math.max(1, r / 420)); g.lineJoin = 'round'; g.stroke();
+    if (survol >= 0) { g.beginPath(); trace(quiz[survol]); g.fillStyle = T.survol; g.fill(); g.stroke(); }
+    if (actif) { g.beginPath(); trace(actif); g.fillStyle = T.choisi; g.fill(); g.lineWidth *= 1.6; g.stroke(); }
+    g.fillStyle = 'rgba(13, 13, 51, .26)';
+    for (const [dx, dy] of OMBRES) {
+      g.beginPath(); g.rect(x - r, y - r, 2 * r, 2 * r); g.arc(x + r * dx, y + r * dy, r * 1.12, 0, 2 * Math.PI, true); g.fill('evenodd');
+    }
+    g.restore();
+    if (lieu && cible[0] === 'fin') {                            // l'étiquette reste posée sur le pays
+      const p = projection(lieu);
+      epingle.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) translate(-50%, calc(-100% - 20px))`;
+      rond(p[0], p[1], 5); g.fillStyle = T.creme; g.fill(); g.strokeStyle = T.encre; g.lineWidth = 2.5; g.stroke();
+    }
+  }
+
+  // Étoiles rondes, qui scintillent sur place. Avec la vitesse elles s'étirent et deviennent les traits de la chute.
+  function dessinerEtoiles() {
+    const v = Math.abs(etat.vitesse), points = nuit ? 1 : 0.4;
+    g.strokeStyle = g.fillStyle = nuit ? T.creme : T.encre;
+    g.lineCap = 'round';
+    for (const e of etoiles) {
+      const x = e.x * W + sx * 14 * e.z, y = ((((e.y - trajet * e.z) % 1.3) + 1.3) % 1.3 - 0.15) * H;
+      const long = v * e.z * H * 0.26, taille = 0.7 + 1.1 * e.z;
+      g.globalAlpha = points * (0.35 + 0.65 * e.z) * (long > 2 || calme ? 1 : 0.8 + 0.2 * Math.sin(temps * 1.3 + e.phase));
+      if (long > 2) { g.lineWidth = 2 * taille; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + long); g.stroke(); }
+      else if (e.branche) {
+        const a = e.branche * (calme ? 1 : 0.88 + 0.12 * Math.sin(temps + e.phase));
+        g.beginPath(); g.moveTo(x, y - a);
+        for (const [px, py] of [[a, 0], [0, a], [-a, 0], [0, -a]]) g.quadraticCurveTo(x, y, x + px, y + py);
+        g.fill();
+      } else { rond(x, y, taille); g.fill(); }
+    }
+    g.globalAlpha = 1;
+  }
+
+  function image(ms) {
+    const dt = Math.min(0.05, (ms - dernier) / 1000 || 0);
+    dernier = ms;
+    if (page.hidden) return;
+    mesurer();
+    if (!W) return;
+    placer();
+    temps += dt;
+    sx += (mx - sx) * (1 - Math.exp(-dt * 5)); sy += (my - sy) * (1 - Math.exp(-dt * 5));
+    trajet += etat.vitesse * dt * 2.1;
+    if (!calme && !prise) { derive += (fixe ? 0 : dt * TOUR) + elan * dt; elan *= Math.exp(-dt * 2.2); }
+    g.clearRect(0, 0, W, H);
+    dessinerEtoiles();
+    dessinerTerre();
+  }
+  let boucle = 0;
+  const tourner = ms => { image(ms); boucle = requestAnimationFrame(tourner); };
+  new IntersectionObserver(liste => {      // hors de l'écran ou page cachée : plus aucun calcul
+    visible = liste.at(-1).isIntersecting;
+    if (visible && !boucle) boucle = requestAnimationFrame(tourner);
+    else if (!visible) { cancelAnimationFrame(boucle); boucle = 0; }
+  }).observe(racine);
+
+  // ----- Souris : parallaxe, nom des pays, et la Terre que l'on fait tourner -----
+  const sousSouris = ev => {
+    const r = racine.getBoundingClientRect();
+    return [ev.clientX - r.left, ev.clientY - r.top];
+  };
+  const surTerre = (ev, x, y) => cible[0] !== 'arrivee' && y >= 0 && y <= H && Math.hypot(x - etat.x, y - etat.y) < etat.r && !ev.target.closest('a, button, [role="slider"]');
+  const oublier = () => { survol = -1; etiquette.classList.remove('vu'); page.classList.remove('sur-terre'); };
+  page.addEventListener('pointermove', ev => {
+    if (ev.pointerType === 'touch' && !prise) return;
+    mx = ev.clientX / innerWidth * 2 - 1; my = ev.clientY / innerHeight * 2 - 1;
+    if (prise) {
+      derive = prise.derive + (ev.clientX - prise.x) * 57.3 / etat.r;
+      elan = 0.7 * elan + 0.3 * (ev.clientX - prise.dernier) * 57.3 / etat.r * 60;
+      prise.dernier = ev.clientX;
+      return;
+    }
+    if (!visible) return;
+    const [x, y] = sousSouris(ev);
+    if (!surTerre(ev, x, y)) { oublier(); return; }
+    page.classList.add('sur-terre');
+    const point = projection.invert([x, y]);
+    survol = point ? quiz.findIndex(f => d3.geoContains(f, point)) : -1;
+    etiquette.classList.toggle('vu', survol >= 0);
+    if (survol >= 0) {
+      etiquette.textContent = quiz[survol].properties.nom;
+      etiquette.style.transform = `translate(${x + 16}px, ${y - 48}px)`;
+    }
+  }, { passive: true });
+  page.addEventListener('pointerdown', ev => {
+    const [x, y] = sousSouris(ev);
+    if (ev.button || !visible || !surTerre(ev, x, y)) return;
+    if (ev.pointerType === 'mouse') ev.preventDefault();      // sinon le navigateur sélectionne du texte pendant le geste
+    prise = { x: ev.clientX, dernier: ev.clientX, derive };
+    elan = 0;
+    oublier();
+    page.classList.add('tient-terre');
+  });
+  const lacher = () => { prise = null; page.classList.remove('tient-terre'); };
+  addEventListener('pointerup', lacher);
+  addEventListener('pointercancel', lacher);
+
+  // ----- Commandes -----
+  function ciel(n, duree) {
+    nuit = n < JOUR;
+    page.classList.toggle('est-nuit', nuit);
+    window.gsap?.killTweensOf(page, 'backgroundColor');
+    if (calme || !duree) page.style.backgroundColor = ciels[n];
+    else gsap.to(page, { backgroundColor: ciels[n], duration: duree, ease: 'power2.inOut' });
+  }
+  function aller(nom, n, { duree = 1.15, vitesse = 0, tour = 0, lon, phi = 30, pose = duree } = {}) {
+    animation?.kill();
+    mesurer();
+    oublier();
+    cible = [nom, n];
+    etat.lon += derive; derive = 0;
+    origine = { x: etat.x, y: etat.y, r: etat.r };
+    etat.trajet = 1;
+    const but = { phi, lon: lon === undefined ? etat.lon + tour : lon };
+    if (calme || !duree) { Object.assign(etat, but, { vitesse: 0 }); return; }
+    if (origine.r) etat.trajet = 0;
+    animation = gsap.timeline()
+      .to(etat, { lon: but.lon, phi, duration: duree, ease: 'power3.inOut' }, 0)
+      .to(etat, { trajet: 1, duration: pose, ease: 'power3.inOut' }, 0)
+      .to(etat, { vitesse, duration: duree * 0.4, ease: 'power2.in' }, 0)
+      .to(etat, { vitesse: 0, duration: duree * 0.6, ease: 'power2.out' }, duree * 0.4);
+  }
+  function pleinEcran() {                 // le décor derrière tout l'écran (départ, questions, arrivée)
+    racine.classList.remove('decor--fin');
+    if (racine.parentElement !== page) page.prepend(racine);
+    fixe = false; actif = lieu = null; approche = 1;
+    epingle.classList.remove('posee');
+  }
+  return {
+    depart(duree = 0) {
+      pleinEcran();
+      ciel(0, duree);
+      aller('depart', 0, { duree, phi: -18, vitesse: duree ? -1 : 0 });
+    },
+    question(n, sens = 1) {               // chaque réponse fait tourner la Terre et la rapproche
+      ciel(n, 0.9);
+      aller('question', n, { vitesse: sens, tour: 55 * sens });
+    },
+    arrivee(iso3, duree) {                // la Terre tourne deux fois et s'arrête sur le pays gagnant
+      ciel(CIELS - 1, 0.9);
+      fixe = true;
+      const [lo, la] = centre(iso3), ici = etat.lon + derive;
+      let lon = -lo;
+      while (lon < ici + 540) lon += 360;
+      aller('arrivee', 0, { duree, phi: -la, lon, pose: 1 });
+    },
+    allumer(iso3) { actif = pays(iso3); },
+    fin(parent, iso3) {                   // le bas de la page de résultat a son propre ciel
+      ciel(CIELS - 1, 0);
+      racine.classList.add('decor--fin');
+      parent.prepend(racine);
+      nuit = true; fixe = true; actif = pays(iso3); lieu = centre(iso3);
+      epingle.textContent = actif.properties.nom;
+      aller('fin', 0, { duree: 0, lon: -lieu[0], phi: HAUTEUR_PAYS - lieu[1] });
+    },
+    approcher(k) {                        // suit le défilement ; l'étiquette se pose quand le pays est là
+      approche = k;
+      epingle.classList.toggle('posee', k > 0.93);
+    },
+    double() {                            // une copie du ciel et de la Terre, tels qu'ils sont à l'écran : elle reste en place quand ce décor part en bas de la page de résultat
+      const boite = Object.assign(document.createElement('div'), { className: 'decor decor--double' });
+      const monte = borne((etat.y + etat.r * 1.06 + 16 - H) / H) * H, haut = Math.min(monte, Math.max(0, etat.y - etat.r - 16));   // Terre coupée par le bas de l'écran : copiée plus haut, puis reposée à sa place
+      const copier = (dessin, haut = 0) => {
+        g.clearRect(0, 0, W, H);
+        g.save(); g.translate(0, -haut); dessin(); g.restore();
+        const c = cree('canvas', 'decor-ciel', boite);
+        c.width = canvas.width; c.height = canvas.height;
+        c.style.width = `${W}px`; c.style.height = `${H}px`; c.style.top = `${haut}px`;
+        c.getContext('2d').drawImage(canvas, 0, 0);
+        return c;
+      };
+      return { boite, etoiles: copier(dessinerEtoiles), globe: copier(dessinerTerre, haut), x: etat.x, y: etat.y, haut };
+    },
+    nommer(noms) { quiz.forEach(f => { f.properties.nom = noms.get(f.properties.iso3); }); },
+  };
+}

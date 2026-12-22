@@ -21,3 +21,6 @@ data/raw/unesco_fiches/
 
 # Classeur Excel généré : il est livré dans le ZIP du téléchargement
 data/telechargement/*.xlsx
+
+# Témoins de build_photos.py : disent de quel fichier vient chaque image, pour ne refaire que les changements
+img/photos/*.txt

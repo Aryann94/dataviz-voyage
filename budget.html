@@ -18,6 +18,7 @@
   }
 }
 </script>
+<link rel="stylesheet" href="variables.css">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="quiz.css">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&display=swap" rel="stylesheet">
@@ -26,15 +27,12 @@
   <!-- Menu commun à toutes les pages : il reste en place pendant les transitions -->
   <nav class="menu" aria-label="Pages du site">
     <a href="index.html"><img src="img/logo.svg" alt="" width="20" height="20"><span>Accueil</span></a>
-    <a href="destinations.html">Pays</a>
-    <a href="passeports.html">Passeports</a>
-    <a href="budget.html">Budget</a>
+    <a href="destinations.html"><span>Pays</span></a>
+    <a href="passeports.html"><span>Passeports</span></a>
+    <a href="budget.html"><span>Budget</span></a>
   </nav>
 
   <div class="page page-quiz">
-  <header class="quiz-entete">
-    <a class="quiz-marque" href="index.html"><img src="img/logo.svg" alt="" width="24" height="24">Périple</a>
-  </header>
   <main class="quiz">
     <section class="intro">
       <p class="etiquette">Budget · 40 pays</p>
@@ -53,6 +51,7 @@
   <script src="sound.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.15/dist/gsap.min.js"></script>
   <script src="buttons.js"></script>
+  <script src="menu.js"></script>
   <script src="navigation.js"></script>
 </body>
 </html>

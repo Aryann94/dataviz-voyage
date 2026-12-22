@@ -133,6 +133,7 @@ const Pages = (() => {
     document.querySelectorAll('.menu a').forEach(a => {
       if (cle(a.href) === nom) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
+    window.Menu?.suivre();
   }
 
   // ----- Clavier : à chaque arrivée, Tab repart du haut (menu, page, son), comme sur une page rechargée -----
@@ -155,6 +156,7 @@ const Pages = (() => {
     avant.inert = true;                                // la page quittée ne répond plus (et ne touche plus à l'adresse)
     avant.dataset.y = scrollY;
     marquer(nom);                                      // réponse immédiate au clic
+    window.Menu?.plier(1600);
     if (historique) {
       avant.dataset.adresse = location.href;
       url = pages.get(nom)?.dataset.adresse || url;    // une page déjà vue retrouve son adresse (le résultat du quiz, par exemple)
@@ -163,8 +165,10 @@ const Pages = (() => {
     try {
       const page = await monter(nom);
       const y = retour ? +(page.dataset.y || 0) : 0;
+      avant.dispatchEvent(new Event('page:sortie'));   // la page quittée arrête son défilement doux et ses scènes
       if (avant === pages.get('index.html')) window.Scroll?.pause();
       racine.classList.add('en-transition');
+      racine.classList.remove('menu-replie');
       page.inert = true;
       page.classList.add('page--entre');
       page.style.clipPath = 'polygon(0 0,0 0,0 0)';
@@ -209,6 +213,7 @@ const Pages = (() => {
       document.title = page.dataset.titre;
       scrollTo(0, y);
       if (accueil) window.Scroll?.reprendre(y);
+      page.dispatchEvent(new Event('page:prete'));     // elle est seule à l'écran, à sa place et à sa hauteur
       auDebut();
     } catch (e) {
       console.warn('Navigation : chargement classique', e);
@@ -247,7 +252,16 @@ const Pages = (() => {
     if (occupe && [' ', 'PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.key)) e.preventDefault();
   }, true);
 
+  // Le menu se replie quand on descend et revient quand on remonte. L'accueil le garde toujours : on y défile dans une seule scène.
+  let hauteur = 0;
+  addEventListener('scroll', () => {
+    if (occupe || Math.abs(scrollY - hauteur) < 8) return;
+    racine.classList.toggle('menu-replie', actuelle !== pages.get('index.html') && scrollY > hauteur && scrollY > 120);
+    hauteur = scrollY;
+  }, { passive: true });
+
   marquer(cle(location.href));
+  if (cle(location.href) !== 'index.html') window.Menu?.plier(1800);
   if (cle(location.href) !== 'index.html') window.Sound?.set(0, 0, 1);
   return { aller, auDebut, get occupe() { return occupe; } };
 })();

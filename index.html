@@ -20,6 +20,7 @@
   }
 }
 </script>
+<link rel="stylesheet" href="variables.css">
 <link rel="stylesheet" href="style.css">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lenis@1/dist/lenis.css">
@@ -28,9 +29,9 @@
   <!-- Menu commun à toutes les pages : il reste en place pendant les transitions -->
   <nav class="menu" aria-label="Pages du site">
     <a href="index.html"><img src="img/logo.svg" alt="" width="20" height="20"><span>Accueil</span></a>
-    <a href="destinations.html">Pays</a>
-    <a href="passeports.html">Passeports</a>
-    <a href="budget.html">Budget</a>
+    <a href="destinations.html"><span>Pays</span></a>
+    <a href="passeports.html"><span>Passeports</span></a>
+    <a href="budget.html"><span>Budget</span></a>
   </nav>
 
   <div class="page page-accueil">
@@ -88,6 +89,7 @@
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.15/dist/ScrollTrigger.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/lenis@1/dist/lenis.min.js"></script>
   <script src="buttons.js"></script>
+  <script src="menu.js"></script>
   <script src="scroll.js"></script>
   <script src="hero.js"></script>
   <script src="navigation.js"></script>

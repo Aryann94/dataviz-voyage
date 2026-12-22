@@ -2,20 +2,22 @@
 @font-face { font-family: 'Evori'; src: url('fonts/Evori.ttf'); font-display: swap; }
 /* Bricolage Grotesque : chargée depuis Google Fonts dans index.html */
 
-/* ===== Couleurs ===== */
-:root {
-  --ink:        #0D0D33;   /* encre : contours, textes */
-  --cream:      #FFF7E6;   /* remplissage clair */
-  --sky-top:    #FFF2D9;
-  --sky-mid:    #FFF6E3;
-  --sky-bottom: #FFF9E5;
-}
+/* Couleurs, espacements, typographie : variables.css */
 
 /* ===== Page ===== */
 ::selection { background: #E8D9B5; color: var(--ink); }   /* sable et encre : contraste élevé */
 html, body { margin: 0; min-height: 100%; }
 html { overflow-y: scroll; }                            /* barre toujours présente : rien ne bouge quand le site s'ouvre */
-body { font-family: 'Bricolage Grotesque', system-ui, sans-serif; color: var(--ink); }
+/* À la souris, un repère fin remplace la barre. Sans rien à faire défiler, son animation est inactive et il reste invisible. */
+@supports (animation-timeline: scroll()) {
+  @media (hover: hover) and (pointer: fine) {
+    html { scrollbar-width: none; }
+    body::after { content: ''; position: fixed; z-index: 1090; right: 4px; top: 4px; width: 8px; height: 72px; box-sizing: border-box; pointer-events: none; background: var(--key); border: 1px solid var(--key-edge); border-radius: 8px; opacity: 0; animation: repere linear both; animation-timeline: scroll(root block); }
+    html:has(.page-quiz:not([hidden]):is([data-ecran="depart"], [data-ecran="question"], [data-ecran="arrivee"])) body::after { display: none; }   /* ces écrans tiennent dans la fenêtre */
+    @keyframes repere { from { opacity: 1; transform: none; } to { opacity: 1; transform: translateY(calc(100vh - 80px)); } }
+  }
+}
+body { font-family: var(--font-text); color: var(--ink); }
 body::before {                                          /* ciel fixe : marche aussi sur iPhone */
   content: ''; position: fixed; inset: 0; z-index: -1;
   background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 55%, var(--sky-bottom) 100%);
@@ -32,27 +34,50 @@ body::before {                                          /* ciel fixe : marche au
 .trans-voile { z-index: 970; clip-path: none; overflow: hidden; opacity: 0; background: rgba(143, 134, 118, .55); }   /* le ton moyen du paysage */
 .trans-voile i { position: absolute; top: 0; width: 2px; height: 22vh; background: var(--cream); transform: translateY(115vh); }   /* trait uni : un dégradé ici bloque l'écran 0,25 s la première fois */
 .trans-encre { background: var(--ink); }
-.trans-sable { background: #CFC6B5; }                    /* la bande d'ombre des lettres du titre */
+.trans-sable { background: var(--sand); }                    /* la bande d'ombre des lettres du titre */
 .en-transition body { overflow: clip; }
 
 .menu {
   position: fixed; left: 50%; top: 3vh; z-index: 1100; translate: -50% 0; box-sizing: border-box;
   display: flex; align-items: stretch; gap: 2px; padding: 5px 5px 13px;
-  font: 700 .95rem/1 'Bricolage Grotesque', system-ui, sans-serif;
-  background: #FFF3DD; border: 1px solid #201F1C; border-radius: 8px;
-  box-shadow: inset 0 -4px 0 #201F1C, inset 0 -8px 0 #807A6F;      /* même relief que les boutons */
-  transition: opacity .5s, visibility .5s;
+  font: 700 var(--t-menu)/1 var(--font-text);
+  background: var(--key); border: 1px solid var(--key-edge); border-radius: var(--r-s);
+  box-shadow: var(--relief);      /* même relief que les boutons */
+  transition: opacity .5s, visibility .5s, top .5s var(--ease), bottom .5s var(--ease);   /* pas translate : GSAP s'en sert pour l'arrivée du menu */
 }
-.menu a { display: flex; flex: none; box-sizing: border-box; white-space: nowrap; align-items: center; gap: 6px; padding: 8px 12px; color: #201F1C; border-radius: 5px; text-decoration: none; transition: background .15s; }
-.menu a:hover { background: #F3DFB8; }
-.menu a[aria-current] { color: var(--cream); background: var(--ink); }
-.menu a[aria-current] img { filter: invert(1); }
+.menu a { display: flex; flex: none; box-sizing: border-box; white-space: nowrap; align-items: center; gap: 6px; padding: 8px 12px; color: var(--key-edge); border-radius: 5px; text-decoration: none; transition: background .15s; }
+.menu a:hover { background: var(--sand-light); }
+.menu a[aria-current] { background: var(--dawn); }
 .menu a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .is-loading .menu, .is-arriving .menu { opacity: 0; visibility: hidden; }
+.menu-replie .menu:not(:focus-within) { top: -96px; }   /* on descend dans la page : il laisse la place, et revient dès qu'on remonte */
+/* Au repos, le menu tient en quatre gouttes, une par page. Au survol et au clavier elles fusionnent en une barre : menu.js dessine
+   la forme et donne --m (0 = gouttes, 1 = barre). Un écran tactile n'a pas de survol : le menu y reste ouvert, sans ce dessin. */
+@media (hover: hover) and (pointer: fine) and (min-width: 761px) {
+  .menu { height: 56px; align-items: center; }
+  .menu a { height: 36px; }
+  .menu--liquide { gap: calc(12px - 10px * var(--m)); background: none; border-color: transparent; box-shadow: none; }
+  .menu--liquide::before { content: ''; position: absolute; inset: -16px -32px; z-index: -2; }     /* zone de survol plus large que les gouttes */
+  .menu-forme { position: absolute; z-index: -1; left: 50%; top: 23px; width: 1px; height: 1px; overflow: visible; pointer-events: none; }   /* l'origine du dessin est au centre des gouttes */
+  .menu-bord { fill: var(--key-edge); stroke: var(--key-edge); stroke-width: calc(4px - 2px * var(--m)); stroke-linejoin: round; }
+  .menu-tranche { fill: var(--key-shade); }
+  .menu-dessus { fill: var(--key); }
+  .menu-actif { fill: var(--dawn); }
+  .menu--liquide a { justify-content: center; overflow: clip; height: calc(10px + 26px * var(--m)); padding: 0 calc(12px * var(--m)); border-radius: calc(5px + 13px * (1 - var(--m))); }
+  .menu--liquide a:hover { background: color-mix(in srgb, var(--sand-light) calc(clamp(0, 5 * var(--m) - 4, 1) * 100%), transparent); }      /* le fond du survol attend que la barre soit là */
+  .menu--liquide a[aria-current] { background: none; }
+  .menu--liquide a > * { flex: none; translate: 0 32px; transition: translate .18s cubic-bezier(.4, 0, .9, .6); }      /* les noms montent de derrière le bord du lien, et y rentrent */
+  .menu--liquide.menu-ouvert a > * { translate: 0; transition: translate .6s var(--ease) .16s; }
+  .menu--liquide.menu-ouvert a:nth-of-type(2) > * { transition-delay: .195s; }
+  .menu--liquide.menu-ouvert a:nth-of-type(3) > * { transition-delay: .23s; }
+  .menu--liquide.menu-ouvert a:nth-of-type(4) > * { transition-delay: .265s; }
+}
+@media (prefers-reduced-motion: reduce) { .menu, .menu a, .menu a > * { transition: none !important; } }
 .debut { position: fixed; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .debut:focus { outline: none; }
 @media (max-width: 760px) {                             /* téléphone : en bas, à côté du bouton son */
   .menu { left: 16px; top: auto; bottom: max(24px, env(safe-area-inset-bottom)); translate: none; padding: 4px 4px 12px; font-size: .88rem; }
+  .menu-replie .menu:not(:focus-within), .menu-replie .sound-toggle:not(:focus-visible) { top: auto; bottom: -96px; }
   .menu a { padding: 7px 9px; }
   .menu a:first-child > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* le logo seul, « Accueil » reste lu */
 }
@@ -77,7 +102,7 @@ body::before {                                          /* ciel fixe : marche au
 }
 .hero-title {                       /* calque transparent posé sur le titre dessiné : sélectionnable, lu par les lecteurs d'écran */
   position: absolute; left: 50%; top: var(--t-y, 50%); translate: -50% -50%; z-index: 3; margin: 0;
-  font: 400 var(--t-size, 10vw)/1 'Evori', system-ui, sans-serif;
+  font: 400 var(--t-size, 10vw)/1 var(--font-title);
   text-transform: uppercase; white-space: nowrap;
   color: transparent;
   pointer-events: none; user-select: none;            /* actif seulement quand le titre est à l'écran */
@@ -86,7 +111,7 @@ body::before {                                          /* ciel fixe : marche au
 .hero-title::selection { background: rgba(232, 217, 181, .6); color: transparent; }
 .hero-tag {
   position: absolute; top: 4.5vh; margin: 0; z-index: 3;   /* devant le canvas */
-  font: 600 clamp(.9rem, 1.1vw, 1.15rem) 'Bricolage Grotesque', system-ui, sans-serif;
+  font: 600 clamp(.9rem, 1.1vw, 1.15rem) var(--font-text);
   color: var(--ink);
 }
 .hero-tag--left  { left: 3vw; }
@@ -109,22 +134,24 @@ body::before {                                          /* ciel fixe : marche au
 }
 .visor-title {
   margin: 0; white-space: nowrap;                       /* toujours sur une ligne */
-  font: 800 clamp(1.5rem, 6.4vw, 3rem)/1 'Bricolage Grotesque', system-ui, sans-serif;   /* 48 px sur ordinateur, plus petit sur téléphone */
-  letter-spacing: -0.02em; text-transform: uppercase;
+  font: 800 clamp(1.5rem, 6.2vw, 3rem)/var(--lh-titre) var(--font-text);   /* 48 px sur ordinateur, plus petit sur téléphone */
+  letter-spacing: var(--ls-capitales); text-transform: uppercase;
 }
 .visor-text {
-  margin: 8px 0 0;                                      /* 8 px sous le titre */
+  margin: var(--pres) 0 0;
   max-width: min(35rem, 84vw); text-wrap: pretty;
-  font: 500 1rem/1.4 'Bricolage Grotesque', system-ui, sans-serif;   /* 16 px */
+  font: 500 1rem/var(--lh-texte) var(--font-text);   /* 16 px */
 }
-.visor-cta { margin-top: 32px; }                        /* 48 px avant les boutons */
+.visor-cta { margin-top: calc(var(--action) - 8px); }          /* son masque ajoute déjà un peu de place */
 .visor-cta .line { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 @media (prefers-reduced-motion: reduce) { .visor-content { background: var(--ink); } }   /* sans plongée : fond encre */
 
 @media (max-width: 600px) {
-  .visor-content { padding: 0 24px; }                  /* téléphone : 24 px de chaque côté */
+  .visor-content { padding: 0 var(--s-24); }                  /* téléphone : 24 px de chaque côté */
   .visor-btn + .visor-btn { display: none; }           /* place comptée dans le casque : le menu du bas mène aux autres pages */
-  .visor-text { max-width: none; }                     /* le texte prend toute la largeur disponible */
+  .visor-title { font-size: clamp(1.125rem, 5.5vw, 2rem); }   /* reste dans le verre */
+  .visor-cta { margin-top: var(--s-16); }
+  .visor-text { max-width: 78vw; font-size: .9375rem; }                     /* le texte prend toute la largeur disponible */
 }
 
 /* ===== Révélation ligne par ligne, sous masque (hero.js) ===== */
@@ -134,15 +161,15 @@ body::before {                                          /* ciel fixe : marche au
 
 /* ===== Boutons ===== */
 .btn {
-  --shade: #807A6F;                       /* bande claire de l'ombre (8 px) */
-  --edge:  #201F1C;                       /* liseré foncé (4 px), contour et texte */
+  --shade: var(--key-shade);                       /* bande claire de l'ombre (8 px) */
+  --edge:  var(--key-edge);                       /* liseré foncé (4 px), contour et texte */
   --inner: inset 0 -4px 0 var(--edge), inset 0 -8px 0 var(--shade);   /* le relief intérieur */
   --outer: 0 0 0 0 transparent;           /* halo et anneau clavier (vides par défaut) */
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-8);
   padding: 12px 18px 18px;                /* plus de place en bas : les ombres y prennent 8 px */
-  font: 700 1rem/1 'Bricolage Grotesque', system-ui, sans-serif;
-  color: var(--edge); background: #FFF3DD;
-  border: 1px solid var(--edge); border-radius: 8px;
+  font: 700 1rem/1 var(--font-text);
+  color: var(--edge); background: var(--key);
+  border: 1px solid var(--edge); border-radius: var(--r-s);
   box-shadow: var(--inner), var(--outer);
   text-decoration: none; cursor: pointer;
   transition: box-shadow 0.12s ease, padding 0.12s ease;
@@ -151,7 +178,7 @@ body::before {                                          /* ciel fixe : marche au
   --inner: inset 0 -2px 0 var(--edge), inset 0 -4px 0 var(--shade);
   padding: 14px 18px 16px;
 }
-.btn--secondary { --shade: #808080; --edge: #202020; background: #FFFFFF; }
+.btn--secondary { --shade: #808080; --edge: #202020; background: var(--key-white); }
 
 /* Contour clavier : anneau crème puis anneau encre, lisible sur fond clair comme foncé */
 .btn:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; --outer: 0 0 0 6px var(--ink); }
@@ -164,7 +191,7 @@ body::before {                                          /* ciel fixe : marche au
 .sound-toggle {
   position: fixed; right: 24px; bottom: max(24px, env(safe-area-inset-bottom)); z-index: 1000;
   border-width: 2px;
-  transition: opacity 0.4s, visibility 0.4s, box-shadow 0.12s ease, padding 0.12s ease;
+  transition: opacity 0.4s, visibility 0.4s, bottom .5s var(--ease), box-shadow 0.12s ease, padding 0.12s ease;
 }
 .is-loading .sound-toggle { opacity: 0; visibility: hidden; }
 .sound-bars { display: flex; align-items: flex-end; gap: 3px; height: 16px; }
@@ -185,7 +212,7 @@ body::before {                                          /* ciel fixe : marche au
   display: flex; flex-wrap: wrap; justify-content: center; gap: 12px;
   width: max-content; max-width: calc(100vw - 32px);
   opacity: 0; transform: translateY(12px);
-  transition: opacity 0.5s ease, transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.5s ease, transform 0.6s var(--ease);
 }
 .pl-gate[hidden] { display: none; }
 .pl-gate.is-open { opacity: 1; transform: none; }

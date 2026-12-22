@@ -18,23 +18,22 @@
   }
 }
 </script>
+<link rel="stylesheet" href="variables.css">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="quiz.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lenis@1/dist/lenis.css">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&display=swap" rel="stylesheet">
 </head>
 <body>
   <!-- Menu commun à toutes les pages : il reste en place pendant les transitions -->
   <nav class="menu" aria-label="Pages du site">
     <a href="index.html"><img src="img/logo.svg" alt="" width="20" height="20"><span>Accueil</span></a>
-    <a href="destinations.html">Pays</a>
-    <a href="passeports.html">Passeports</a>
-    <a href="budget.html">Budget</a>
+    <a href="destinations.html"><span>Pays</span></a>
+    <a href="passeports.html"><span>Passeports</span></a>
+    <a href="budget.html"><span>Budget</span></a>
   </nav>
 
   <div class="page page-quiz" data-attendre>
-  <header class="quiz-entete">
-    <a class="quiz-marque" href="index.html"><img src="img/logo.svg" alt="" width="24" height="24">Périple</a>
-  </header>
   <main id="quiz" class="quiz" tabindex="-1">
     <p class="quiz-attente">Chargement du quiz…</p>
     <noscript><p class="quiz-attente">Ce quiz a besoin de JavaScript. Les données restent disponibles dans <a href="data/telechargement/periple_donnees.zip">le fichier à télécharger</a>.</p></noscript>
@@ -48,7 +47,12 @@
 
   <script src="sound.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.15/dist/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15/dist/ScrollTrigger.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15/dist/SplitText.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15/dist/CustomEase.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lenis@1/dist/lenis.min.js"></script>
   <script src="buttons.js"></script>
+  <script src="menu.js"></script>
   <script src="navigation.js"></script>
   <script type="module" src="quiz.js"></script>
 </body>

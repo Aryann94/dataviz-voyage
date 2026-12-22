@@ -1,0 +1,108 @@
+/* ===== Variables communes à tout le site =====
+   Toute nouvelle page part d'ici : pas de couleur, d'espacement ni de taille de texte écrits en dur ailleurs. */
+:root {
+  /* ----- Couleurs : le monde de l'accueil ----- */
+  --ink:        #0D0D33;   /* encre : contours, textes, relief */
+  --cream:      #FFF7E6;   /* fond */
+  --sky-top:    #FFF2D9;
+  --sky-mid:    #FFF6E3;
+  --sky-bottom: #FFF9E5;
+  --sky-blue:   #E8EEF7;   /* ciel en vraies couleurs, sous la loupe */
+  --sand:       #CFC6B5;   /* bande d'ombre des lettres */
+  --sand-light: #F3DFB8;   /* survol, sélection */
+  --soft:       #55556E;   /* texte secondaire (contraste 6,9 sur --cream) */
+  --line:       #DAD5D0;   /* filets */
+
+  /* ----- Couleurs : boutons et touches ----- */
+  --key:        #FFF3DD;   /* dessus d'une touche */
+  --key-white:  #FFFFFF;
+  --key-edge:   #201F1C;   /* tranche foncée, texte */
+  --key-shade:  #807A6F;   /* tranche claire */
+
+  /* ----- Couleurs : les ciels du quiz, un par question, de l'espace au grand jour -----
+     La nuit reste plus claire que l'encre, pour que contours et reliefs encre se voient partout. */
+  --alt-0:  #25236A;
+  --alt-1:  #293080;
+  --alt-2:  #2C4093;
+  --alt-3:  #2F529C;
+  --alt-4:  #3F4A9B;
+  --alt-5:  #533F97;
+  --alt-6:  #6A3F95;
+  --alt-7:  #84478F;       /* dernière nuit : texte crème */
+  --alt-8:  #ED9F8A;       /* l'aube : à partir d'ici, texte encre */
+  --alt-9:  #F2BB95;
+  --alt-10: #F7CEA8;
+  --alt-11: #FBE1C3;
+  --alt-12: #FFF7E6;       /* la page du résultat */
+  --dawn:       var(--alt-9);
+  --dawn-shade: #B97F5D;
+  --globe-sea:  #4B46A8;
+  --globe-land: #8276CC;
+  --globe-lit:  #F7CEA8;   /* les 41 pays du quiz */
+
+  /* ----- Couleurs : données (vérifiées pour le daltonisme) ----- */
+  --data-you:     #1B6FA8;
+  --data-country: #C4552D;
+
+  /* ----- Espacements : multiples de 8 (4 pour les détails) ----- */
+  --s-4:   4px;
+  --s-8:   8px;
+  --s-16:  16px;
+  --s-24:  24px;
+  --s-32:  32px;
+  --s-48:  48px;
+  --s-64:  64px;
+  --s-96:  96px;
+  --s-128: 128px;
+  --gutter:  clamp(16px, 5vw, 128px);    /* marge de chaque côté de la page */
+  --section: clamp(96px, 12vw, 192px);   /* entre deux grandes parties */
+  --menu-h:  112px;                      /* place prise par le menu en haut (0 sur téléphone, où il est en bas) */
+  --dock-h:  0px;                        /* place prise par le menu en bas (téléphone) */
+
+  /* ----- Typographie ----- */
+  --font-title: 'Evori', 'Bricolage Grotesque', sans-serif;      /* titres en relief */
+  --font-text:  'Bricolage Grotesque', system-ui, sans-serif;
+  --t-xs:  .8125rem;                                /* 13 px : crédits */
+  --t-s:   clamp(.9375rem, .75rem + .2vw, 1.125rem);   /* 15 px : texte secondaire */
+  --t-menu: .95rem;                                 /* menu */
+  --u:     min(1vw, 1.9svh);                         /* suit la largeur et la hauteur : un écran large mais bas garde des textes mesurés */
+  --t-m:   clamp(1rem, .88rem + .22 * var(--u), 1.25rem);     /* texte courant */
+  --t-l:   clamp(1.125rem, .95rem + .4 * var(--u), 1.75rem);
+  --t-xl:  clamp(1.5rem, .9rem + 1.1 * var(--u), 3rem);
+  --t-2xl: clamp(1.875rem, 1rem + 2.2 * var(--u), 5rem);
+  --t-3xl: clamp(3.5rem, min(12.5vw, 24svh), 15rem);   /* titres en relief */
+
+  /* Interligne et approche : plus le texte est grand, plus ils se resserrent.
+     Bricolage resserre déjà ses lettres toute seule dans les grandes tailles (axe opsz) : on ajoute peu. */
+  --lh-geant: 1.04;   --ls-geant: -.02em;       /* plus de 64 px */
+  --lh-titre: 1.1;    --ls-titre: -.015em;      /* 32 à 64 px */
+  --lh-sous:  1.2;    --ls-sous:  -.005em;      /* 20 à 32 px, une ou deux lignes */
+  --lh-texte: 1.5;                              /* à lire : approche normale */
+  --ls-petit: .01em;                            /* moins de 16 px : un peu d'air */
+  --ls-capitales: .005em;                       /* titres tout en capitales : jamais resserrés */
+
+  /* Proximité : la description colle à son titre, le bouton est un autre groupe */
+  --pres:   var(--s-8);                         /* titre et sa description (l'interligne ajoute de l'air) */
+  --action: var(--s-48);                        /* avant un bouton. Sous un titre en relief, compter le vide que ses lettres laissent déjà */
+
+  /* ----- Formes et relief ----- */
+  --r-s: 8px;
+  --r-m: 16px;
+  --r-l: 32px;
+  --r-full: 999px;
+  --stroke: 2px;
+  --relief:     inset 0 -4px 0 var(--key-edge), inset 0 -8px 0 var(--key-shade);
+  --relief-low: inset 0 -2px 0 var(--key-edge), inset 0 -4px 0 var(--key-shade);      /* touche enfoncée */
+  --relief-big: inset 0 -8px 0 var(--key-edge), inset 0 -16px 0 var(--key-shade);     /* grande touche */
+
+  /* ----- Mouvement ----- */
+  --ease: cubic-bezier(.16, 1, .3, 1);     /* départ vif, longue pose */
+  --ressort: cubic-bezier(.3, 1.45, .5, 1);   /* dépasse un peu, puis se pose */
+  --d-fast: .15s;
+  --d-mid:  .4s;
+  --d-slow: .9s;
+}
+
+@media (max-width: 760px) {
+  :root { --menu-h: 24px; --dock-h: 96px; --gutter: 16px; }
+}

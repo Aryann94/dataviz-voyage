@@ -1,18 +1,34 @@
-// ===== Quiz « Quel pays pour toi ? » : déroulé, révélation et écran de résultat =====
+// ===== Quiz « Quel pays pour toi ? » : le départ, les questions, l'arrivée et le résultat =====
 import * as d3 from 'd3';
 import {
   CRITERES, LIBELLES, SEUIL_EXPRIME, classer, coderParcours, construireFaits, etat, leSaviezVous, lireParcours,
 } from './quiz-moteur.js';
+import { creerDecor } from './quiz-decor.js';
+import {
+  defilement, fermerBloc, fermerRelief, fermerTexte, insecable, ouvrirBloc, ouvrirRelief, ouvrirTexte, rendre, scenesResultat, vivant,
+} from './quiz-mouvement.js';
+import { creerRelief } from './relief.js';
 
 const racine = document.getElementById('quiz');
-const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const page = racine.closest('.page');
+const calme = !vivant;
+const survolable = matchMedia('(hover: hover) and (pointer: fine)').matches;
 const entier = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
 const decimal = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
 const prixFmt = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
-const REGLAGES = { 0: 'Ignoré', 0.5: 'Moins', 1: 'Normal', 1.5: 'Plus', 2: 'Bien plus' };
+
+// ----- Réglages -----
+const CRANS = [['Ignoré', 0], ['Moins', 0.5], ['Normal', 1], ['Plus', 1.5], ['Bien plus', 2]];   // mode « Et si… »
+const PREMIERS = 10;              // pays affichés avant « Voir les 41 pays »
+const SITES_VUS = 6;              // sites affichés avant « Voir les autres »
+const ROULEAU = 3.6;              // secondes : le classement défile jusqu'au premier
+
 const D = {};                     // données chargées
-const page = racine.closest('.page');
+let decor = null;
 let ancre = '';                   // partie « #r=… » de l'écran affiché
+let occupe = false;               // une question à la fois
+let animations = [];
+let scenes = null;                // les scènes au défilement de la page de résultat
 
 // Le quiz reste en mémoire quand on visite une autre page : caché, il ne touche ni à l'adresse ni au défilement
 const enRetrait = () => page.hidden || page.inert;
@@ -21,7 +37,6 @@ function adresse(fin) {
   const url = new URL(`destinations.html${fin}`, document.baseURI).href;
   if (enRetrait()) page.dataset.adresse = url; else history.replaceState(null, '', url);
 }
-let minuteurs = [];
 
 // Crée un élément. Le texte passe toujours par textContent : aucune donnée n'est lue comme du HTML.
 function h(balise, proprietes = {}, ...enfants) {
@@ -29,7 +44,7 @@ function h(balise, proprietes = {}, ...enfants) {
   for (const [cle, valeur] of Object.entries(proprietes)) {
     if (valeur === undefined || valeur === null || valeur === false) continue;
     if (cle === 'class') e.className = valeur;
-    else if (cle === 'text') e.textContent = valeur;
+    else if (cle === 'text') e.textContent = insecable(valeur);
     else if (cle.startsWith('on')) e.addEventListener(cle.slice(2), valeur);
     else e.setAttribute(cle, valeur === true ? '' : valeur);
   }
@@ -37,26 +52,64 @@ function h(balise, proprietes = {}, ...enfants) {
   return e;
 }
 
-function ecran(...contenu) {
-  minuteurs.forEach(clearTimeout);
-  minuteurs = [];
-  racine.replaceChildren(...contenu);
-  if (!enRetrait()) scrollTo({ top: 0 });
+function ecran(nom, ...contenu) {
+  animations.forEach(a => a.kill());
+  animations = [];
+  scenes?.fin();
+  scenes = null;
+  page.dataset.ecran = nom;
+  racine.replaceChildren(...contenu.filter(Boolean));
+  if (!enRetrait()) scrollTo({ top: 0, behavior: 'instant' });
 }
+const anime = (cible, valeurs) => { if (!calme) animations.push(gsap.from(cible, valeurs)); };
 
-function credit(auteur, licence, lien, prefixe = 'Photo') {
-  return h('p', { class: 'credit' }, `${prefixe} : ${auteur}, ${licence}. `,
-    h('a', { href: lien, target: '_blank', rel: 'noopener', text: 'Source' }));
+const relief = (balise, texte, options = {}) => creerRelief(balise, texte, { ...options, vivant: survolable && !calme });
+// Le nom du pays prend toute la largeur, sur une ou deux lignes
+function ajuster(titre) {
+  const boite = titre.closest('.pays-fixe');
+  if (!boite?.clientWidth) return;
+  const place = boite.clientWidth - 2 * parseFloat(getComputedStyle(boite).paddingLeft);
+  titre.style.fontSize = '100px';
+  titre.style.flexWrap = 'nowrap';
+  const mots = [...titre.children].map(m => m.getBoundingClientRect().width), espace = 26;
+  const ligne = mots.reduce((s, m) => s + m + espace, -espace);
+  let large = ligne, lignes = 1;
+  if (mots.length > 1 && ligne > 900) {
+    lignes = 2;
+    large = Math.min(...mots.slice(1).map((_, i) => Math.max(
+      mots.slice(0, i + 1).reduce((s, m) => s + m + espace, -espace), mots.slice(i + 1).reduce((s, m) => s + m + espace, -espace))));
+  }
+  const taille = Math.min(100 * place * 0.94 / large, innerHeight * (lignes === 1 ? 0.3 : 0.18), 300);
+  titre.style.fontSize = `${taille}px`;
+  titre.style.flexWrap = 'wrap';
+  titre.style.maxWidth = `${(large + espace) * taille / 100}px`;
 }
+// La photo prend la place laissée par le texte. Sur un écran trop bas, la page reste simple : pas de scène collée.
+function cadrerPays() {
+  const fixe = racine.querySelector('.pays-fixe');
+  if (!fixe) return;
+  const tete = fixe.parentElement, titre = fixe.querySelector('.pays-titre'), bas = fixe.querySelector('.pays-bas');
+  tete.classList.toggle('anime', !calme);
+  ajuster(titre);
+  const style = getComputedStyle(titre), dock = parseFloat(style.getPropertyValue('--dock-h')) || 0;
+  const pris = bas.offsetHeight + parseFloat(style.fontSize) * (innerWidth > 760 ? 0.55 : 0.3) + (innerWidth > 760 ? 0 : 20);
+  tete.classList.toggle('anime', !calme && innerHeight - pris - 32 - dock - (innerWidth > 760 ? 80 : 24) > innerHeight * 0.3);
+  fixe.style.setProperty('--pris', `${Math.round(pris)}px`);
+}
+const fleche = (sens = 'droite') => {
+  const e = h('span', { class: `fleche fleche--${sens}`, 'aria-hidden': 'true' });
+  e.innerHTML = '<svg viewBox="0 0 16 16"><path d="M2 8h11M8.5 3.5 13 8l-4.5 4.5"/></svg>';
+  return e;
+};
 
 async function charger() {
-  const [scores, pays, sites, banque, photos, simulation] = await Promise.all([
+  const [scores, pays, sites, banque, photos, vues, terre] = await Promise.all([
     d3.csv('data/scores.csv'), d3.csv('data/pays.csv'), d3.csv('data/unesco_sites.csv'),
-    d3.json('data/quiz_questions.json'), d3.csv('data/quiz_photos.csv'), d3.json('data/quiz_simulation.json'),
+    d3.json('data/quiz_questions.json'), d3.csv('data/quiz_photos.csv'), d3.csv('data/photos_pays.csv'),
+    d3.json('img/quiz/terre.json'),
   ]);
   D.questions = banque.questions;
   D.nombre = banque.nombre_questions;
-  D.simulation = simulation;
   D.brut = new Map(pays.map(p => [p.iso3, p]));
   D.pays = scores.map(s => ({
     iso3: s.iso3, nom: D.brut.get(s.iso3).nom_fr, distance: +s.distance_paris_km,
@@ -64,183 +117,259 @@ async function charger() {
   }));
   D.faits = construireFaits(pays, scores, sites);
   D.sites = d3.group(sites, s => s.iso3);
+  D.terre = terre;
+  D.vues = new Map(vues.map(v => [v.iso3, v]));
   D.photos = new Map(photos.map(p => [`${p.question}:${p.option}`, p]));
 }
 
-// ----- Intro et questions -----
-function accueil() {
+// ----- L'avancée : une touche glisse le long d'un rail, comme les curseurs de la console -----
+// L'élément reste en place d'une question à l'autre, sinon le navigateur coupe son mouvement.
+const avancee = (() => {
+  const chiffre = h('b'), touche = h('span', { class: 'avancee-touche' }, chiffre);
+  const element = h('div', { class: 'avancee', role: 'progressbar', 'aria-label': 'Avancée du quiz', 'aria-valuemin': 1 },
+    h('div', { class: 'avancee-rail', 'aria-hidden': 'true' }, h('i', { class: 'avancee-fait' }), touche));
+  const retour = h('button', { class: 'btn recul', type: 'button', 'aria-label': 'Question précédente' }, fleche('gauche'));
+  let vu = 0;
+  return {
+    element: h('div', { class: 'fil' }, element, retour),
+    retour,
+    aller(n) {
+      retour.setAttribute('aria-label', n > 1 ? 'Question précédente' : 'Revenir au départ');
+      element.setAttribute('aria-valuemax', D.nombre);
+      element.setAttribute('aria-valuenow', n);
+      element.setAttribute('aria-valuetext', `Question ${n} sur ${D.nombre}`);
+      element.style.setProperty('--avance', (n - 1) / (D.nombre - 1));
+      if (vu && vu !== n && !calme) gsap.fromTo(chiffre, { yPercent: 110 * Math.sign(n - vu) }, { yPercent: 0, duration: 0.5, ease: 'back.out(1.6)', delay: 0.25, onStart: () => { chiffre.textContent = n; } });
+      else chiffre.textContent = n;
+      vu = n;
+    },
+  };
+})();
+
+// ----- Le départ : dans l'espace, au-dessus des 41 pays -----
+function accueil(duree = 0) {
   adresse('');
-  ecran(h('section', { class: 'intro' },
-    h('p', { class: 'etiquette', text: 'Quiz · 41 pays' }),
-    h('h1', { text: 'Quel pays pour toi ?' }),
-    h('p', { text: 'Douze choix, parfois difficiles. Après chaque réponse, le quiz cherche la question qui départage le mieux les pays en tête.' }),
-    h('button', { class: 'btn btn--primary', type: 'button', text: 'Commencer', onclick: () => poser([]) }),
-    h('p', { class: 'discret', text: 'Tes réponses ne sont ni enregistrées ni envoyées.' })));
+  occupe = false;
+  decor.depart(duree);
+  const titre = relief('h1', 'Quel pays pour toi ?', { tabindex: '-1' });
+  const phrase = h('p', { text: 'Douze questions, un pays parmi 41.' }), bas = h('div', { class: 'depart-bas' },
+    h('button', { class: 'btn btn--primary btn--grand', type: 'button', onclick: () => partir() }, 'Commencer', fleche('bas')));
+  ecran('depart', h('section', { class: 'depart' }, h('div', { class: 'depart-titre' }, titre, phrase), bas));
+  if (page.hidden) return;
+  arriver();
+}
+function arriver() {
+  if (calme || page.dataset.ecran !== 'depart') return;
+  const q1 = D.questions[etat(D.questions, D.pays, [], D.nombre).suivante];
+  preparerQuestion(q1);
+  animations.push(gsap.delayedCall(1.6, () => {                      // une fois l'arrivée jouée
+    if (q1.type === 'duel') racine.append(chauffer('choix', q1.options.map((_, i) => preparerPhoto(D.photos.get(`${q1.id}:${i}`)))));
+  }));
+  ouvrirRelief(racine.querySelector('.relief'), { delai: 0.1 });
+  ouvrirTexte(racine.querySelector('.depart-titre p'), { delai: 0.55 });
+  ouvrirBloc(racine.querySelector('.depart-bas .btn'), { delai: 0.8 });
+}
+async function partir() {
+  if (occupe) return;
+  occupe = true;
+  window.Sound?.whoosh(undefined, 0.15);
+  avancee.aller(1);
+  decor.question(1);
+  if (!calme) {
+    await Promise.all([
+      fermerRelief(racine.querySelector('.relief')),
+      ...fermerTexte(racine.querySelector('.depart-titre p')), ...fermerBloc(racine.querySelector('.depart-bas .btn'), { delai: 0.1 }),
+    ].map(t => t.then()));
+  }
+  poser([]);
 }
 
-function poser(reponses) {
-  const { suivante } = etat(D.questions, D.pays, reponses, D.nombre);
-  const q = D.questions[suivante];
-  const numero = reponses.length + 1;
-  const titre = h('h1', { tabindex: '-1', text: q.question });
-  const cartes = q.options.map((o, i) => {
-    const photo = q.type === 'duel' ? D.photos.get(`${q.id}:${i}`) : null;
-    return h('div', { class: 'carte-choix' },
-      h('button', {
-        class: 'bouton-choix', type: 'button',
-        onclick: () => {
-          const suite = [...reponses, { q: suivante, o: i }];
-          if (suite.length === D.nombre) revelation(suite); else poser(suite);
-        },
-      },
-      photo && h('img', { src: photo.image_url, alt: photo.description, width: 640, height: 400, decoding: 'async' }),
-      h('span', { class: 'bouton-texte' }, h('strong', { text: o.titre }))),
-      photo && credit(photo.auteur, photo.licence, photo.page));
+// ----- Les questions -----
+// Une photo est téléchargée et décodée avant d'être montrée, sinon la chute s'arrête 0,15 s le temps de la lire
+// Chaque photo existe en deux largeurs ; le navigateur prend celle qui convient à l'écran
+const CARTE = '(max-width: 760px) 100vw, 60vw', GRANDE = 'max(100vw, 170vh)';
+const prets = new Map();
+function preparerPhoto(p, taille = CARTE) {
+  if (!prets.has(p.image)) {
+    const image = Object.assign(new Image(+p.largeur, +p.hauteur), { decoding: 'sync', draggable: false, sizes: taille,
+      srcset: `img/photos/${p.image}-1280.avif 1280w, img/photos/${p.image}-2560.avif ${p.largeur}w`, src: `img/photos/${p.image}-2560.avif` });
+    image.decode?.().catch(() => {});
+    if (p.cadrage) image.style.objectPosition = `${p.cadrage}% 50%`;
+    prets.set(p.image, image);
+  }
+  return prets.get(p.image);
+}
+function preparerQuestion(q) {
+  if (q.type === 'duel') q.options.forEach((_, i) => preparerPhoto(D.photos.get(`${q.id}:${i}`)));
+}
+// Affichées une première fois presque transparentes : la carte graphique fait son travail ici, pas en pleine chute
+function chauffer(classe, images) {
+  if (calme || !images.length) return null;
+  return h('div', { class: `chauffe ${classe}`, 'aria-hidden': 'true' }, images.map(i => h('div', { class: classe === 'choix' ? 'photo-choix' : 'pays-photo' }, i)));
+}
+function prechargerSuite(reponses, q, indice) {   // les questions possibles après celle-ci
+  if (reponses.length + 1 >= D.nombre) return;
+  q.options.forEach((_, o) => {
+    const { suivante } = etat(D.questions, D.pays, [...reponses, { q: indice, o }], D.nombre);
+    preparerQuestion(D.questions[suivante]);
   });
-  ecran(h('section', { class: 'question', 'aria-labelledby': 'titre-question' },
-    h('div', { class: 'progres' },
-      h('div', { class: 'progres-haut' },
-        h('p', { class: 'etiquette', text: q.theme }),
-        h('p', { class: 'discret', text: `Question ${numero} sur ${D.nombre}` })),
-      h('div', { class: 'progres-barre', 'aria-hidden': 'true' },
-        h('i', { style: `width:${100 * (numero - 1) / D.nombre}%` }))),
-    titre,
-    h('div', { class: 'choix', style: `--n:${q.options.length}` }, cartes),
-    h('div', { class: 'question-bas' },
-      reponses.length
-        ? h('button', { class: 'lien-bouton', type: 'button', text: 'Question précédente', onclick: () => poser(reponses.slice(0, -1)) })
-        : h('button', { class: 'lien-bouton', type: 'button', text: 'Retour', onclick: accueil }))));
-  titre.id = 'titre-question';
-  titre.focus({ preventScroll: true });
 }
 
-// ----- Révélation : les pays se rangent, du dernier au premier -----
+function poser(reponses, sens = 1) {
+  const { suivante } = etat(D.questions, D.pays, reponses, D.nombre);
+  const q = D.questions[suivante], numero = reponses.length + 1, duel = q.type === 'duel';
+  const photos = q.options.map((_, i) => (duel ? D.photos.get(`${q.id}:${i}`) : null));
+  const titre = h('h1', { id: 'titre-question', tabindex: '-1', text: q.question });
+  const choisir = (i, bouton) => {
+    if (occupe) return;
+    occupe = true;
+    bouton.classList.add('choisi');
+    const suite = [...reponses, { q: suivante, o: i }];
+    if (suite.length === D.nombre) { quitter(bouton, 1).then(() => revelation(suite)); window.Sound?.whoosh(undefined, 0.15); return; }
+    window.Sound?.whoosh(0.3, 0.15);
+    decor.question(numero + 1);
+    avancee.aller(numero + 1);
+    quitter(bouton, 1).then(() => poser(suite));
+  };
+  const cartes = q.options.map((o, i) => {
+    const encre = !duel && h('span', { class: 'touche-encre', 'aria-hidden': 'true' });
+    const bouton = h('button', { class: duel ? 'photo-choix' : 'touche-choix', type: 'button', onclick: () => choisir(i, bouton) },
+      duel ? Object.assign(preparerPhoto(photos[i]), { alt: photos[i].description }) : encre,
+      h('span', { class: 'choix-texte' }, h('strong', { text: o.titre })));
+    if (encre) {                                                     // l'encre part de l'endroit où entre la souris
+      const placer = ev => { const r = bouton.getBoundingClientRect(); encre.style.setProperty('--x', `${ev.clientX - r.left}px`); encre.style.setProperty('--y', `${ev.clientY - r.top}px`); };
+      bouton.addEventListener('pointerenter', placer);
+      bouton.addEventListener('pointerleave', placer);
+    }
+    return bouton;
+  });
+  const choix = h('div', { class: `choix ${duel ? 'choix--photos' : 'choix--touches'} souris-immobile`, style: `--n:${q.options.length}` }, cartes);
+  choix.addEventListener('pointermove', () => choix.classList.remove('souris-immobile'), { once: true });   // la carte restée sous la souris n'a pas l'air déjà choisie
+  const retour = () => {
+    if (occupe) return;
+    occupe = true;
+    if (!reponses.length) { quitter(null, -1).then(() => accueil(1.15)); return; }
+    decor.question(numero - 1, -1);
+    avancee.aller(numero - 1);
+    quitter(null, -1).then(() => poser(reponses.slice(0, -1), -1));
+  };
+  ecran('question', h('section', { class: 'question', 'aria-labelledby': 'titre-question' },
+    titre,
+    choix));
+  avancee.retour.onclick = retour;
+  ouvrirTexte(titre, { sens, duree: 0.95, ease: 'pose' });
+  ouvrirBloc(cartes, { sens, delai: 0.06, duree: 1, ecart: 0.07, ease: 'pose' });
+  occupe = false;
+  titre.focus({ preventScroll: true });
+  prechargerSuite(reponses, q, suivante);
+}
+// On tombe : la question passe au-dessus de nous. La carte choisie part en dernier.
+function quitter(choisie, sens) {
+  if (calme) return Promise.resolve();
+  const autres = [...racine.querySelectorAll('.choix > *')].filter(e => e !== choisie);
+  return Promise.all([
+    ...fermerTexte(racine.querySelector('.question > h1'), { sens, duree: 0.36 }),
+    ...fermerBloc(autres, { sens, duree: 0.38 }),
+    ...(choisie ? fermerBloc(choisie, { sens, duree: 0.38, delai: 0.12 }) : []),
+  ].map(t => t.then()));
+}
+document.addEventListener('keydown', ev => {                       // 1, 2, 3 : répondre au clavier
+  if (enRetrait() || page.dataset.ecran !== 'question' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  racine.querySelectorAll('.choix > button')[+(/^(?:Digit|Numpad)([1-3])$/.exec(ev.code)?.[1] ?? 0) - 1]?.click();
+});
+
+// ----- L'arrivée : le classement défile du dernier au premier -----
 function revelation(reponses) {
   if (calme) return resultat(reponses);
-  const { classement } = etat(D.questions, D.pays, reponses, D.nombre);
-  const lignes = classement.map((l, i) => h('li', { class: i < 3 ? 'podium' : null },
-    h('b', { text: i + 1 }), h('span', { text: l.pays.nom })));
-  ecran(h('section', { class: 'revelation', 'aria-label': 'Classement en cours' },
-    h('div', { class: 'revelation-haut' },
-      h('h1', { text: 'Ton classement' }),
-      h('button', { class: 'lien-bouton', type: 'button', text: 'Passer', onclick: () => resultat(reponses) })),
-    h('ol', { 'aria-hidden': 'true' }, lignes)));
-  let t = 150;
-  for (let i = lignes.length - 1; i >= 0; i--) {
-    minuteurs.push(setTimeout(() => lignes[i].classList.add('vu'), t));
-    t += i > 3 ? 55 : i === 3 ? 320 : i === 2 ? 420 : 620;
-  }
-  minuteurs.push(setTimeout(() => resultat(reponses), t + 500));
+  const { classement } = etat(D.questions, D.pays, reponses, D.nombre), gagnant = classement[0].pays.iso3;
+  const ordre = [...classement].reverse();
+  const lignes = ordre.map((l, i) => h('li', {}, h('b', { text: classement.length - i }), h('span', { text: l.pays.nom })));
+  const liste = h('ol', { 'aria-hidden': 'true' }, lignes);
+  ecran('arrivee', h('section', { class: 'rouleau', 'aria-label': 'Classement en cours' }, h('div', { class: 'rouleau-fenetre' }, liste),
+    h('button', { class: 'btn btn--petit', type: 'button', text: 'Passer', onclick: () => resultat(reponses) })), chauffer('pays', [preparerPhoto(D.vues.get(gagnant), GRANDE)]));
+  decor.arrivee(gagnant, ROULEAU);
+  const pas = lignes[0].offsetHeight;
+  let vu = -1;
+  animations.push(gsap.timeline({ onComplete: () => resultat(reponses, true) })
+    .fromTo(liste, { y: pas }, { y: -pas * (lignes.length - 1), duration: ROULEAU, ease: 'power2.inOut', onUpdate() {
+      const i = Math.round(-gsap.getProperty(liste, 'y') / pas);
+      if (i === vu || !lignes[i]) return;
+      lignes[vu]?.classList.remove('au-centre');
+      lignes[i].classList.add('au-centre');
+      decor.allumer(ordre[i].pays.iso3);                              // le pays nommé s'allume sur le globe
+      vu = i;
+    } })
+    .to(lignes.slice(0, -1), { opacity: 0, duration: 0.25 }, '-=.2'));                  // le premier est posé : sa page s'ouvre tout de suite, par-dessus la Terre
 }
 
-// ----- Radar -----
-function dessinerRadar(zone, prof, ligne, axe, surAxe) {
-  zone.replaceChildren();
-  const W = 460, H = 410, cx = W / 2, cy = H / 2, R = 136;
+// ----- Radar : créé une fois, puis il se déforme d'un pays à l'autre -----
+function creerRadar(prof, surAxe) {
+  const W = 560, H = 500, cx = W / 2, cy = H / 2, R = 176;
   const angle = i => -Math.PI / 2 + i * Math.PI / 3;
   const point = (i, v) => [cx + R * v / 100 * Math.cos(angle(i)), cy + R * v / 100 * Math.sin(angle(i))];
+  const chemin = v => v.map((x, i) => point(i, x).map(n => n.toFixed(2)).join(',')).join(' ');
   const exprime = prof.map(p => p.importance >= SEUIL_EXPRIME);
   const toi = prof.map((p, i) => (exprime[i] ? p.valeur : 50));
-  const lui = ligne.pays.scores;
-  const chemin = v => v.map((x, i) => point(i, x).join(',')).join(' ');
-  const svg = d3.select(zone).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'group')
-    .attr('aria-label', `Radar : ton profil comparé à ${ligne.pays.nom}. Choisis un critère pour voir le détail.`);
-  for (const n of [25, 50, 75, 100]) svg.append('polygon').attr('class', 'radar-grille').attr('points', chemin(CRITERES.map(() => n)));
+  const zone = h('div', { class: 'radar' });
+  const svg = d3.select(zone).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'group');
+  for (const n of [100, 75, 50, 25]) svg.append('polygon').attr('class', `radar-grille${n === 100 ? ' radar-fond' : ''}`).attr('points', chemin(CRITERES.map(() => n)));
   CRITERES.forEach((_, i) => {
     const [x, y] = point(i, 100);
-    svg.append('line').attr('class', `radar-rayon${exprime[i] ? '' : ' sans-avis'}`)
-      .attr('x1', cx).attr('y1', cy).attr('x2', x).attr('y2', y);
+    svg.append('line').attr('class', `radar-rayon${exprime[i] ? '' : ' sans-avis'}`).attr('x1', cx).attr('y1', cy).attr('x2', x).attr('y2', y);
   });
-  svg.append('polygon').attr('class', 'serie-pays').attr('points', chemin(lui));
-  svg.append('polygon').attr('class', 'serie-toi').attr('points', chemin(toi));
-  const losange = d3.symbol().type(d3.symbolDiamond).size(82);
-  lui.forEach((v, i) => {
-    const [x, y] = point(i, v);
-    svg.append('path').attr('class', 'point-pays').attr('d', losange()).attr('transform', `translate(${x},${y})`);
-  });
-  toi.forEach((v, i) => {
-    const [x, y] = point(i, v);
-    svg.append('circle').attr('class', `point-toi${exprime[i] ? '' : ' sans-avis'}`).attr('cx', x).attr('cy', y).attr('r', 4.6);
-  });
-
-  // noms posés directement là où les deux profils s'écartent le plus
-  let ecart = -1, k = -1;
-  toi.forEach((v, i) => { if (exprime[i] && Math.abs(v - lui[i]) > ecart) { ecart = Math.abs(v - lui[i]); k = i; } });
-  if (k >= 0 && ecart >= 12) {
-    for (const [v, nom] of [[toi[k], 'Toi'], [lui[k], ligne.pays.nom]]) {
-      const [x, y] = point(k, v);
-      const droite = Math.cos(angle(k)) >= -0.01;
-      svg.append('text').attr('class', 'radar-nom').attr('x', x + (droite ? 9 : -9)).attr('y', y - 7)
-        .attr('text-anchor', droite ? 'start' : 'end').text(nom);
-    }
-  }
-
-  const bulle = h('div', { class: 'bulle', hidden: true });
-  zone.append(bulle);
-  const texte = i => `${LIBELLES[CRITERES[i]]} : toi ${exprime[i] ? entier.format(toi[i]) : 'sans avis'}, ${ligne.pays.nom} ${entier.format(lui[i])}`;
-  const montrer = (ev, i) => {
-    const r = zone.getBoundingClientRect();
-    bulle.textContent = texte(i);
-    bulle.hidden = false;
-    const demi = bulle.offsetWidth / 2;
-    bulle.style.left = `${Math.max(demi, Math.min(r.width - demi, ev.clientX - r.left))}px`;
-    bulle.style.top = `${Math.max(bulle.offsetHeight + 10, ev.clientY - r.top)}px`;
-  };
-  CRITERES.forEach((_, i) => {
-    const a = point(i, 100), g = [cx + (R + 12) * Math.cos(angle(i) - Math.PI / 6), cy + (R + 12) * Math.sin(angle(i) - Math.PI / 6)];
-    const d = [cx + (R + 12) * Math.cos(angle(i) + Math.PI / 6), cy + (R + 12) * Math.sin(angle(i) + Math.PI / 6)];
-    svg.append('polygon').attr('class', 'radar-zone-axe').attr('points', [[cx, cy], g, a, d].map(p => p.join(',')).join(' '))
-      .on('pointermove', ev => montrer(ev, i)).on('pointerleave', () => { bulle.hidden = true; })
-      .on('click', () => surAxe(i));
-  });
-  CRITERES.forEach((c, i) => {
-    const x = cx + (R + 33) * Math.cos(angle(i)), y = cy + (R + 29) * Math.sin(angle(i));
-    const largeur = 82, hauteur = 30;
-    const groupe = svg.append('g').attr('class', `radar-axe${i === axe ? ' actif' : ''}${exprime[i] ? '' : ' sans-avis'}`)
-      .attr('role', 'button').attr('tabindex', 0).attr('aria-pressed', i === axe)
-      .attr('aria-label', `${texte(i)}. Voir pourquoi.`)
+  const formePays = svg.append('polygon').attr('class', 'serie-pays'), formeToi = svg.append('polygon').attr('class', 'serie-toi');
+  const losange = d3.symbol().type(d3.symbolDiamond).size(130)();
+  const pointsPays = CRITERES.map(() => svg.append('path').attr('class', 'point-pays').attr('d', losange));
+  const pointsToi = CRITERES.map((_, i) => svg.append('circle').attr('class', `point-toi${exprime[i] ? '' : ' sans-avis'}`).attr('r', 6));
+  const axes = CRITERES.map((c, i) => {
+    const x = cx + (R + 46) * Math.cos(angle(i)), y = cy + (R + 34) * Math.sin(angle(i));
+    const axe = svg.append('g').attr('class', `radar-axe${exprime[i] ? '' : ' sans-avis'}`).attr('role', 'button').attr('tabindex', 0)
       .on('click', () => surAxe(i))
       .on('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); surAxe(i); } });
-    groupe.append('rect').attr('x', x - largeur / 2).attr('y', y - hauteur / 2).attr('width', largeur).attr('height', hauteur);
-    groupe.append('text').attr('x', x).attr('y', y).text(LIBELLES[c]);
+    axe.append('rect').attr('x', x - 50).attr('y', y - 20).attr('width', 100).attr('height', 40).attr('rx', 8);
+    axe.append('text').attr('x', x).attr('y', y + 1).text(LIBELLES[c]);
+    return axe;
   });
-}
-
-function legende(nom) {
-  const marque = (classe, dessin) => {
-    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    s.setAttribute('viewBox', '-7 -7 14 14');
-    s.setAttribute('aria-hidden', 'true');
-    s.innerHTML = dessin;
-    s.firstChild.setAttribute('class', classe);
-    return s;
+  const vu = { toi: toi.map(() => 0), pays: toi.map(() => 0) };
+  const dessiner = () => {
+    formeToi.attr('points', chemin(vu.toi)); formePays.attr('points', chemin(vu.pays));
+    vu.toi.forEach((v, i) => { const [x, y] = point(i, v); pointsToi[i].attr('cx', x).attr('cy', y); });
+    vu.pays.forEach((v, i) => pointsPays[i].attr('transform', `translate(${point(i, v)})`));
   };
-  return h('div', { class: 'legende' },
-    h('span', {}, marque('point-toi', '<circle r="5"/>'), 'Toi'),
-    h('span', {}, marque('point-pays', '<path d="M0-6.4 6.4 0 0 6.4-6.4 0Z"/>'), nom));
+  let but = { toi, pays: toi.map(() => 0) }, ouvert = false;
+  const aller = duree => {
+    if (!ouvert) return;
+    if (calme) { vu.toi = [...but.toi]; vu.pays = [...but.pays]; dessiner(); return; }
+    ['toi', 'pays'].forEach(k => gsap.to(vu[k], { ...but[k], duration: duree, ease: k === 'toi' ? 'back.out(1.4)' : 'expo.out', overwrite: true, onUpdate: dessiner }));
+  };
+  dessiner();
+  new IntersectionObserver(([e], o) => { if (e.isIntersecting) { ouvert = true; aller(1.1); o.disconnect(); } }, { threshold: 0.4 }).observe(zone);
+  return {
+    zone,
+    montrer(ligne, axe) {
+      but = { toi, pays: ligne.pays.scores };
+      svg.attr('aria-label', `Radar : ton profil comparé à ${ligne.pays.nom}. Choisis un critère pour voir le détail.`);
+      axes.forEach((a, i) => a.classed('actif', i === axe).attr('aria-pressed', i === axe)
+        .attr('aria-label', `${LIBELLES[CRITERES[i]]} : toi ${exprime[i] ? entier.format(toi[i]) : 'sans avis'}, ${ligne.pays.nom} ${entier.format(ligne.pays.scores[i])}`));
+      aller(0.7);
+    },
+  };
 }
-
-function tableValeurs(prof, ligne) {
-  return h('details', { class: 'table-valeurs' },
-    h('summary', { text: 'Voir ces valeurs en tableau' }),
-    h('table', {},
-      h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: 'Critère' }), h('th', { scope: 'col', text: 'Toi' }), h('th', { scope: 'col', text: ligne.pays.nom }))),
-      h('tbody', {}, CRITERES.map((c, i) => h('tr', {},
-        h('th', { scope: 'row', text: LIBELLES[c] }),
-        h('td', { text: prof[i].importance >= SEUIL_EXPRIME ? entier.format(prof[i].valeur) : 'sans avis' }),
-        h('td', { text: entier.format(ligne.pays.scores[i]) }))))));
-}
+const marque = qui => {
+  const e = h('span', { class: `marque marque--${qui}`, 'aria-hidden': 'true' });
+  e.innerHTML = `<svg viewBox="-8 -8 16 16">${qui === 'toi' ? '<circle r="6"/>' : '<path d="M0-7.5 7.5 0 0 7.5-7.5 0Z"/>'}</svg>`;
+  return e;
+};
 
 // ----- « Pourquoi ce pays ? » : les faits derrière chaque note -----
 function listeSites(iso3, categories) {
   const sites = (D.sites.get(iso3) || []).filter(s => categories.includes(s.categorie))
     .sort((a, b) => +a.annee_inscription - +b.annee_inscription || a.nom_fr.localeCompare(b.nom_fr, 'fr'));
   if (!sites.length) return h('p', { class: 'discret', text: 'Aucun site de cette catégorie dans nos données.' });
-  return h('details', {},
-    h('summary', { text: `Voir ${sites.length > 1 ? `les ${sites.length} sites` : 'le site'}` }),
-    h('ul', { class: 'liste-sites' }, sites.map(s => h('li', {},
-      `${s.nom_fr} (${s.annee_inscription}) · `,
-      h('a', { href: s.lien_unesco, target: '_blank', rel: 'noopener', text: 'fiche' })))),
+  const lignes = sites.map((s, i) => h('li', { hidden: i >= SITES_VUS }, h('a', { href: s.lien_unesco, target: '_blank', rel: 'noopener', text: s.nom_fr }), ` ${s.annee_inscription}`));
+  const suite = sites.length > SITES_VUS && h('button', { class: 'lien', type: 'button', text: sites.length === SITES_VUS + 1 ? 'Voir le dernier' : `Voir les ${sites.length - SITES_VUS} autres` });
+  if (suite) suite.addEventListener('click', () => { lignes.forEach(l => { l.hidden = false; }); lignes[SITES_VUS].querySelector('a').focus(); suite.remove(); });
+  return h('div', { class: 'sites' }, h('ul', {}, lignes), suite,
     h('p', { class: 'discret', text: 'Les noms viennent de Wikidata et de Wikipédia. Les intitulés officiels peuvent être différents.' }));
 }
 
@@ -277,201 +406,269 @@ function detailsCritere(a, ligne) {
   }
 }
 
-// ----- Ce que chaque réponse a changé dans le profil -----
-function sensEffet(e) {
-  const nom = LIBELLES[e.critere];
-  if (e.valeur >= 60) return `${nom} : plus`;
-  if (e.valeur <= 40) return `${nom} : moins`;
-  return `${nom} : moyen`;
+// ----- Un curseur de la console « Et si… » : souris, doigt et flèches du clavier -----
+function creerCurseur(nom, inactif, surChange) {
+  let cran = 2;
+  const sortie = h('span', { class: 'curseur-valeur', 'aria-hidden': 'true' });
+  const piste = h('div', { class: 'curseur-piste', role: 'slider', tabindex: inactif ? null : 0, 'aria-label': `Importance : ${nom}`,
+    'aria-orientation': 'vertical', 'aria-valuemin': 0, 'aria-valuemax': CRANS.length - 1, 'aria-disabled': inactif ? 'true' : null },
+  CRANS.map(() => h('i', { 'aria-hidden': 'true' })), h('b', { 'aria-hidden': 'true' }));
+  const bloc = h('div', { class: `curseur${inactif ? ' inactif' : ''}` }, h('span', { class: 'curseur-nom', 'aria-hidden': 'true', text: nom }), piste, sortie);
+  const montrer = () => {
+    bloc.style.setProperty('--cran', cran / (CRANS.length - 1));
+    sortie.textContent = inactif ? 'Sans avis' : CRANS[cran][0];
+    piste.setAttribute('aria-valuenow', cran);
+    piste.setAttribute('aria-valuetext', sortie.textContent);
+  };
+  const regler = n => {
+    n = Math.max(0, Math.min(CRANS.length - 1, n));
+    if (n === cran || inactif) return;
+    cran = n; montrer(); window.Sound?.tic?.(); surChange(CRANS[cran][1]);
+  };
+  const suivre = ev => {                                              // la touche suit le doigt, le réglage saute de cran en cran
+    const r = piste.getBoundingClientRect(), bord = 24;
+    const libre = Math.max(0, Math.min(CRANS.length - 1, (1 - (ev.clientY - r.top - bord) / (r.height - 2 * bord)) * (CRANS.length - 1)));
+    regler(Math.round(libre));
+    bloc.style.setProperty('--cran', libre / (CRANS.length - 1));
+  };
+  const lacher = () => { piste.classList.remove('tenu'); montrer(); };  // et se range sur son cran
+  piste.addEventListener('pointerdown', ev => {
+    if (inactif || ev.button) return;
+    ev.preventDefault();                                              // sinon le navigateur croit déplacer du texte et coupe le geste suivant
+    piste.focus({ preventScroll: true });
+    piste.setPointerCapture(ev.pointerId);
+    piste.classList.add('tenu');
+    suivre(ev);
+  });
+  piste.addEventListener('pointermove', ev => { if (piste.classList.contains('tenu')) suivre(ev); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => piste.addEventListener(t, lacher));
+  piste.addEventListener('keydown', ev => {
+    const n = { ArrowUp: cran + 1, ArrowRight: cran + 1, ArrowDown: cran - 1, ArrowLeft: cran - 1, Home: 0, End: CRANS.length - 1 }[ev.key];
+    if (n === undefined) return;
+    ev.preventDefault(); regler(n);
+  });
+  montrer();
+  return { bloc, piste, inactif, remettre() { cran = 2; montrer(); } };
 }
 
-function detailReponses(reponses) {
-  return h('details', { class: 'limites panneau effets-reponses' },
-    h('summary', { text: 'Ce que chacune de tes réponses a changé' }),
-    h('p', { class: 'discret', text: '« Prix bas : moins » veut dire que tu acceptes un pays plus cher.' }),
-    h('div', { class: 'table-defile' }, h('table', {},
-      h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: 'Question' }), h('th', { scope: 'col', text: 'Ton choix' }), h('th', { scope: 'col', text: 'Effet' }))),
-      h('tbody', {}, reponses.map(r => {
-        const q = D.questions[r.q], o = q.options[r.o];
-        return h('tr', {}, h('td', { text: q.question }), h('td', { text: o.titre }),
-          h('td', {}, o.effets.map(e => h('p', {}, h('strong', { text: `${sensEffet(e)}. ` }), e.raison))));
-      })))));
-}
-
-// ----- Écran de résultat -----
-function resultat(reponses) {
+// ----- L'écran de résultat -----
+function resultat(reponses, enchaine = false) {
   const { profil: prof, classement: initial } = etat(D.questions, D.pays, reponses, D.nombre);
   adresse(`#r=${coderParcours(reponses)}`);
+  occupe = false;
   const gagnant = initial[0], dernier = initial[initial.length - 1];
   const importances = prof.map(p => p.importance);
-  const e = {
-    actif: gagnant.pays.iso3, axe: importances.indexOf(Math.max(...importances)),
-    tri: 'ressemblance', facteurs: CRITERES.map(() => 1), courant: initial,
-  };
-  const ligneActive = () => e.courant.find(l => l.pays.iso3 === e.actif);
+  const e = { actif: gagnant.pays.iso3, axe: importances.indexOf(Math.max(...importances)), tri: null, facteurs: CRITERES.map(() => 1), courant: initial, tout: false };
+  const nomDe = iso3 => D.brut.get(iso3).nom_fr;
 
-  const titreComparaison = h('h2');
-  const sousComparaison = h('p', { class: 'discret' });
-  const zoneRadar = h('div', { class: 'radar-zone' });
-  const zoneLegende = h('div');
-  const zoneTable = h('div');
-  const zonePourquoi = h('div', { class: 'pourquoi', 'aria-live': 'polite' });
-  const zoneFaits = h('div');
+  // 1) L'arrivée : la photo, le nom, le tampon
+  const brut = D.brut.get(gagnant.pays.iso3);
+  const titre = relief('h1', gagnant.pays.nom, { tabindex: '-1', classe: 'pays-titre' });
+  const vue = D.vues.get(gagnant.pays.iso3);
+  const photo = Object.assign(preparerPhoto(vue, GRANDE), { alt: vue.description });
+  const cadre = h('div', { class: 'pays-photo' }, photo);
+  const tampon = h('p', { class: 'tampon' }, h('b', { text: `${entier.format(gagnant.ressemblance)} %` }), 'de ressemblance');
+  const texte = h('p', { class: 'pays-texte', text: brut.description });
+  const suitePays = h('div', { class: 'pays-suite' },
+    h('button', { class: 'btn btn--primary', type: 'button', onclick: () => comparer(gagnant.pays.iso3) }, 'Pourquoi ce pays ?', fleche('bas')),
+    h('button', { class: 'lien', type: 'button', text: `À l'opposé de toi : ${dernier.pays.nom} (${entier.format(dernier.ressemblance)} %)`, onclick: () => comparer(dernier.pays.iso3) }));
+  const bas = h('div', { class: 'pays-bas' }, texte, suitePays);
+  const fixe = h('div', { class: 'pays-fixe' }, h('div', { class: 'pays-scene' }, cadre, tampon, titre), bas);
+  const tete = h('section', { class: 'pays' }, fixe);
+  bas.addEventListener('focusin', () => { if (scrollY > innerHeight * 0.2) defilement.vers(0); });   // au clavier, le bouton caché par la photo revient
 
-  const lignesDom = new Map();
-  const liste = h('ol', { class: 'classement', 'aria-label': 'Classement des 41 pays' });
-  for (const l of initial) {
-    const barre = h('span', { class: 'ligne-barre' });
-    const rang = h('span', { class: 'ligne-rang' }), valeur = h('span', { class: 'ligne-valeur' });
-    const bouton = h('button', { class: 'ligne-pays', type: 'button', onclick: () => choisirPays(l.pays.iso3) },
-      rang, h('span', { class: 'ligne-nom', text: l.pays.nom }), h('span', { class: 'ligne-rail' }, barre), valeur);
-    const li = h('li', {}, bouton);
-    lignesDom.set(l.pays.iso3, { li, bouton, barre, rang, valeur, nom: l.pays.nom });
-    liste.append(li);
+  // 2) Face à face : le radar et les six critères, reliés
+  const titreFace = h('h2', { tabindex: '-1' }), sousFace = h('p', { class: 'chapo' });
+  const revenir = h('button', { class: 'btn btn--petit', type: 'button', onclick: () => comparer(gagnant.pays.iso3) }, fleche('gauche'), `Revenir : ${gagnant.pays.nom}`);
+  const radar = creerRadar(prof, a => ouvrir(a));
+  const nomLegende = h('span');
+  const criteres = CRITERES.map((c, a) => {
+    const exprime = prof[a].importance >= SEUIL_EXPRIME;
+    const lien = h('i', { class: 'piste-lien' }), pToi = h('i', { class: 'piste-toi' }, marque('toi')), pPays = h('i', { class: 'piste-pays' }, marque('pays'));
+    const valeurs = h('span', { class: 'critere-valeurs' });
+    const corps = h('div', { class: 'depliant-corps' });
+    const bouton = h('button', { type: 'button', onclick: () => ouvrir(e.axe === a ? -1 : a) },
+      h('span', { class: 'critere-nom', text: LIBELLES[c] }), h('span', { class: 'piste', 'aria-hidden': 'true' }, lien, exprime && pToi, pPays), valeurs, h('span', { class: 'plus', 'aria-hidden': 'true' }));
+    return { exprime, lien, pToi, pPays, valeurs, corps, bouton, li: h('li', { class: 'critere', style: `--i:${a}` }, bouton, corps) };
+  });
+  function majFace() {
+    const l = e.courant.find(x => x.pays.iso3 === e.actif), rang = e.courant.indexOf(l) + 1;
+    rendre(titreFace); rendre(sousFace);                            // au cas où leurs lignes sont encore en mouvement
+    titreFace.textContent = insecable(`${l.pays.nom}, face à toi`);
+    sousFace.textContent = `${rang === 1 ? '1er' : `${rang}e`} sur ${e.courant.length}, avec ${entier.format(l.ressemblance)} % de ressemblance.`;
+    nomLegende.textContent = l.pays.nom;
+    revenir.hidden = e.actif === gagnant.pays.iso3;
+    radar.montrer(l, e.axe);
+    criteres.forEach((c, a) => {
+      const lui = l.pays.scores[a], toi = prof[a].valeur, ouvert = a === e.axe;
+      c.pPays.style.left = `${lui}%`;
+      c.pToi.style.left = `${toi}%`;
+      c.lien.style.left = `${c.exprime ? Math.min(toi, lui) : lui}%`;
+      c.lien.style.width = `${c.exprime ? Math.abs(toi - lui) : 0}%`;
+      c.valeurs.replaceChildren(h('span', { class: 'v-toi', text: c.exprime ? entier.format(toi) : '–' }), h('span', { class: 'v-pays', text: entier.format(lui) }));
+      c.bouton.setAttribute('aria-expanded', ouvert);
+      c.bouton.setAttribute('aria-label', `${LIBELLES[CRITERES[a]]} : toi ${c.exprime ? entier.format(toi) : 'sans avis'}, ${l.pays.nom} ${entier.format(lui)}, sur 100`);
+      c.corps.inert = !ouvert;
+      if (ouvert) c.corps.replaceChildren(h('div', {}, detailsCritere(a, l), !c.exprime && h('p', { class: 'discret', text: 'Tes réponses ne disent rien de net sur ce critère : il ne compte presque pas.' })));
+    });
+  }
+  function ouvrir(a) { e.axe = a; majFace(); }
+
+  // 3) Le saviez-vous : une phrase en grand
+  const phrase = h('p', { class: 'fait', 'aria-live': 'polite' });
+  const autre = h('button', { class: 'btn btn--primary', type: 'button', onclick: () => montrerFait(rangFait + 1) }, 'Un autre fait', fleche());
+  const titreSaviez = h('h2', { text: 'Le saviez-vous ?' }), visiere = h('div', { class: 'visiere' }, titreSaviez, phrase, autre);
+  const saviez = h('section', { class: 'saviez' }, visiere);
+  let rangFait = 0, faits = [];
+  function montrerFait(i) {
+    rangFait = i % faits.length;
+    const poserFait = () => {
+      rendre(phrase);
+      phrase.textContent = insecable(faits[rangFait].texte);
+      phrase.style.fontSize = '';
+      for (let t = 1; t > 0.45 && phrase.scrollHeight > innerHeight * 0.52; t -= 0.06) phrase.style.fontSize = `calc(var(--t-fait) * ${t.toFixed(2)})`;   // un fait long reste dans l'écran
+      scenes?.phrase(phrase, !i);
+    };
+    if (i && scenes) Promise.all(fermerTexte(phrase, { duree: 0.4 }).map(t => t.then())).then(poserFait); else poserFait();
+  }
+  function majFaits() {
+    faits = leSaviezVous(D.faits, e.actif);
+    saviez.hidden = !faits.length;
+    autre.hidden = faits.length < 2;
+    if (faits.length) montrerFait(0);
   }
 
+  // 4) Et si… : la console et le classement
+  const lignes = new Map();
+  const liste = h('ol', { class: 'rangs', 'aria-label': 'Classement des 41 pays' });
+  for (const l of initial) {
+    const barre = h('i'), rang = h('span', { class: 'rang-n' }), valeur = h('span', { class: 'rang-v' });
+    const bouton = h('button', { type: 'button', onclick: () => comparer(l.pays.iso3) }, rang, h('span', { class: 'rang-nom', text: l.pays.nom }), h('span', { class: 'rang-barre' }, barre), valeur);
+    lignes.set(l.pays.iso3, { li: h('li', {}, bouton), bouton, barre, rang, valeur });
+    liste.append(lignes.get(l.pays.iso3).li);
+  }
+  const plusDePays = h('button', { class: 'btn btn--petit', type: 'button', onclick: () => { e.tout = !e.tout; majClassement(false); if (!e.tout) liste.scrollIntoView({ block: 'nearest' }); } });
   function majClassement(animer) {
-    const avant = animer && !calme ? new Map([...lignesDom].map(([k, v]) => [k, v.li.offsetTop])) : null;
+    const avant = animer && !calme ? new Map([...lignes].map(([k, d]) => [k, d.li.hidden ? null : d.li.offsetTop])) : null;
     e.courant = classer(D.pays, prof, e.facteurs);
-    const rangs = new Map(e.courant.map((l, i) => [l.pays.iso3, i + 1]));
-    let ordre = e.courant, note = l => l.ressemblance, unite = ' %';
-    if (e.tri !== 'ressemblance') {
-      const a = +e.tri;
-      note = l => l.pays.scores[a];
-      unite = '';
-      ordre = [...e.courant].sort((x, y) => note(y) - note(x) || rangs.get(x.pays.iso3) - rangs.get(y.pays.iso3));
-    }
+    const note = e.tri === null ? l => l.ressemblance : l => l.pays.scores[e.tri];
+    const unite = e.tri === null ? ' %' : '';
+    const ordre = e.tri === null ? e.courant : [...e.courant].sort((x, y) => note(y) - note(x) || e.courant.indexOf(x) - e.courant.indexOf(y));
     ordre.forEach((l, i) => {
-      const d = lignesDom.get(l.pays.iso3), v = note(l), actif = l.pays.iso3 === e.actif;
+      const d = lignes.get(l.pays.iso3), v = Math.max(0, note(l)), actif = l.pays.iso3 === e.actif;
       d.rang.textContent = i + 1;
-      d.barre.style.width = `${Math.max(0, v)}%`;
+      d.barre.style.width = `${v}%`;
       d.valeur.textContent = `${entier.format(v)}${unite}`;
-      d.bouton.setAttribute('aria-pressed', actif);
-      d.bouton.setAttribute('aria-label', `${i + 1}. ${d.nom}, ${entier.format(v)}${unite}`);
+      d.bouton.setAttribute('aria-current', actif);
+      d.bouton.setAttribute('aria-label', `${i + 1}. ${l.pays.nom}, ${entier.format(v)}${unite}. Comparer`);
+      d.li.hidden = !e.tout && i >= PREMIERS && !actif;
+      d.li.style.setProperty('--i', Math.min(i, PREMIERS));
       liste.append(d.li);
     });
+    plusDePays.textContent = e.tout ? `Voir les ${PREMIERS} premiers` : `Voir les ${ordre.length} pays`;
     if (avant) {
-      for (const [k, d] of lignesDom) {
-        const delta = avant.get(k) - d.li.offsetTop;
-        if (delta) d.li.animate([{ transform: `translateY(${delta}px)` }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2,.7,.2,1)' });
+      for (const [k, d] of lignes) {
+        if (d.li.hidden) continue;
+        const delta = avant.get(k) === null ? 80 : avant.get(k) - d.li.offsetTop;
+        if (delta) d.li.animate([{ transform: `translateY(${delta}px)`, opacity: avant.get(k) === null ? 0 : 1 }, { transform: 'none', opacity: 1 }], { duration: 520, easing: 'cubic-bezier(.16,1,.3,1)' });
       }
     }
   }
-
-  function majComparaison() {
-    const l = ligneActive(), rang = e.courant.indexOf(l) + 1;
-    titreComparaison.textContent = `${l.pays.nom} face à ton profil`;
-    sousComparaison.textContent = `${entier.format(l.ressemblance)} % de ressemblance, ${rang === 1 ? '1er' : `${rang}e`} sur ${e.courant.length}.`;
-    dessinerRadar(zoneRadar, prof, l, e.axe, a => { e.axe = a; majComparaison(); });
-    zoneLegende.replaceChildren(legende(l.pays.nom));
-    zoneTable.replaceChildren(tableValeurs(prof, l));
-    const voeu = prof[e.axe].importance >= SEUIL_EXPRIME ? `${entier.format(prof[e.axe].valeur)} sur 100` : 'sans avis';
-    zonePourquoi.replaceChildren(
-      h('p', { class: 'etiquette', text: 'Pourquoi cette note ?' }),
-      h('h3', { text: `${LIBELLES[CRITERES[e.axe]]} : ${entier.format(l.pays.scores[e.axe])} sur 100` }),
-      h('p', { class: 'discret', text: `Ton souhait sur ce critère : ${voeu}.` }),
-      ...detailsCritere(e.axe, l));
-    const faits = leSaviezVous(D.faits, l.pays.iso3);
-    zoneFaits.replaceChildren(faits.length
-      ? h('ul', { class: 'faits' }, faits.map(f => h('li', { text: f.texte })))
-      : h('p', { class: 'discret', text: `${l.pays.nom} n'arrive dans les trois premiers de la sélection sur aucune de nos mesures.` }));
-  }
-
-  function choisirPays(iso3) { e.actif = iso3; majClassement(false); majComparaison(); }
-
-  const bilan = h('p', { 'aria-live': 'polite' });
-  const reinit = h('button', { class: 'lien-bouton', type: 'button', text: 'Revenir à mes réponses', hidden: true });
-  const curseurs = CRITERES.map((c, a) => {
-    const inactif = prof[a].importance < SEUIL_EXPRIME;
-    const sortie = h('output', { text: inactif ? 'Sans avis' : REGLAGES[1] });
-    const entree = h('input', { id: `reglage-${c}`, type: 'range', min: 0, max: 2, step: 0.5, value: 1, disabled: inactif });
-    entree.addEventListener('input', () => {
-      e.facteurs[a] = +entree.value;
-      sortie.textContent = REGLAGES[entree.value];
-      majEtSi(true);
-    });
-    return { entree, sortie, inactif, bloc: h('div', { class: `reglage${inactif ? ' inactif' : ''}` }, h('label', { for: `reglage-${c}` }, LIBELLES[c], sortie), entree) };
-  });
+  const bilan = h('p', { class: 'bilan', 'aria-live': 'polite' });
+  const reinit = h('button', { class: 'lien', type: 'button', text: 'Revenir à mes réponses', onclick: () => {
+    e.facteurs = CRITERES.map(() => 1);
+    curseurs.forEach(c => c.remettre());
+    majEtSi(true);
+    curseurs.find(c => !c.inactif)?.piste.focus();
+  } });
+  const curseurs = CRITERES.map((c, a) => creerCurseur(LIBELLES[c], prof[a].importance < SEUIL_EXPRIME, v => { e.facteurs[a] = v; majEtSi(true); }));
   function majEtSi(animer) {
     majClassement(animer);
-    majComparaison();
-    const modifie = e.facteurs.some(f => f !== 1);
-    const tete = e.courant[0];
-    bilan.textContent = !modifie ? `En tête avec tes réponses : ${tete.pays.nom}.`
-      : tete.pays.iso3 === gagnant.pays.iso3 ? `Toujours en tête : ${tete.pays.nom}.`
-        : `Nouveau pays en tête : ${tete.pays.nom} (au lieu de : ${gagnant.pays.nom}).`;
+    majFace();
+    const modifie = e.facteurs.some(f => f !== 1), tete1 = e.courant[0].pays;
+    bilan.textContent = !modifie ? `En tête avec tes réponses : ${tete1.nom}.`
+      : tete1.iso3 === gagnant.pays.iso3 ? `Toujours en tête : ${tete1.nom}.` : `Nouveau pays en tête : ${tete1.nom}.`;
     reinit.hidden = !modifie;
   }
-  reinit.addEventListener('click', () => {
-    e.facteurs = CRITERES.map(() => 1);
-    curseurs.forEach(c => { c.entree.value = 1; c.sortie.textContent = c.inactif ? 'Sans avis' : REGLAGES[1]; });
-    majEtSi(true);
-    curseurs.find(c => !c.inactif)?.entree.focus();
+  const tris = [['Ressemblance', null], ...CRITERES.map((c, a) => [LIBELLES[c], a])].map(([nom, tri]) => {
+    const b = h('button', { type: 'button', 'aria-pressed': String(tri === null), text: nom, onclick: () => {
+      e.tri = tri;
+      tris.forEach(x => x.setAttribute('aria-pressed', x === b));
+      majClassement(true);
+    } });
+    return b;
   });
-
-  const tri = h('select', { id: 'tri-classement', onchange: ev => { e.tri = ev.target.value; majClassement(true); liste.scrollTop = 0; } },
-    h('option', { value: 'ressemblance', text: 'Ressemblance' }),
-    CRITERES.map((c, a) => h('option', { value: a, text: LIBELLES[c] })));
-
-  const statutPartage = h('span', { class: 'discret', 'aria-live': 'polite' });
-  const partager = async () => {
-    try {
-      await navigator.clipboard.writeText(location.href);
-      statutPartage.textContent = 'Lien copié.';
-    } catch {
-      statutPartage.textContent = `Copie impossible. Lien : ${location.href}`;
+  function comparer(iso3) {
+    e.actif = iso3;
+    majClassement(false); majFace(); majFaits();
+    titreFace.focus({ preventScroll: true });
+    defilement.vers(face);
+  }
+  const listeCriteres = h('ul', { class: 'criteres' }, criteres.map(c => c.li));
+  const face = h('section', { class: 'face' },
+    h('div', { class: 'face-tete' }, titreFace, sousFace, revenir),
+    h('div', { class: 'face-radar' }, radar.zone, h('p', { class: 'legende' }, h('span', {}, marque('toi'), 'Toi'), h('span', {}, marque('pays'), nomLegende))),
+    listeCriteres);
+  criteres.forEach((c, a) => {                                      // survoler un critère l'éclaire aussi sur le radar
+    const axe = radar.zone.querySelectorAll('.radar-axe')[a];
+    for (const [x, y] of [[c.li, axe], [axe, c.li]]) {
+      x.addEventListener('pointerenter', () => y.classList.add('survol'));
+      x.addEventListener('pointerleave', () => y.classList.remove('survol'));
     }
-  };
+  });
+  const titreEtsi = h('h2', { text: 'Et si…' }), sousEtsi = h('p', { class: 'chapo', text: 'Monte ou baisse un critère : le classement suit.' });
+  const consoleEtsi = h('div', { class: 'console' }, h('div', { class: 'console-pistes', role: 'group', 'aria-label': 'Importance des critères' }, curseurs.map((c, i) => { c.bloc.style.setProperty('--i', i); return c.bloc; })), h('div', { class: 'console-bas' }, bilan, reinit));
+  const barreTris = h('div', { class: 'tris', role: 'group', 'aria-label': 'Trier le classement' }, tris);
+  const etsi = h('section', { class: 'etsi' }, h('div', { class: 'etsi-tete' }, titreEtsi, sousEtsi), consoleEtsi, h('div', { class: 'classement' }, barreTris, liste, plusDePays));
 
-  const brut = D.brut.get(gagnant.pays.iso3);
-  const sim = D.simulation;
-  const titre = h('h1', { tabindex: '-1', text: gagnant.pays.nom });
-  ecran(h('div', { class: 'resultat' },
-    h('section', { class: 'res-tete' },
-      h('div', { class: 'res-photo' },
-        h('img', { src: brut.image_url, alt: `Photo illustrant ${gagnant.pays.nom}`, width: 800, height: 533 }),
-        credit(brut.image_auteur, brut.image_licence, brut.image_url)),
-      h('div', { class: 'res-texte' },
-        h('p', { class: 'etiquette', text: 'Le pays qui te ressemble le plus' }), titre,
-        h('p', { class: 'score-principal', text: `${entier.format(gagnant.ressemblance)} % de ressemblance` }),
-        h('p', { text: brut.description }),
-        h('p', {}, 'Celui qui te ressemble le moins : ',
-          h('button', { class: 'lien-bouton', type: 'button', text: `${dernier.pays.nom} (${entier.format(dernier.ressemblance)} %)`, onclick: () => { choisirPays(dernier.pays.iso3); titreComparaison.scrollIntoView({ behavior: calme ? 'auto' : 'smooth' }); } })))),
-    h('div', { class: 'colonnes' },
-      h('section', { class: 'panneau' },
-        h('div', { class: 'bloc-titre' }, titreComparaison, sousComparaison),
-        zoneRadar, zoneLegende, zoneTable),
-      h('section', { class: 'panneau' }, zonePourquoi)),
-    h('div', { class: 'colonnes' },
-      h('section', { class: 'panneau' },
-        h('div', { class: 'bloc-titre' }, h('h2', { text: 'Le classement' }),
-          h('p', { class: 'discret', text: 'Choisis un pays pour le comparer à ton profil.' })),
-        h('div', { class: 'tri' }, h('label', { for: 'tri-classement', text: 'Trier par' }), tri),
-        liste),
-      h('section', { class: 'panneau' },
-        h('div', { class: 'bloc-titre' }, h('h2', { text: 'Et si…' }),
-          h('p', { class: 'discret', text: 'Change l\'importance d\'un critère : le classement se réorganise.' })),
-        h('div', { class: 'etsi-grille' }, curseurs.map(c => c.bloc)),
-        h('div', { class: 'etsi-bilan' }, bilan, reinit))),
-    h('section', { class: 'panneau' },
-      h('div', { class: 'bloc-titre' }, h('h2', { text: 'Le saviez-vous ?' })), zoneFaits),
-    h('div', { class: 'actions' },
-      h('button', { class: 'btn btn--primary', type: 'button', text: 'Copier le lien du résultat', onclick: partager }),
-      h('button', { class: 'btn btn--secondary', type: 'button', text: 'Recommencer', onclick: accueil }),
-      statutPartage),
-    detailReponses(reponses),
-    h('details', { class: 'limites panneau' },
-      h('summary', { text: 'Ce que ce quiz mesure, et ses limites' }),
-      h('ul', {},
-        h('li', { text: 'Il compare six critères : sites culturels du patrimoine mondial, espaces naturels, population des très grandes villes, niveau des prix, distance depuis Paris et potentiel de mer chaude.' }),
-        h('li', { text: 'Il ne mesure ni les langues, ni la cuisine, ni la faune, ni la montagne, ni le climat mois par mois, ni la qualité des plages.' }),
-        h('li', { text: '« Un plat de rue » compte pour le prix. Le quiz ne dit rien de la cuisine du pays, et les autres situations marchent de la même façon.' }),
-        h('li', { text: 'Les notes sont relatives aux 41 pays choisis. Cette sélection n\'a aucun pays des Caraïbes, limite l\'Afrique du Nord au Maroc et à l\'Égypte, et ne compte pas l\'Allemagne, la Belgique ni les Pays-Bas.' }),
-        h('li', { text: `Sur les ${entier.format(sim.parcours)} parcours possibles, si chaque réponse a la même probabilité, aucun pays ne gagne plus de ${decimal.format(sim.part_max_pct)} % des parties. ${new Intl.ListFormat('fr-FR').format(sim.jamais_top3)} n'atteignent jamais le top 3, mais restent dans le classement.` }),
-        h('li', { text: 'Les photos des questions illustrent le choix et ne montrent aucun lieu célèbre, pour que personne ne reconnaisse une destination.' }),
-        h('li', {}, 'Sources, licences et données : ', h('a', { href: 'data/telechargement/periple_donnees.zip', text: 'télécharger le fichier complet' }), '.')))));
+  // 5) La fin : retour dans l'espace, le pays gagnant épinglé sur le globe
+  const finTitre = relief('p', 'Bon voyage');
+  const finActions = h('div', { class: 'fin-actions' }, h('button', { class: 'btn btn--primary', type: 'button', onclick: () => accueil() }, 'Refaire le quiz'),
+    h('a', { class: 'btn', href: 'data/telechargement/periple_donnees.zip', download: true, text: 'Télécharger les données' }));
+  const fin = h('section', { class: 'fin' }, finTitre, finActions);
+
+  const ancienne = racine.querySelector('.rouleau li:last-child span')?.getBoundingClientRect();
+  const terre = !calme && page.dataset.ecran === 'arrivee' ? decor.double() : null;
+  ecran('resultat', tete, face, saviez, etsi, fin);
+  if (terre) fixe.prepend(terre.boite);
+  decor.fin(fin, gagnant.pays.iso3);
+  if (!calme) {                                                     // ce qui attend le défilement, caché par le CSS
+    decor.approcher(0);
+    [titreFace, sousFace, radar.zone, listeCriteres, titreSaviez, titreEtsi, sousEtsi, consoleEtsi, barreTris, liste, finTitre, finActions].forEach(x => x.classList.add('attend'));
+  } else decor.approcher(1);
+  cadrerPays();
   majEtSi(false);
+  majFaits();
   titre.focus({ preventScroll: true });
+  page.installer = () => {
+    if (scenes || calme || enRetrait()) return;
+    scenes = scenesResultat({ racine, tete, fixe, face, titreFace, sousFace, radar: radar.zone, criteres: listeCriteres, saviez, visiere, titreSaviez, titreEtsi, sousEtsi,
+      console: consoleEtsi, tris: barreTris, rangs: liste, fin, finTitre, finActions, approcher: decor.approcher });
+    if (faits.length) montrerFait(0);
+    scenes.reprendre();
+  };
+  page.installer();
+
+  if (calme || page.hidden) return;
+  if (enchaine && ancienne) {                                       // le nom arrêté au centre glisse à sa place, la photo s'ouvre derrière
+    const r = titre.getBoundingClientRect();
+    window.Sound?.whoosh(undefined, 0.15);
+    anime(titre, { x: ancienne.left + ancienne.width / 2 - r.left - r.width / 2, y: ancienne.top + ancienne.height / 2 - r.top - r.height / 2, scale: ancienne.height / r.height * 0.8, duration: 1.2, ease: 'expo.inOut', clearProps: 'transform' });
+  }
+  const suite = enchaine ? 0.1 : 0;
+  if (terre) {                                                      // la Terre rentre derrière la photo, sans fondu
+    const r = cadre.getBoundingClientRect();
+    gsap.set(terre.globe, { transformOrigin: `${terre.x}px ${terre.y - terre.haut}px` });
+    animations.push(gsap.timeline({ delay: suite, onComplete: () => terre.boite.remove() })
+      .to(terre.globe, { scale: 0.2, y: r.top + r.height / 2 - terre.y, duration: 1.3, ease: 'voile' }, 0)
+      .to(terre.etoiles, { opacity: 0, duration: 0.4, ease: 'none' }, 0));
+  }
+  if (!enchaine) ouvrirRelief(titre, { delai: 0.45 });
+  animations.push(gsap.fromTo(cadre, { clipPath: 'inset(50% 0% 50% 0% round 32px)' }, { clipPath: 'inset(0% 0% 0% 0% round 32px)', duration: 1.3, delay: suite, ease: 'voile', clearProps: 'clipPath,transform' }));
+  animations.push(gsap.fromTo(photo, { '--zoom': 1.5 }, { '--zoom': 1, duration: 2, delay: suite, ease: 'voile' }));
+  anime(tampon, { scale: 2.4, opacity: 0, rotate: 18, duration: 0.42, delay: suite + 1.2, ease: 'power4.in', clearProps: 'transform,opacity' });
+  ouvrirTexte(texte, { delai: suite + 0.75 });
+  ouvrirBloc(suitePays.children, { delai: suite + 1 });
 }
 
 // ----- Démarrage -----
@@ -483,10 +680,26 @@ function ouvrirDepuisAdresse() {
 
 try {
   await charger();
+  decor = creerDecor(page, D.terre);
+  page.append(avancee.element);
+  decor.nommer(new Map(D.pays.map(p => [p.iso3, p.nom])));
   ouvrirDepuisAdresse();
   const suivre = () => { if (!page.hidden && location.hash !== ancre) ouvrirDepuisAdresse(); };
+  const recadrer = () => { if (!page.hidden) cadrerPays(); };
   addEventListener('hashchange', suivre);
-  page.addEventListener('page:entree', suivre);
+  addEventListener('resize', recadrer);
+  document.fonts.load('100px Evori').then(recadrer);
+  page.addEventListener('page:entree', () => {
+    suivre();
+    recadrer();
+    if (!page.dataset.vu) { page.dataset.vu = '1'; arriver(); }     // première visite : l'arrivée se joue pendant que le hublot s'ouvre
+  });
+  page.addEventListener('page:sortie', () => { scenes?.pause(); });
+  page.addEventListener('page:prete', () => {
+    if (page.dataset.ecran !== 'resultat') return;
+    if (scenes) scenes.reprendre(); else page.installer();
+  });
+  if (!page.hidden) page.dataset.vu = '1';
 } catch (erreur) {
   console.error(erreur);
   racine.replaceChildren(h('p', { class: 'quiz-attente', text: 'Impossible de charger les données du quiz. Vérifie ta connexion, puis recharge la page.' }));

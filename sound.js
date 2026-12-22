@@ -212,7 +212,7 @@ const Sound = (() => {
 
   return {
     set(s, d, a) { speed = s; dive = d; arrive = a; },   // appelé par la scène 3D à chaque image
-    prepare, start, setOn, whoosh,
+    prepare, start, setOn, whoosh, tic: tickSound,
     voile(v) { veil = v; },
     get etat() { return ac && { on, temps: ac.currentTime, moteur: ac.state, musique: musicStarted, tours: loops.length }; },
     get on() { return on; },

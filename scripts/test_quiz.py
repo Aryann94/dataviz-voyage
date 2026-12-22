@@ -1,7 +1,7 @@
 """
 test_quiz.py
 ------------
-Contrôle le quiz (data/quiz_questions.json) et écrit data/quiz_simulation.json, que la page lit
+Contrôle le quiz (data/quiz_questions.json) et écrit data/quiz_simulation.json
 pour afficher ses limites. Le fichier n'est pas écrit si un contrôle échoue.
 
 Contrôles bloquants :
@@ -50,8 +50,8 @@ MAX_DUELS_VILLES_NATURE = 2
 # Les images d'une situation (un plat de rue, un vol court) restent autorisées.
 PROMESSES_INTERDITES = r"\b(langues?|traducteurs?|interprètes?|faune|animal|animaux|safari|sable|gastronomi\w*|sp[ée]cialit[ée]s?|meilleure? (cuisine|table|plage))\b"
 # Style d'écriture du site, contrôlé sur les fichiers qui portent les textes du quiz.
-FICHIERS_STYLE = ["data/quiz_questions.json", "quiz.js", "quiz-moteur.js", "destinations.html",
-                 "passeports.html", "budget.html", "navigation.js"]
+FICHIERS_STYLE = ["data/quiz_questions.json", "quiz.js", "quiz-decor.js", "quiz-mouvement.js", "quiz-moteur.js", "destinations.html",
+                 "passeports.html", "budget.html", "navigation.js", "menu.js"]
 STYLE_INTERDIT = (
     r"—|\b(plong\w+|tirer parti|optimis\w+|révolution\w*|libérer le potentiel|transcend\w+|réinvent\w+|"
     r"navigu\w+|rationalis\w+|sublim\w+|crucial\w*|incontournable\w*|fluide\w*|transformateur\w*|"

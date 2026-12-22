@@ -35,19 +35,21 @@ const Hero = (() => {
   function revealMenu() {
     const menu = document.querySelector('.menu');
     if (!menu) return;
-    const [first, ...links] = menu.querySelectorAll('a');
+    window.Menu?.rendre();
+    const first = menu.querySelector('a');
     const box = menu.getBoundingClientRect(), wide = first.getBoundingClientRect().width;
     const pad = parseFloat(getComputedStyle(first).paddingLeft), key = first.querySelector('img').getBoundingClientRect().width + 2 * pad;
     const low = box.top > innerHeight / 2;                            // téléphone : la barre est en bas, elle monte
     const away = low ? innerHeight - box.top + 20 : -box.bottom - 20;
-    const labels = [first.querySelector('span'), ...links], texts = labels.map(a => a.textContent), lines = labels.map(wrap);
-    gsap.set(menu, { width: key + box.width - menu.clientWidth + 2 * parseFloat(getComputedStyle(menu).paddingLeft), overflow: 'hidden', y: away, rotate: low ? 0 : -10 });
+    const labels = [...menu.querySelectorAll('a > span')], texts = labels.map(a => a.textContent), lines = labels.map(wrap);
+    gsap.set(menu, { width: key + box.width - menu.clientWidth + 2 * parseFloat(getComputedStyle(menu).paddingLeft), clipPath: 'inset(0px round 8px)', xPercent: low ? 0 : -50, x: 0, y: away, rotate: low ? 0 : -10 });   // xPercent écrit en clair : GSAP le devine à un pixel près, et se trompe parfois
     gsap.set(first, { width: key, overflow: 'hidden' });
     gsap.set(lines, { yPercent: 130, rotate: 6, transformOrigin: '0% 100%' });
     const open = MENU.chute * 0.5;                                    // elle se déroule dès qu'elle touche sa place
     gsap.timeline({ delay: MENU.delay, onComplete: () => {            // on rend la barre telle qu'elle était dans la page
       labels.forEach((a, i) => { a.textContent = texts[i]; });
       gsap.set([menu, first], { clearProps: 'all' });
+      window.Menu?.plier(2500);
     } })
       .to(menu, { y: 0, rotate: 0, duration: MENU.chute, ease: 'back.out(1.5)' }, 0)
       .to(menu, { width: box.width, duration: MENU.deroule, ease: 'power3.inOut' }, open)
