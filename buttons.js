@@ -1,12 +1,13 @@
 // ===== Boutons : effet magnétique, et texte qui roule au survol =====
-(() => {
+const Boutons = (() => {
   const STRENGTH = 0.2;                                              // force par défaut : 40 % de la distance au centre
   const canHover = matchMedia('(hover: hover) and (pointer: fine)').matches;
   const calm     = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  function activer(racine) {
   // Aimant : le bouton suit la souris d'une partie de la distance, puis revient avec un rebond élastique
   if (canHover && !calm && window.gsap) {
-    document.querySelectorAll('[data-magnetic]').forEach(b => {
+    racine.querySelectorAll('[data-magnetic]').forEach(b => {
       const k = parseFloat(b.dataset.magnetic) || STRENGTH;
       b.addEventListener('pointermove', e => {
         const r = b.getBoundingClientRect();
@@ -22,7 +23,7 @@
 
   // Texte qui roule : chaque lettre monte au survol, et une copie revient par le bas
   // (prêt pour le bouton « Scroll pour explorer » ; le texte complet reste lu par les lecteurs d'écran)
-  document.querySelectorAll('[data-roll]').forEach(el => {
+  racine.querySelectorAll('[data-roll]').forEach(el => {
     const text = el.textContent.trim();
     el.setAttribute('aria-label', text);
     el.innerHTML = '<span class="roll" aria-hidden="true">' + [...text].map((ch, i) => {
@@ -30,4 +31,9 @@
       return `<span class="roll-ch" style="--i:${i}"><span>${c}</span><span>${c}</span></span>`;
     }).join('') + '</span>';
   });
+  }
+
+  activer(document);
+  return { activer };                                                // navigation.js : boutons d'une page ajoutée après coup
 })();
+window.Boutons = Boutons;

@@ -11,6 +11,16 @@ const decimal = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
 const prixFmt = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 const REGLAGES = { 0: 'Ignoré', 0.5: 'Moins', 1: 'Normal', 1.5: 'Plus', 2: 'Bien plus' };
 const D = {};                     // données chargées
+const page = racine.closest('.page');
+let ancre = '';                   // partie « #r=… » de l'écran affiché
+
+// Le quiz reste en mémoire quand on visite une autre page : caché, il ne touche ni à l'adresse ni au défilement
+const enRetrait = () => page.hidden || page.inert;
+function adresse(fin) {
+  ancre = fin;
+  const url = new URL(`destinations.html${fin}`, document.baseURI).href;
+  if (enRetrait()) page.dataset.adresse = url; else history.replaceState(null, '', url);
+}
 let minuteurs = [];
 
 // Crée un élément. Le texte passe toujours par textContent : aucune donnée n'est lue comme du HTML.
@@ -31,7 +41,7 @@ function ecran(...contenu) {
   minuteurs.forEach(clearTimeout);
   minuteurs = [];
   racine.replaceChildren(...contenu);
-  scrollTo({ top: 0 });
+  if (!enRetrait()) scrollTo({ top: 0 });
 }
 
 function credit(auteur, licence, lien, prefixe = 'Photo') {
@@ -59,7 +69,7 @@ async function charger() {
 
 // ----- Intro et questions -----
 function accueil() {
-  history.replaceState(null, '', location.pathname);
+  adresse('');
   ecran(h('section', { class: 'intro' },
     h('p', { class: 'etiquette', text: 'Quiz · 41 pays' }),
     h('h1', { text: 'Quel pays pour toi ?' }),
@@ -291,7 +301,7 @@ function detailReponses(reponses) {
 // ----- Écran de résultat -----
 function resultat(reponses) {
   const { profil: prof, classement: initial } = etat(D.questions, D.pays, reponses, D.nombre);
-  history.replaceState(null, '', `#r=${coderParcours(reponses)}`);
+  adresse(`#r=${coderParcours(reponses)}`);
   const gagnant = initial[0], dernier = initial[initial.length - 1];
   const importances = prof.map(p => p.importance);
   const e = {
@@ -474,8 +484,11 @@ function ouvrirDepuisAdresse() {
 try {
   await charger();
   ouvrirDepuisAdresse();
-  addEventListener('hashchange', ouvrirDepuisAdresse);
+  const suivre = () => { if (!page.hidden && location.hash !== ancre) ouvrirDepuisAdresse(); };
+  addEventListener('hashchange', suivre);
+  page.addEventListener('page:entree', suivre);
 } catch (erreur) {
   console.error(erreur);
   racine.replaceChildren(h('p', { class: 'quiz-attente', text: 'Impossible de charger les données du quiz. Vérifie ta connexion, puis recharge la page.' }));
 }
+delete page.dataset.attendre;      // prêt : la transition peut s'ouvrir

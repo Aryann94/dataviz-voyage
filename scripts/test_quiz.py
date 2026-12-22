@@ -9,7 +9,7 @@ Contrôles bloquants :
     aucun résultat que les données ne mesurent pas (langue, faune, sable, gastronomie…) ;
   - 15 angles différents, sans phrase sous les choix, et aucun texte répété ;
   - chaque effet d'une réponse a sa raison, écrite en une phrase et affichée sur le résultat ;
-  - les textes du quiz respectent le style de CLAUDE.md (mots et tournures interdits) ;
+  - les textes du quiz respectent le style d'écriture du site (mots et tournures interdits) ;
   - au plus 3 questions par critère principal, et au plus 2 duels villes contre nature ;
   - tous les parcours possibles, chaque réponse ayant la même probabilité : aucun pays ne gagne
     plus de 12 % des parties, au moins 38 pays sur 41 peuvent entrer dans un top 3, et deux
@@ -49,8 +49,9 @@ MAX_DUELS_VILLES_NATURE = 2
 # Résultats que les données ne mesurent pas : une réponse ne doit pas les promettre.
 # Les images d'une situation (un plat de rue, un vol court) restent autorisées.
 PROMESSES_INTERDITES = r"\b(langues?|traducteurs?|interprètes?|faune|animal|animaux|safari|sable|gastronomi\w*|sp[ée]cialit[ée]s?|meilleure? (cuisine|table|plage))\b"
-# Style de CLAUDE.md, contrôlé sur les fichiers qui portent les textes du quiz.
-FICHIERS_STYLE = ["data/quiz_questions.json", "quiz.js", "quiz-moteur.js", "destinations.html"]
+# Style d'écriture du site, contrôlé sur les fichiers qui portent les textes du quiz.
+FICHIERS_STYLE = ["data/quiz_questions.json", "quiz.js", "quiz-moteur.js", "destinations.html",
+                 "passeports.html", "budget.html", "navigation.js"]
 STYLE_INTERDIT = (
     r"—|\b(plong\w+|tirer parti|optimis\w+|révolution\w*|libérer le potentiel|transcend\w+|réinvent\w+|"
     r"navigu\w+|rationalis\w+|sublim\w+|crucial\w*|incontournable\w*|fluide\w*|transformateur\w*|"

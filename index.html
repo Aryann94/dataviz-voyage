@@ -10,12 +10,13 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <title>Periple - Dataviz</title>
 <!-- Cache le site pendant le chargement (si JS est coupé, le site reste visible) -->
-<script>document.documentElement.classList.add('is-loading');</script>
+<script>document.documentElement.classList.add('is-loading', 'is-arriving');</script>
 <script type="importmap">
 {
   "imports": {
     "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+    "d3": "https://cdn.jsdelivr.net/npm/d3@7.9.0/+esm"
   }
 }
 </script>
@@ -24,6 +25,15 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lenis@1/dist/lenis.css">
 </head>
 <body>
+  <!-- Menu commun à toutes les pages : il reste en place pendant les transitions -->
+  <nav class="menu" aria-label="Pages du site">
+    <a href="index.html"><img src="img/logo.svg" alt="" width="20" height="20"><span>Accueil</span></a>
+    <a href="destinations.html">Pays</a>
+    <a href="passeports.html">Passeports</a>
+    <a href="budget.html">Budget</a>
+  </nav>
+
+  <div class="page page-accueil">
   <!-- Préchargeur : nuages et compteur -->
   <div id="preloader" class="pl" role="progressbar" aria-label="Chargement du site"
        aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -49,7 +59,11 @@
       <div class="visor-content">
         <h2 class="visor-line visor-title">Où partir, et à quel prix ?</h2>
         <p class="visor-line visor-text">Selon le passeport que tu as en poche, le même voyage ne demande ni les mêmes papiers ni le même effort. Trouve ton pays, regarde ce qu'il faut pour y entrer, puis ce qu'il te coûte vraiment.</p>
-        <div class="visor-line visor-cta"><a class="visor-btn btn btn--primary" href="destinations.html" data-magnetic="0.15">Trouver mon pays</a></div>
+        <div class="visor-line visor-cta">
+          <a class="visor-btn btn btn--primary" href="destinations.html" data-magnetic="0.15">Trouver mon pays</a>
+          <a class="visor-btn btn btn--secondary" href="passeports.html" data-magnetic="0.15">Voir mon passeport</a>
+          <a class="visor-btn btn btn--secondary" href="budget.html" data-magnetic="0.15">Calculer mon budget</a>
+        </div>
       </div>
     </section>
   </div>
@@ -57,8 +71,9 @@
   <main class="site">
     <!-- la suite du site -->
   </main>
+  </div>
 
-    <!-- Bouton son : en bas à droite, caché pendant le chargement (le nom « Son » est lu par les lecteurs d'écran) -->
+  <!-- Bouton son : en bas à droite, commun à toutes les pages (le nom « Son » est lu par les lecteurs d'écran) -->
   <button class="sound-toggle btn btn--icon" type="button" aria-pressed="false" aria-label="Son" data-magnetic>
     <span class="sound-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
   </button>
@@ -75,6 +90,7 @@
   <script src="buttons.js"></script>
   <script src="scroll.js"></script>
   <script src="hero.js"></script>
+  <script src="navigation.js"></script>
   <script src="main.js"></script>
 </body>
 </html>

@@ -5,7 +5,12 @@ const FALL_AT   = 0.55;   // l'astronaute entre à 55 % de la dispersion
 (async () => {
   const root = document.documentElement;
   let scene = null, failed = false, fallAt = 0;
-  const arrived = () => { Hero.reveal(); window.Scroll?.unlock(); };   // il freine : textes et défilement
+  const arrived = () => {                                              // il freine : textes, menu et défilement
+    Hero.reveal(); window.Scroll?.unlock();
+    document.querySelector('.page-accueil').dataset.arrivee = '1';
+    root.classList.remove('is-arriving');
+    if (!window.Pages?.occupe && document.activeElement === document.body) window.Pages?.auDebut();   // les boutons d'entrée ont disparu : Tab repart du menu
+  };
   const startScene = () => {
     if (!fallAt) return;
     if (scene) scene.fall({ delay: fallAt - performance.now(), onArrive: arrived });
@@ -34,7 +39,7 @@ const FALL_AT   = 0.55;   // l'astronaute entre à 55 % de la dispersion
 
     await Progress.run(assets, { sim });
     await new Promise(r => setTimeout(r, 150));                         // un court instant sur « 100 »
-    await window.Gate?.ask();                                            // à 100 % : « avec ou sans le son », puis on entre
+    if (!window.Sound?.on) await window.Gate?.ask();                                            // à 100 % : « avec ou sans le son », puis on entre
 
     const leaving = Clouds.disperse();
     fallAt = performance.now() + Clouds.leaveMs * FALL_AT;

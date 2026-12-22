@@ -16,6 +16,7 @@ const SOUND = {
   wind:   { low: 250, high: 1400, rest: 0.1 },   // bande du vent (Hz) : au repos, à pleine vitesse ; part du vent au repos
   duck:   0.4,                                   // la musique baisse de 40 % si le vent souffle fort
   muffle: [16000, 450],                          // étouffement pendant la plongée (Hz) : avant, dans le casque
+  veil:   0.55,                                  // étouffement pendant une transition (part de celui du casque)
   xfade:  0,                                   // fondu enchaîné à chaque raccord de la boucle (secondes)
   fade:   0.6,                                   // fondu quand on active ou coupe le son (secondes)
   whooshAt: 0,                                   // début du souffle dans son fichier (secondes), si le fichier commence par un blanc
@@ -26,6 +27,7 @@ const Sound = (() => {
   let ac = null, out, muffle, windBand, windGain, musicBus, white;
   let on = false, timer = 0, musicStarted = false;
   let speed = 0, dive = 0, arrive = 0;           // reçus de la scène 3D à chaque image
+  let veil = 0;                                  // 1 pendant une transition : la musique s'étouffe et baisse, sans s'arrêter
   const loops = [], bufs = {}, raw = {};
 
   // 1) Téléchargement des fichiers dès que la page est chargée (le décodage viendra avec le moteur audio)
@@ -128,19 +130,19 @@ const Sound = (() => {
     const gust = 0.8 + 0.2 * Math.sin(t * 0.7) * Math.sin(t * 0.23 + 1);   // rafales lentes
     windGain.gain.setTargetAtTime(SOUND.volume.wind * (SOUND.wind.rest + (1 - SOUND.wind.rest) * s * s) * gust, t, 0.15);
     windBand.frequency.setTargetAtTime(SOUND.wind.low + (SOUND.wind.high - SOUND.wind.low) * s, t, 0.15);
-    musicBus.gain.setTargetAtTime(SOUND.volume.music * (1 - SOUND.duck * s), t, 0.3);
-    muffle.frequency.setTargetAtTime(SOUND.muffle[0] * Math.pow(SOUND.muffle[1] / SOUND.muffle[0], dive), t, 0.15);
+    musicBus.gain.setTargetAtTime(SOUND.volume.music * (1 - SOUND.duck * Math.max(s, veil)), t, veil ? 0.12 : 0.3);
+    muffle.frequency.setTargetAtTime(SOUND.muffle[0] * Math.pow(SOUND.muffle[1] / SOUND.muffle[0], Math.max(dive, veil * SOUND.veil)), t, 0.15);
   }
 
   // Souffle : le fichier s'il est là, sinon un souffle généré (bruit dont le filtre monte vite)
-  function whoosh(vol = SOUND.volume.whoosh) {
+  function whoosh(vol = SOUND.volume.whoosh, debut = SOUND.whooshAt) {
     if (!on) return;
     const t = ac.currentTime;
     if (bufs.whoosh) {
       const s = ac.createBufferSource(), g = ac.createGain();
       s.buffer = bufs.whoosh; g.gain.value = vol;
       s.connect(g).connect(out);
-      s.start(t, SOUND.whooshAt);
+      s.start(t, debut);
       return;
     }
     const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
@@ -202,14 +204,17 @@ const Sound = (() => {
     if (document.hidden) ac.suspend(); else ac.resume();
   });
 
-  // Bouton de la visière : tic au survol, souffle plus discret au clic
-  const cta = document.querySelector('.visor-btn');
-  cta?.addEventListener('pointerenter', tickSound);
-  cta?.addEventListener('click', () => whoosh(SOUND.volume.whoosh * 0.6));
+  // Liens entre les pages : tic au survol (le souffle part avec la transition, voir navigation.js)
+  document.addEventListener('pointerover', e => {
+    const a = e.target.closest?.('.visor-btn, .menu a');
+    if (a && !a.contains(e.relatedTarget)) tickSound();
+  });
 
   return {
     set(s, d, a) { speed = s; dive = d; arrive = a; },   // appelé par la scène 3D à chaque image
-    prepare, start, setOn,
+    prepare, start, setOn, whoosh,
+    voile(v) { veil = v; },
+    get etat() { return ac && { on, temps: ac.currentTime, moteur: ac.state, musique: musicStarted, tours: loops.length }; },
     get on() { return on; },
   };
 })();

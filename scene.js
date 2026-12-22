@@ -114,6 +114,7 @@ const TITLE = {
   ink: '#0D0D33',                   // contour et extrusion
   stroke: 0.03,                     // épaisseur du contour
   depth: [-0.035, 0.07],            // extrusion : décalage horizontal, vertical
+  reveal: 0.9,                      // passage du curseur : part du remplissage qui s'ouvre sur le paysage en couleurs (0 = aucune)
   delay: 0.4, duration: 1.3, stagger: 0.08,   // arrivée lettre par lettre, en secondes
 };
 
@@ -227,6 +228,7 @@ function makeMask(renderer) {
   scn.add(quad);
   DUO.uMask.value = a.texture;
   return {
+    clear() { [a, b].forEach(t => { renderer.setRenderTarget(t); renderer.clear(); }); renderer.setRenderTarget(null); },
     step(time, x0, y0, x1, y1, on, aspect) {
       const u = mat.uniforms;
       u.uPrev.value = a.texture; u.uSeg.value.set(x0, y0, x1, y1);
@@ -587,8 +589,8 @@ async function makeTitle() {
   grad.addColorStop(0, T.fill[0]); grad.addColorStop(1, T.fill[1]);
   const off = document.createElement('canvas'), o = off.getContext('2d');
 
-  const pos = [], uv = [], idx = [], index = [];
-  let x0 = 0;
+  const pos = [], uv = [], idx = [], prev = [], index = [];
+  let x0 = 0, xPrev = 0;
   chars.forEach((ch, i) => {
     const cw = adv[i] + pad * 2, x = x0 + pad, y = pad + asc;
     g.save(); g.beginPath(); g.rect(x0, 0, cw, H); g.clip();
@@ -630,7 +632,10 @@ async function makeTitle() {
     pos.push(X0, -1, 0, X1, -1, 0, X1, 1, 0, X0, 1, 0);
     uv.push(U0, 0, U1, 0, U1, 1, U0, 1);
     idx.push(i, i, i, i);
-    x0 += cw;
+    // La même position dans la case de la lettre précédente, et la fin de cette case (V n'en a pas)
+    const P0 = i ? (xPrev + left[i] - left[i - 1]) / cv.width : 1, P1 = i ? P0 + cw / cv.width : 1;
+    prev.push(P0, U0, P1, U0, P1, U0, P0, U0);
+    xPrev = x0; x0 += cw;
   });
   for (let i = last; i >= 0; i--)
     index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
@@ -639,6 +644,7 @@ async function makeTitle() {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.setAttribute('aIdx', new THREE.Float32BufferAttribute(idx, 1));
+  geo.setAttribute('aPrev', new THREE.Float32BufferAttribute(prev, 2));
   geo.setIndex(index);
 
   const tex = new THREE.CanvasTexture(cv);
@@ -649,28 +655,37 @@ async function makeTitle() {
     transparent: true, premultipliedAlpha: true, depthWrite: false,
     uniforms: {
       uMap: { value: tex }, uT: { value: -1 }, uOut: { value: 0 }, uCount: { value: chars.length },
-      uRect: { value: new THREE.Vector4() },
+      uRect: { value: new THREE.Vector4() }, ...DUO, uOpen: { value: T.reveal },
       uAnim: { value: new THREE.Vector3(T.delay, T.duration, T.stagger) },
     },
     vertexShader: `
-      attribute float aIdx;
+      attribute float aIdx; attribute vec2 aPrev;
       uniform vec4 uRect; uniform float uT, uOut, uCount; uniform vec3 uAnim;
-      varying vec2 vUv; varying float vY;
+      varying vec2 vUv, vPrev; varying float vY;
       void main() {
         float t  = clamp((uT - uAnim.x - aIdx * uAnim.z) / uAnim.y, 0.0, 1.0);
         float up = 1.0 - pow(1.0 - t, 4.0);                         // arrivée : rapide puis très lent
         float o  = clamp(uOut * (1.0 + 0.1 * (uCount - 1.0)) - (uCount - 1.0 - aIdx) * 0.1, 0.0, 1.0);   // plongée : la dernière lettre part d'abord
         vec2 p = position.xy;
         p.y -= (1.0 - up) * 2.2 + o * o * 2.2;
-        vUv = uv; vY = p.y;
+        vUv = uv; vPrev = aPrev; vY = p.y;
         gl_Position = vec4(uRect.xy + p * uRect.zw, 0.9993, 1.0);
       }`,
     fragmentShader: `
-      uniform sampler2D uMap;
-      varying vec2 vUv; varying float vY;
+      ${DUO_GLSL}
+      uniform sampler2D uMap; uniform float uOpen;
+      varying vec2 vUv, vPrev; varying float vY;
+      // 1 = remplissage clair de la lettre, 0 = contour et extrusion encre, ou vide
+      float filled(vec4 c) {
+        return smoothstep(0.15, 0.55, dot(c.rgb, vec3(0.299, 0.587, 0.114)) / max(c.a, 0.0001)) * c.a;
+      }
       void main() {
         if (vY < -1.0) discard;
-        gl_FragColor = texture2D(uMap, vUv);
+        vec4 c = texture2D(uMap, vUv);
+        // Curseur : le remplissage devient transparent, et l'encre de cette lettre s'efface derrière la précédente
+        float open = (1.0 - hidden()) * uOpen;
+        float behind = filled(texture2D(uMap, vec2(vPrev.x, vUv.y))) * step(vPrev.x, vPrev.y);
+        gl_FragColor = c * (1.0 - filled(c) * open) * (1.0 - behind * open);
       }`,
   });
   const mesh = new THREE.Mesh(geo, mat);
@@ -749,6 +764,7 @@ export async function init({ onProgress = () => {} } = {}) {
 
   // Position de la souris ou du doigt : parallaxe et pinceau du révélé
   const aim = (cx, cy) => {
+    if (!canvas.clientWidth) return;               // accueil caché par une autre page : la position serait infinie et remplirait tout le masque
     fx = cx / innerWidth * 2 - 1;
     fy = 1 - cy / innerHeight * 2;
     const r = canvas.getBoundingClientRect();
@@ -964,7 +980,10 @@ export async function init({ onProgress = () => {} } = {}) {
   render();
   onProgress(1);
 
-  new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; sync(); }).observe(canvas);
+  new IntersectionObserver(([e]) => {
+    if (e.isIntersecting && !onScreen) { mask.clear(); awake = 0; }     // retour sur l'accueil : on repart sans trace du curseur
+    onScreen = e.isIntersecting; sync();
+  }).observe(canvas);
   new ResizeObserver(() => fit()).observe(canvas);
 
   return {

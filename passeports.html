@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Périple : choisis un passeport parmi 199 et regarde où il te laisse entrer, avec ou sans visa.">
+<link rel="icon" href="img/favicon-32.svg" type="image/svg+xml">
+<link rel="icon" href="img/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<title>Ton passeport - Périple</title>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+    "d3": "https://cdn.jsdelivr.net/npm/d3@7.9.0/+esm"
+  }
+}
+</script>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="quiz.css">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&display=swap" rel="stylesheet">
+</head>
+<body>
+  <!-- Menu commun à toutes les pages : il reste en place pendant les transitions -->
+  <nav class="menu" aria-label="Pages du site">
+    <a href="index.html"><img src="img/logo.svg" alt="" width="20" height="20"><span>Accueil</span></a>
+    <a href="destinations.html">Pays</a>
+    <a href="passeports.html">Passeports</a>
+    <a href="budget.html">Budget</a>
+  </nav>
+
+  <div class="page page-quiz">
+  <header class="quiz-entete">
+    <a class="quiz-marque" href="index.html"><img src="img/logo.svg" alt="" width="24" height="24">Périple</a>
+  </header>
+  <main class="quiz">
+    <section class="intro">
+      <p class="etiquette">Passeports · 199 pays</p>
+      <h1>Ton passeport</h1>
+      <p>Choisis un passeport et regarde où il te laisse entrer, avec ou sans visa.</p>
+      <p class="discret">Le globe est en construction.</p>
+    </section>
+  </main>
+  </div>
+
+  <!-- Bouton son : en bas à droite, commun à toutes les pages (le nom « Son » est lu par les lecteurs d'écran) -->
+  <button class="sound-toggle btn btn--icon" type="button" aria-pressed="false" aria-label="Son" data-magnetic>
+    <span class="sound-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+  </button>
+
+  <script src="sound.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15/dist/gsap.min.js"></script>
+  <script src="buttons.js"></script>
+  <script src="navigation.js"></script>
+</body>
+</html>

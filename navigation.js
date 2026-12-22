@@ -1,0 +1,254 @@
+// ===== Navigation : on change de page sans recharger le document =====
+// Le document reste ouvert, donc le moteur audio aussi : la musique continue sans reprendre au début.
+// Une page déjà visitée est gardée en mémoire, cachée : la scène 3D et le quiz se retrouvent tels quels.
+const Pages = (() => {
+  // ----- Réglages -----
+  const PAGES = ['index.html', 'destinations.html', 'passeports.html', 'budget.html'];   // dans l'ordre du menu
+  const DUREE  = 1.05;                  // secondes : un seul geste, du lien cliqué au plein écran
+  const BASCULE = 0.13;                 // radians : le hublot penche à mi-course, comme l'astronaute, puis se redresse
+  const RELIEF = [                      // comme les lettres du titre : contour, décalage horizontal et vertical (px)
+    ['trans-encre', 10, -12, 26],
+    ['trans-sable', 0, -4, 10],
+  ];
+  const TRAITS = 18;                    // traits de vitesse, comme pendant la chute
+  const RECUL  = 0.05;                  // la page quittée avance vers nous de 5 %
+  const ELAN   = 0.12;                  // la nouvelle page arrive 12 % trop grande, puis se pose
+  const SOUFFLE = 0.15;                 // le fichier whoosh commence par un blanc : on le saute pour que son pic tombe sur le geste
+  const ATTENTE_MAX = 4000;             // ms : au-delà, on ouvre même si la page n'a pas fini de se préparer
+
+  const racine = document.documentElement;
+  const calme = !window.gsap || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const cle = url => new URL(url, location.href).pathname.split('/').pop() || 'index.html';
+  const pause = ms => new Promise(r => setTimeout(r, ms));
+  const dossier = new URL('.', location.href).pathname;
+
+  const pages = new Map();              // fichier → élément .page
+  const textes = new Map();             // fichier → promesse du HTML
+  const scripts = new Set([...document.scripts].filter(s => s.src).map(s => s.src));
+  let actuelle = document.querySelector('.page');
+  let occupe = false;
+  actuelle.dataset.titre = document.title;
+  actuelle.dataset.vue = '1';
+  pages.set(cle(location.href), actuelle);
+  history.scrollRestoration = 'manual';
+
+  // ----- Décor de la transition : voile et traits de vitesse sur la page quittée, relief du hublot -----
+  const calque = c => {
+    const e = document.createElement('div');
+    e.className = `trans ${c}`; e.setAttribute('aria-hidden', 'true');
+    document.body.append(e);
+    return e;
+  };
+  const voile = calque('trans-voile');
+  const traits = Array.from({ length: TRAITS }, (_, i) => {
+    const e = document.createElement('i');
+    e.style.left = `${(i * 61.8 + 7) % 100}%`;
+    voile.append(e);
+    return { e, vitesse: 0.7 + (i * 0.37) % 0.8, depart: (i * 0.29) % 0.7 };
+  });
+  const relief = RELIEF.map(([c, ...reglage]) => [calque(c), ...reglage]);
+
+  // Le hublot : un ovale arrondi qui part du lien (k = 0) et devient l'écran entier (k = 1).
+  // sens : il penche à droite ou à gauche ; zoom : agrandissement de l'élément découpé, à compenser
+  const POINTS = 72;
+  function hublot(k, [ox, oy], sens, { zoom = 1, marge = 0, dx = 0, dy = 0 } = {}) {
+    const W = innerWidth, H = innerHeight;
+    const n = 2.8 + 24 * k ** 5, plein = 2 ** (1 / n);           // n : arrondi (2 = ellipse, très grand = rectangle)
+    const l = W / 2 * k ** 1.2 * plein + marge, h = H / 2 * k ** 0.85 * plein + marge;   // d'abord plus haut que large
+    const x = ox + (W / 2 - ox) * k + dx, y = oy + (H / 2 - oy) * k + dy;
+    const a = BASCULE * Math.sin(Math.PI * k) * sens, ca = Math.cos(a), sa = Math.sin(a);
+    const pts = [];
+    for (let i = 0; i < POINTS; i++) {
+      const o = (i + 0.5) / POINTS * 2 * Math.PI, c = Math.cos(o), s = Math.sin(o);
+      const u = Math.sign(c) * Math.abs(c) ** (2 / n) * l, v = Math.sign(s) * Math.abs(s) ** (2 / n) * h;
+      const X = x + u * ca - v * sa, Y = y + u * sa + v * ca;
+      pts.push(`${(W / 2 + (X - W / 2) / zoom).toFixed(1)}px ${(H / 2 + (Y - H / 2) / zoom).toFixed(1)}px`);
+    }
+    return `polygon(${pts.join(',')})`;
+  }
+  // Rythme : départ immédiat, pic de vitesse au premier tiers (avec le souffle), puis longue pose. Courbe de Bézier (0.5, 0, 0.1, 1)
+  function rythme(t) {
+    const c = (a, b, s) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
+    let bas = 0, haut = 1;
+    for (let i = 0; i < 22; i++) { const m = (bas + haut) / 2; if (c(0.5, 0.1, m) < t) bas = m; else haut = m; }
+    return c(0, 1, (bas + haut) / 2);
+  }
+
+  // ----- Chargement d'une page -----
+  function lire(nom) {
+    if (!textes.has(nom)) {
+      textes.set(nom, fetch(nom).then(r => { if (!r.ok) throw new Error(`${nom} : ${r.status}`); return r.text(); })
+        .catch(e => { textes.delete(nom); throw e; }));
+    }
+    return textes.get(nom);
+  }
+  function feuille(lien) {
+    if ([...document.styleSheets].some(s => s.href === lien.href)) return null;
+    return new Promise(ok => {
+      const l = document.createElement('link');
+      l.rel = 'stylesheet'; l.href = lien.href; l.onload = l.onerror = ok;
+      document.head.append(l);
+    });
+  }
+  async function preparer(nom) {
+    if (pages.has(nom)) return { page: pages.get(nom), aLancer: [] };
+    const doc = new DOMParser().parseFromString(await lire(nom), 'text/html');
+    const base = doc.createElement('base'); base.href = new URL('.', location.href).href; doc.head.prepend(base);
+    await Promise.race([Promise.all([...doc.querySelectorAll('link[rel="stylesheet"]')].map(feuille)), pause(ATTENTE_MAX)]);
+    const page = document.importNode(doc.querySelector('.page'), true);
+    page.hidden = true;
+    page.dataset.titre = doc.title;
+    actuelle.after(page);
+    pages.set(nom, page);
+    return { page, aLancer: [...doc.scripts].filter(s => s.src && !scripts.has(s.src)).map(s => ({ src: s.src, module: s.type === 'module' })) };
+  }
+  // Les scripts de la page partent dans l'ordre du fichier, une seule fois pour toute la visite
+  const lancer = liste => Promise.all(liste.map(({ src, module }) => new Promise(ok => {
+    scripts.add(src);
+    const s = document.createElement('script');
+    if (module) s.type = 'module';
+    s.async = false; s.src = src; s.onload = ok;
+    s.onerror = () => { console.warn('Navigation : script introuvable', src); ok(); };
+    document.body.append(s);
+  })));
+
+  // Monte une page (contenu et scripts) sans l'afficher. L'accueil fait exception : il a besoin d'être visible pour démarrer.
+  const montees = new Map();
+  function monter(nom) {
+    if (!montees.has(nom)) {
+      montees.set(nom, (async () => {
+        const { page, aLancer } = await preparer(nom);
+        if ('vue' in page.dataset) return page;
+        if (nom === 'index.html') { page.lancer = () => lancer(aLancer); return page; }
+        page.dataset.vue = '1';
+        window.Boutons?.activer(page);
+        await lancer(aLancer);
+        for (let i = 0; 'attendre' in page.dataset && i < ATTENTE_MAX / 40; i++) await pause(40);
+        return page;
+      })().catch(e => { montees.delete(nom); throw e; }));
+    }
+    return montees.get(nom);
+  }
+  function marquer(nom) {
+    document.querySelectorAll('.menu a').forEach(a => {
+      if (cle(a.href) === nom) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+  }
+
+  // ----- Clavier : à chaque arrivée, Tab repart du haut (menu, page, son), comme sur une page rechargée -----
+  const debut = document.createElement('span');
+  debut.className = 'debut'; debut.tabIndex = -1;
+  document.body.prepend(debut);
+  function auDebut() {
+    debut.textContent = document.title;                // lu par les lecteurs d'écran, invisible sinon
+    debut.focus({ preventScroll: true });
+  }
+
+  // ----- La transition -----
+  // Les deux pages sont affichées en même temps : l'ancienne reste où elle est, la nouvelle s'ouvre par-dessus.
+  async function aller(url, { origine = [innerWidth / 2, innerHeight / 2], historique = true, retour = false } = {}) {
+    const nom = cle(url);
+    if (occupe || pages.get(nom) === actuelle) return;
+    occupe = true;
+    const avant = actuelle, accueil = nom === 'index.html';
+    const sens = PAGES.indexOf(nom) >= PAGES.findIndex(n => pages.get(n) === avant) ? 1 : -1;   // la fenêtre penche du côté où on va dans le menu
+    avant.inert = true;                                // la page quittée ne répond plus (et ne touche plus à l'adresse)
+    avant.dataset.y = scrollY;
+    marquer(nom);                                      // réponse immédiate au clic
+    if (historique) {
+      avant.dataset.adresse = location.href;
+      url = pages.get(nom)?.dataset.adresse || url;    // une page déjà vue retrouve son adresse (le résultat du quiz, par exemple)
+      history.pushState(null, '', url);
+    }
+    try {
+      const page = await monter(nom);
+      const y = retour ? +(page.dataset.y || 0) : 0;
+      if (avant === pages.get('index.html')) window.Scroll?.pause();
+      racine.classList.add('en-transition');
+      page.inert = true;
+      page.classList.add('page--entre');
+      page.style.clipPath = 'polygon(0 0,0 0,0 0)';
+      page.hidden = false;
+      page.scrollTop = y;
+      racine.classList.toggle('is-loading', accueil && !!document.getElementById('preloader'));
+      racine.classList.toggle('is-arriving', accueil && !('arrivee' in page.dataset));
+      if (page.lancer) {                               // première visite de l'accueil
+        page.dataset.vue = '1';
+        window.Boutons?.activer(page);
+        await Promise.race([page.lancer(), pause(ATTENTE_MAX)]);
+        delete page.lancer;
+      } else if (accueil) window.Scroll?.placer(y);
+      page.dispatchEvent(new Event('page:entree'));
+      for (let i = 0; i < 2 && !calme; i++) await new Promise(requestAnimationFrame);   // premier dessin de la page avant de bouger
+
+      window.Sound?.whoosh(undefined, SOUFFLE);
+      if (!accueil) window.Sound?.set(0, 0, 1);        // hors de l'accueil : plus de vent ni de casque, la musique peut jouer
+      if (!calme) {
+        avant.style.transformOrigin = `50% ${scrollY + innerHeight / 2}px`;
+        window.Sound?.voile(1);
+        const e = { t: 0 };
+        await new Promise(fin => gsap.to(e, { t: 1, duration: DUREE, ease: 'none', onComplete: fin, onUpdate: () => {
+          const k = rythme(e.t), zoom = 1 + ELAN * (1 - k), epais = Math.min(1, k * 6);
+          page.style.transform = `scale(${zoom})`;
+          page.style.clipPath = hublot(k, origine, sens, { zoom });
+          relief.forEach(([el, marge, dx, dy]) => { el.style.clipPath = hublot(k, origine, sens, { marge: marge * epais, dx: dx * epais * sens, dy: dy * epais }); });
+          voile.style.opacity = Math.min(1, k * 3);
+          traits.forEach(({ e: el, vitesse, depart }) => { el.style.transform = `translateY(${(115 - 230 * vitesse * k - 60 * depart).toFixed(1)}vh)`; });
+          avant.style.transform = `scale(${1 + RECUL * k})`;
+          if (e.t > 0.45) window.Sound?.voile(0);      // la musique revient pendant que la page se pose
+        } }));
+      }
+
+      // La nouvelle page prend la place de l'ancienne, dans la même image
+      avant.hidden = true;
+      avant.inert = page.inert = false;
+      avant.style.transform = avant.style.transformOrigin = page.style.transform = page.style.clipPath = '';
+      page.classList.remove('page--entre');
+      racine.classList.remove('en-transition');
+      actuelle = page;
+      document.title = page.dataset.titre;
+      scrollTo(0, y);
+      if (accueil) window.Scroll?.reprendre(y);
+      auDebut();
+    } catch (e) {
+      console.warn('Navigation : chargement classique', e);
+      location.reload();                               // l'adresse est déjà la bonne
+      return;
+    }
+    window.Sound?.voile(0);
+    voile.style.opacity = 0;
+    relief.forEach(([el]) => { el.style.clipPath = ''; });
+    occupe = false;
+    if (cle(location.href) !== nom) aller(location.href, { historique: false, retour: true });   // « précédent » pendant la transition
+  }
+
+  // ----- Liens, boutons du navigateur et blocage du défilement pendant la transition -----
+  const interne = a => a && !a.target && !a.hasAttribute('download') && a.origin === location.origin
+    && new URL('.', a.href).pathname === dossier && PAGES.includes(cle(a.href));
+  document.addEventListener('click', e => {
+    const a = e.target.closest?.('a[href]');
+    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !interne(a)) return;
+    if (cle(a.href) === cle(location.href) && a.hash) return;
+    e.preventDefault();
+    if (pages.get(cle(a.href)) === actuelle) {         // déjà sur la page : on remonte
+      if (cle(a.href) === 'index.html' && window.Scroll?.back) Scroll.back();
+      else scrollTo({ top: 0, behavior: calme ? 'auto' : 'smooth' });
+      return;
+    }
+    const r = a.getBoundingClientRect();
+    aller(a.href, { origine: [r.left + r.width / 2, r.top + r.height / 2] });
+  });
+  const avance = e => { const a = e.target.closest?.('a[href]'); if (interne(a) && !occupe) monter(cle(a.href)).catch(() => {}); };   // au survol, la page se prépare : elle est prête au clic
+  document.addEventListener('pointerover', avance, { passive: true });
+  document.addEventListener('focusin', avance);
+  addEventListener('popstate', () => aller(location.href, { historique: false, retour: true }));
+  ['wheel', 'touchmove'].forEach(t => addEventListener(t, e => { if (occupe && e.cancelable) e.preventDefault(); }, { passive: false }));
+  addEventListener('keydown', e => {
+    if (occupe && [' ', 'PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.key)) e.preventDefault();
+  }, true);
+
+  marquer(cle(location.href));
+  if (cle(location.href) !== 'index.html') window.Sound?.set(0, 0, 1);
+  return { aller, auDebut, get occupe() { return occupe; } };
+})();
+window.Pages = Pages;

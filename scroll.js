@@ -5,7 +5,7 @@ const Scroll = (() => {
   const state = { zoom: 0, smooth: undefined, unlock() {}, dive() {}, back() {} };   // zoom : 0 = hero, 1 = casque plein écran
 
   history.scrollRestoration = 'manual';                       // un rechargement repart toujours du haut
-  scrollTo(0, 0);
+  if (!document.documentElement.classList.contains('en-transition')) scrollTo(0, 0);   // sinon l'autre page, encore visible, sauterait en haut
 
   if (!window.gsap || !window.ScrollTrigger) {
     console.warn('Défilement : GSAP ou ScrollTrigger introuvable');
@@ -14,27 +14,47 @@ const Scroll = (() => {
   gsap.registerPlugin(ScrollTrigger);
   ScrollTrigger.config({ ignoreMobileResize: true });         // la barre d'adresse mobile ne recalcule rien
 
-  let lenis = null;
+  let lenis = null, unlocked = false, active = true;          // active : l'accueil est la page affichée
+  let going = false;                                          // trajet au clavier en cours : appuyer encore sur Tab ne le relance pas
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (window.Lenis && !reduce) {
+  function smoothScroll() {
+    if (!window.Lenis || reduce || lenis) return;
     lenis = new Lenis({ lerp: LENIS_LERP });
     lenis.on('scroll', ScrollTrigger.update);                 // ScrollTrigger suit la position lissée
-    gsap.ticker.add(time => lenis.raf(time * 1000));          // une seule horloge pour tout
-    gsap.ticker.lagSmoothing(0);
-    lenis.stop();                                             // bloqué jusqu'au freinage de l'astronaute
+    if (!unlocked) lenis.stop();                              // bloqué jusqu'au freinage de l'astronaute
   }
+  gsap.ticker.add(time => lenis?.raf(time * 1000));           // une seule horloge pour tout
+  gsap.ticker.lagSmoothing(0);
+  smoothScroll();
 
   const track = ScrollTrigger.create({
     trigger: '.hero-track', start: 'top top', end: 'bottom bottom',
     onUpdate: self => { state.zoom = self.progress; },
   });
 
-  let unlocked = false;
   state.unlock = () => {
     if (unlocked) return;
     unlocked = true;
+    if (!active) return;                                      // une autre page est affichée : reprendre() s'en chargera
     ScrollTrigger.refresh();                                  // positions recalculées une fois tout en place
     lenis?.start();
+  };
+
+  // ----- Changement de page : l'accueil est mis en pause, puis retrouvé à la hauteur demandée -----
+  state.pause = () => {
+    active = going = false;
+    lenis?.destroy(); lenis = null;
+    track.disable(false);
+  };
+  state.placer = y => { state.zoom = Math.min(1, y / Math.max(1, document.querySelector('.hero-track').offsetHeight - innerHeight)); };   // avant d'être affiché
+  state.reprendre = y => {
+    active = true;
+    track.enable(false);
+    ScrollTrigger.refresh();
+    scrollTo(0, y);
+    smoothScroll();
+    ScrollTrigger.update();
+    state.zoom = track.progress;
   };
 
   // ----- Défilement automatique : la scène suit, l'animation se rejoue (aller) ou se rembobine (retour) -----
@@ -47,9 +67,8 @@ const Scroll = (() => {
   state.dive = (onDone = () => {}) => glide(track.end, onDone);    // jusqu'à la visière
   state.back = (onDone = () => {}) => glide(track.start, onDone);  // retour au hero
 
-  // ----- Clavier : Explorer → Son → Embarquer → navigateur → Explorer -----
+  // ----- Clavier : menu → Explorer → boutons du casque → son. C'est l'ordre du HTML ; on aide seulement à passer du hero au casque -----
   const cta   = document.querySelector('.scroll-cta');
-  const sound = document.querySelector('.sound-toggle');
   const board = document.querySelector('.visor-btn');
   const shown = el => !!el && getComputedStyle(el).visibility === 'visible';
   // Un élément caché ne peut pas recevoir le focus : on attend qu'il apparaisse (vérifié toutes les 50 ms, 2 s au plus)
@@ -58,32 +77,26 @@ const Scroll = (() => {
     if (shown(el)) el.focus({ preventScroll: true });
     else if (tries > 0) setTimeout(() => focusWhen(el, tries - 1), 50);
   };
-  const toExplorer = () => (shown(cta) && state.zoom < 0.01 ? cta.focus() : state.back(() => focusWhen(cta)));
-  const toBoard    = () => (shown(board) && state.zoom > 0.99 ? board.focus() : state.dive(() => focusWhen(board)));
+  function travel(move, el) {
+    if (going || !unlocked) return;
+    going = true;
+    const from = document.activeElement;
+    move(() => {
+      going = false;
+      const now = document.activeElement;
+      if (active && (now === from || now === document.body)) focusWhen(el);   // parti ailleurs entre-temps : on ne reprend pas le focus
+    });
+  }
+  const toExplorer = () => (shown(cta) && state.zoom < 0.01 ? cta.focus() : travel(state.back, cta));
+  const toBoard    = () => (shown(board) && state.zoom > 0.99 ? board.focus() : travel(state.dive, board));
 
-  cta?.addEventListener('click', () => state.dive(() => focusWhen(board)));   // clic ou Entrée : on plonge, puis focus sur « Embarquer »
+  cta?.addEventListener('click', toBoard);                    // clic ou Entrée : on plonge, puis focus sur le premier bouton
 
   document.addEventListener('keydown', e => {
-    if (e.key !== 'Tab' || !unlocked) return;
-    const a = document.activeElement, back = e.shiftKey;
-    if (a === cta && !back)       { e.preventDefault(); sound?.focus(); }
-    else if (a === sound && !back) { e.preventDefault(); toBoard(); }
-    else if (a === sound && back)  { e.preventDefault(); toExplorer(); }
-    else if (a === board && back)  { e.preventDefault(); sound?.focus(); }
-    else if (a === board && !back && sound) {                 // vers le navigateur : on saute le bouton son, placé après dans la page
-      sound.tabIndex = -1;
-      setTimeout(() => sound.removeAttribute('tabindex'), 0);
-    }
-  });
-
-  // Retour dans la page depuis le navigateur (au clavier) alors qu'on est sur la visière : on remonte jusqu'à Explorer
-  let outside = false, pointer = false;
-  addEventListener('blur', () => { outside = true; });                         // le focus est parti dans le navigateur
-  addEventListener('pointerdown', () => { pointer = true; setTimeout(() => { pointer = false; }, 500); }, true);
-  document.addEventListener('focusin', () => {
-    const wasOutside = outside;
-    outside = false;
-    if (wasOutside && !pointer && unlocked && document.activeElement === board) toExplorer();
+    if (e.key !== 'Tab' || !unlocked || !active) return;
+    const a = document.activeElement;
+    if (a === cta && !e.shiftKey)       { e.preventDefault(); toBoard(); }
+    else if (a === board && e.shiftKey) { e.preventDefault(); toExplorer(); }
   });
 
   return state;

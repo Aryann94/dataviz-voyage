@@ -1,6 +1,7 @@
 // ===== Hero : les textes HTML, à l'arrivée et pendant la plongée =====
 const Hero = (() => {
   const INTRO = { delay: 0.7, duration: 1.4, stagger: 0.1 };          // arrivée, en secondes après le début du freinage
+  const MENU  = { delay: 1.3, chute: 0.75, deroule: 0.9, stagger: 0.07 };   // la barre arrive quand le titre est presque posé
   const animated = !!window.gsap && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // Enveloppe le contenu d'un élément : un masque (qui coupe) et une ligne (qui bouge)
@@ -27,6 +28,31 @@ const Hero = (() => {
     if (done || !animated) return;
     done = true;
     gsap.to(tagLines, { yPercent: 0, rotate: 0, duration: INTRO.duration, ease: 'expo.out', stagger: INTRO.stagger, delay: INTRO.delay });
+    revealMenu();
+  }
+
+  // La barre : une touche avec le logo tombe et se pose, se déroule, puis les liens montent de sous leur masque
+  function revealMenu() {
+    const menu = document.querySelector('.menu');
+    if (!menu) return;
+    const [first, ...links] = menu.querySelectorAll('a');
+    const box = menu.getBoundingClientRect(), wide = first.getBoundingClientRect().width;
+    const pad = parseFloat(getComputedStyle(first).paddingLeft), key = first.querySelector('img').getBoundingClientRect().width + 2 * pad;
+    const low = box.top > innerHeight / 2;                            // téléphone : la barre est en bas, elle monte
+    const away = low ? innerHeight - box.top + 20 : -box.bottom - 20;
+    const labels = [first.querySelector('span'), ...links], texts = labels.map(a => a.textContent), lines = labels.map(wrap);
+    gsap.set(menu, { width: key + box.width - menu.clientWidth + 2 * parseFloat(getComputedStyle(menu).paddingLeft), overflow: 'hidden', y: away, rotate: low ? 0 : -10 });
+    gsap.set(first, { width: key, overflow: 'hidden' });
+    gsap.set(lines, { yPercent: 130, rotate: 6, transformOrigin: '0% 100%' });
+    const open = MENU.chute * 0.5;                                    // elle se déroule dès qu'elle touche sa place
+    gsap.timeline({ delay: MENU.delay, onComplete: () => {            // on rend la barre telle qu'elle était dans la page
+      labels.forEach((a, i) => { a.textContent = texts[i]; });
+      gsap.set([menu, first], { clearProps: 'all' });
+    } })
+      .to(menu, { y: 0, rotate: 0, duration: MENU.chute, ease: 'back.out(1.5)' }, 0)
+      .to(menu, { width: box.width, duration: MENU.deroule, ease: 'power3.inOut' }, open)
+      .to(first, { width: wide, duration: MENU.deroule, ease: 'power3.inOut' }, open)
+      .to(lines, { yPercent: 0, rotate: 0, duration: 0.9, ease: 'expo.out', stagger: MENU.stagger }, open + MENU.deroule * 0.4);
   }
 
   // 2) Plongée : une timeline en pause, pilotée par l'avance lissée du défilement (0 → 1)

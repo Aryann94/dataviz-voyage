@@ -13,7 +13,7 @@
 
 .quiz-entete { padding: 20px clamp(16px, 3vw, 40px); }
 .quiz-marque { display: inline-flex; align-items: center; gap: .35em; font-weight: 700; text-decoration: none; }
-.quiz { width: min(1120px, 100%); margin: 0 auto; padding: 8px clamp(16px, 3vw, 32px) 72px; box-sizing: border-box; outline: none; }
+.quiz { width: min(1120px, 100%); margin: 0 auto; padding: 8px clamp(16px, 3vw, 32px) 112px; box-sizing: border-box; outline: none; }
 .quiz-attente { padding: 20vh 0; text-align: center; color: var(--doux); }
 .etiquette { font-size: .82rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--doux); }
 .discret { color: var(--doux); font-size: .88rem; line-height: 1.4; }
