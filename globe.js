@@ -1,0 +1,580 @@
+// ===== Le globe des passeports : chaque pays est une touche, plus haute quand on y entre facilement =====
+// Three.js, sans bibliothèque de globe. Les pays sont découpés en triangles une seule fois. Ensuite, changer de passeport
+// revient à écrire 249 couleurs et hauteurs dans une petite texture : la carte graphique déplace tout le relief.
+import * as THREE from 'three';
+import { creerVol } from './vol.js';
+
+// ----- Réglages -----
+const RELIEF   = 0.034;                // hauteur d'une touche levée, en part du rayon de la Terre
+const PASTILLE = 0.75;                 // rayon des petits pays, en degrés (le même que dans build_globe.py)
+const ILE      = [9000, 0.4];          // km² : une île plus petite que ça se lève moins haut (0,4), sinon on n'en voit que la tranche
+const DESSUS   = 0.16;                 // une pastille dépasse de ses voisins, sinon le Vatican serait sous l'Italie
+const PAS      = 4;                    // degrés : un triangle plus grand serait plat au lieu de suivre la Terre
+const TRANCHE  = 9;                    // ms de calcul d'affilée au chargement, pour ne pas figer la page en cours
+const VUE      = 24;                   // ouverture de la caméra, en degrés
+const DPR_MAX  = 2;
+const VAGUE    = { vitesse: 2.3, duree: 2.7 };   // le changement de passeport : radians par seconde, et secondes jusqu'au repos
+const ZOOM     = { max: 5, cran: 1.6, douceur: 9, seul: 3.4 };   // un cran : une touche ou un bouton. seul : quand le globe s'approche de lui-même, au rythme de sa rotation
+const HUBLOT   = 1.045;                // en gros plan, la Terre est vue dans un hublot à peine plus grand qu'elle au repos
+const LEVEE    = { survol: 0.3, choix: 0.45, vitesse: 13 };   // la touche survolée ou choisie dépasse des autres
+const ETEINT   = { part: 0.92, vitesse: 9, onde: 4 };   // un pays mis de côté : part de papier dans sa couleur, et l'extinction part du passeport (radians par seconde)
+const FROTTE   = 2.4;                  // freinage quand on lâche le globe
+const LAT_MAX  = 80;
+// Le toon de l'astronaute (scene.js) : même soleil, même frontière entre les deux tons. Changer les deux ensemble.
+const SOLEIL   = [2, 3, 6];            // droite, haut, vers nous
+const FRONTIERE = 0.12;                // SHADE_AT de scene.js (0,56), ramené entre -1 et 1
+const TONS     = [0.9, 0.78, 0.58];   // part de couleur qui reste : dessus à l'ombre, tranche au soleil, tranche à l'ombre. Un dessus plus sombre ressemblerait à un autre statut
+const TRAIT    = [1.7, 2, 2.2];        // px : contour des pays en haut de la touche, à son pied, et bord du globe
+const RAD = Math.PI / 180;
+
+const surSphere = (lon, lat) => { const a = lon * RAD, b = lat * RAD; return [Math.cos(b) * Math.sin(a), Math.sin(b), Math.cos(b) * Math.cos(a)]; };
+const ecart = (a, b) => { const p = surSphere(...a), q = surSphere(...b); return Math.acos(Math.min(1, p[0] * q[0] + p[1] * q[1] + p[2] * q[2])) / RAD; };
+const milieu = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+const rvb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+
+// ----- Lecture du TopoJSON : chaque frontière n'y est écrite qu'une fois, en petits écarts -----
+function lireMonde(topo) {
+  const { scale: [ex, ey], translate: [tx, ty] } = topo.transform;
+  const arcs = topo.arcs.map(arc => { let x = 0, y = 0; return arc.map(([dx, dy]) => { x += dx; y += dy; return [x * ex + tx, y * ey + ty]; }); });
+  const formes = topo.objects.pays.geometries, usage = arcs.map(() => []), rang = i => (i < 0 ? ~i : i);      // usage : les pays de part et d'autre de chaque frontière
+  formes.forEach((g, n) => (g.arcs || []).flat(Infinity).forEach(i => usage[rang(i)].push(n)));
+  const anneau = (ids, n) => {
+    const r = ids.flatMap(i => (i < 0 ? arcs[~i].toReversed() : arcs[i]).slice(0, -1));
+    r.voisins = ids.flatMap(i => Array(arcs[rang(i)].length - 1).fill(usage[rang(i)].find(v => v !== n) ?? -1));      // un voisin par côté, -1 pour une côte
+    return r;
+  };
+  return formes.map((g, n) => ({
+    ...g.properties,
+    morceaux: (!g.type ? [] : g.type === 'Polygon' ? [g.arcs] : g.arcs).map(m => m.map(ids => anneau(ids, n))),
+  }));
+}
+
+// ----- Les touches : un dessus découpé en triangles, et une tranche le long du bord -----
+// place : rang du pays dans la texture. haut : 1 sur le dessus, 0 au pied de la tranche.
+async function mailler(pays) {
+  const dessus = { position: [], place: [], ampleur: [] }, tranche = { position: [], place: [], ampleur: [], haut: [] }, bord = { bout: [], place: [], ampleur: [], voisin: [] };
+  let ampleur = 1;                       // part de la hauteur que prend le morceau en cours
+  const km2 = r => Math.abs(r.reduce((s, [x, y], i) => { const [u, v] = r[(i + 1) % r.length]; return s + (x * v - u * y) * Math.cos(y * RAD); }, 0)) / 2 * 12364;
+  const rond = ([lon, lat]) => Array.from({ length: 28 }, (_, i) => { const a = i / 28 * 2 * Math.PI; return [lon + PASTILLE * Math.cos(a) / Math.cos(lat * RAD), lat + PASTILLE * Math.sin(a)]; });
+
+  // Un côté trop long est coupé en deux. La règle ne dépend que du côté : deux triangles voisins restent jointifs.
+  function triangle(a, b, c, n) {
+    const m = ecart(a, b) > PAS && milieu(a, b), o = ecart(b, c) > PAS && milieu(b, c), p = ecart(c, a) > PAS && milieu(c, a);
+    if (m && o && p) { triangle(a, m, p, n); triangle(m, b, o, n); triangle(p, o, c, n); triangle(m, o, p, n); }
+    else if (m && o) { triangle(m, b, o, n); triangle(a, m, o, n); triangle(a, o, c, n); }
+    else if (o && p) { triangle(o, c, p, n); triangle(b, o, p, n); triangle(a, b, p, n); }
+    else if (p && m) { triangle(a, m, p, n); triangle(m, b, c, n); triangle(m, c, p, n); }
+    else if (m) { triangle(a, m, c, n); triangle(m, b, c, n); }
+    else if (o) { triangle(a, b, o, n); triangle(a, o, c, n); }
+    else if (p) { triangle(a, b, p, n); triangle(p, b, c, n); }
+    else for (const s of [a, b, c]) { dessus.position.push(...surSphere(...s)); dessus.place.push(n); dessus.ampleur.push(ampleur); }
+  }
+  // La carte est coupée au 180e méridien et au pôle Sud : ce ne sont pas de vrais bords
+  const coupure = (a, b) => (Math.abs(a[0]) > 179.99 && Math.abs(b[0]) > 179.99) || (a[1] < -89.9 && b[1] < -89.9);
+  function cote(a, b, n, voisin) {
+    if (coupure(a, b)) return;
+    if (ecart(a, b) > PAS) { const m = milieu(a, b); cote(a, m, n, voisin); cote(m, b, n, voisin); return; }
+    const A = surSphere(...a), B = surSphere(...b);
+    for (const [s, h] of [[A, 1], [A, 0], [B, 0], [A, 1], [B, 0], [B, 1]]) { tranche.position.push(...s); tranche.place.push(n); tranche.ampleur.push(ampleur); tranche.haut.push(h); }
+    bord.bout.push(...A, ...B); bord.place.push(n); bord.ampleur.push(ampleur); bord.voisin.push(voisin);
+  }
+  function forme(anneaux, n) {
+    const contours = anneaux.map(r => r.map(p => new THREE.Vector2(...p))), points = anneaux.flat();
+    for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(contours[0], contours.slice(1))) {
+      const [a, b, c] = [points[i], points[j], points[k]];
+      const sens = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+      if (sens > 0) triangle(a, b, c, n); else if (sens < 0) triangle(a, c, b, n);
+    }
+    for (const r of anneaux) r.forEach((p, i) => cote(p, r[(i + 1) % r.length], n, r.voisins?.[i] ?? -1));
+  }
+  let debut = performance.now();
+  for (const [i, p] of pays.entries()) {
+    const aires = p.morceaux.map(m => km2(m[0])), grand = Math.max(...aires);
+    for (const [k, m] of p.morceaux.entries()) {
+      ampleur = aires[k] < ILE[0] && aires[k] < grand ? ILE[1] : 1;
+      forme(m, i);
+      if (performance.now() - debut > TRANCHE) { await new Promise(r => setTimeout(r)); debut = performance.now(); }
+    }
+    ampleur = p.pastille && !p.voisins.length ? 0.55 : 1;       // seule en mer, une pastille n'a personne à dépasser
+    if (p.pastille) forme([rond(p.centre)], pays.length + p.rang);
+  }
+  const geometrie = o => {
+    const g = new THREE.BufferGeometry();
+    for (const [nom, v] of Object.entries(o)) g.setAttribute(nom, new THREE.Float32BufferAttribute(v, nom === 'position' ? 3 : 1));
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.1);
+    return g;
+  };
+  // Les traits : le même petit rectangle répété pour chaque côté. Une ligne simple ne peut pas dépasser 1 px d'épaisseur.
+  const traits = new THREE.InstancedBufferGeometry(), bouts = new THREE.InstancedInterleavedBuffer(new Float32Array(bord.bout), 6);
+  traits.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], 3));
+  traits.setIndex([0, 1, 2, 0, 2, 3]);
+  traits.setAttribute('boutA', new THREE.InterleavedBufferAttribute(bouts, 3, 0));
+  traits.setAttribute('boutB', new THREE.InterleavedBufferAttribute(bouts, 3, 3));
+  for (const nom of ['place', 'ampleur', 'voisin']) traits.setAttribute(nom, new THREE.InstancedBufferAttribute(new Float32Array(bord[nom]), 1));
+  traits.instanceCount = bord.place.length;
+  return { dessus: geometrie(dessus), tranche: geometrie(tranche), traits };
+}
+
+// ----- Programmes de la carte graphique -----
+// La vague part du pays choisi (uSource). Un point garde l'ancien passeport tant qu'elle ne l'a pas atteint (age < 0),
+// puis rejoint sa nouvelle hauteur comme un ressort. La couleur change au passage du front, d'un trait net.
+const COMMUN = `
+  precision highp int; uniform highp sampler2D uPays; uniform vec3 uSource; uniform float uTemps, uRelief;
+  vec4 fiche(float place, int ligne) { return texelFetch(uPays, ivec2(int(place + .5), ligne), 0); }      // ligne 0 : ancien passeport, 1 : nouveau, 2 : statut, pastille, éteint
+  const vec3 SOLEIL = vec3(${SOLEIL.map(v => (v / Math.hypot(...SOLEIL)).toFixed(4)).join(', ')});
+  float jour(float d) { return smoothstep(-.02, .02, d - ${FRONTIERE.toFixed(2)}); }        // 1 au soleil, 0 à l'ombre
+  float age(vec3 p) { return uTemps - acos(clamp(dot(p, uSource), -1., 1.)) / ${VAGUE.vitesse.toFixed(2)}; }
+`;
+const HAUTEUR = `
+  attribute float place, ampleur; uniform vec2 uSurvol[2], uChoisi[2]; uniform float uPastille;
+  float qui() { return fiche(place, 3).w; }                                  // une pastille répond avec son pays
+  vec3 lieu(vec3 p) {                                                        // en gros plan, une pastille rétrécit autour de son centre
+    if (fiche(place, 2).y < .5) return p;
+    vec3 c = fiche(place, 3).xyz; return normalize(c + (p - c) * uPastille);
+  }
+  float levee(vec2 v[2]) { return (abs(qui() - v[0].x) < .5 ? v[0].y : 0.) + (abs(qui() - v[1].x) < .5 ? v[1].y : 0.); }
+  float niveau(vec3 p) {
+    float t = max(age(p), 0.), avant = fiche(place, 0).a, apres = fiche(place, 1).a;
+    float ressort = 1. - exp(-5.5 * t) * cos(8.5 * t), houle = .55 * exp(-5. * t) * sin(9. * t);
+    float h = (mix(avant, apres, ressort) + houle) * (1. - fiche(place, 2).z);
+    h += levee(uSurvol) + levee(uChoisi);
+    return max(h, .06) * ampleur;           // jamais sous la mer, même au creux de la vague
+  }
+`;
+// Couleur du pays à cet endroit : l'ancien passeport devant la vague, le nouveau derrière. Un pays éteint prend la couleur du papier.
+const TEINTE = `
+  uniform vec3 uMer;
+  vec3 teinte(float place, float a) {
+    vec3 c = fiche(place, a < 0. ? 0 : 1).rgb;
+    return mix(c, uMer * .97, fiche(place, 2).z * ${ETEINT.part});
+  }
+`;
+const programme = (uniforms, sommet, pixel, options = {}) => new THREE.ShaderMaterial({ uniforms, vertexShader: COMMUN + sommet, fragmentShader: COMMUN + (pixel.includes('teinte(') ? TEINTE : '') + pixel, ...options });
+
+// place(W, H) : centre et rayon du globe. avantImage(dt) : appelé à chaque image, avant le dessin ; la page y déplace ce qui bouge avec le globe.
+export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol, auChoix, auZoom, auDessin, avantImage }) {
+  const pays = lireMonde(monde);
+  let pastilles = 0;
+  pays.forEach(p => { if (p.pastille) p.rang = pastilles++; });
+  const parCode = new Map(pays.map((p, i) => [p.code, i]));
+  const parIso3 = new Map(pays.filter(p => p.iso3).map(p => [p.iso3, p]));
+
+  const rendu = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  const style = getComputedStyle(document.documentElement);
+  const teinte = nom => rvb(style.getPropertyValue(nom).trim());
+  const encre = new THREE.Vector3(...teinte('--ink'));
+
+  // ----- La texture : une colonne par pays, puis par pastille. Lignes : ancien passeport, nouveau, statut, centre et pays -----
+  const LARGE = pays.length + pastilles, valeurs = new Float32Array(LARGE * 4 * 4);
+  const texture = new THREE.DataTexture(valeurs, LARGE, 4, THREE.RGBAFormat, THREE.FloatType);
+  const U = {
+    uPays: { value: texture }, uSource: { value: new THREE.Vector3(0, 0, 1) }, uTemps: { value: 99 }, uRelief: { value: RELIEF },
+    uEncre: { value: encre }, uCreme: { value: new THREE.Vector3(...teinte('--cream')) },
+    uSurvol: { value: [new THREE.Vector2(-9, 0), new THREE.Vector2(-9, 0)] }, uChoisi: { value: [new THREE.Vector2(-9, 0), new THREE.Vector2(-9, 0)] }, uPastille: { value: 1 },
+    uCentre: { value: new THREE.Vector2() }, uRayons: { value: new THREE.Vector4() }, uDpr: { value: 1 }, uMer: { value: new THREE.Vector3(...teinte('--globe-papier')) }, uOmbre: { value: new THREE.Vector3(...teinte('--globe-papier-ombre')) },
+    uLigne: { value: new THREE.Vector3(...teinte('--globe-ligne')) }, uEcran: { value: new THREE.Vector2(1, 1) }, uBord: { value: 0.1 }, uPixel: { value: 0.004 },
+  };
+  const eteints = new Float32Array(pays.length), parRang = pays.flatMap((p, i) => (p.pastille ? [i] : []));
+  let hauteurs = [];                     // hauteur de chaque pays, pour savoir ce qu'on touche
+  pays.forEach((p, i) => {
+    const c = surSphere(...(p.centre || [0, 0]));
+    p.versCentre = c;
+    valeurs.set([...c, i], (3 * LARGE + i) * 4);
+    if (p.pastille) valeurs.set([...c, i], (3 * LARGE + pays.length + p.rang) * 4);
+  });
+  function ecrire(aspect) {              // aspect(iso3) → { couleur: [r, v, b], hauteur: 0 à 1, rang: numéro du statut }
+    valeurs.copyWithin(0, LARGE * 4, LARGE * 8);
+    const vus = pays.map(p => aspect(p.iso3));
+    const poser = (n, { couleur, rang }, hauteur, pastille) => { valeurs.set([...couleur, hauteur], (LARGE + n) * 4); valeurs.set([rang, pastille, eteints[pastille ? parRang[n - pays.length] : n], 0], (2 * LARGE + n) * 4); };
+    pays.forEach((p, i) => {
+      poser(i, vus[i], vus[i].hauteur, 0);
+      if (p.pastille) poser(pays.length + p.rang, vus[i], Math.max(vus[i].hauteur, ...p.voisins.map(c => vus[parCode.get(c)].hauteur)) + DESSUS, 1);
+    });
+    hauteurs = vus.map(v => v.hauteur);
+    texture.needsUpdate = true;
+  }
+
+  // ----- La scène -----
+  const scene = new THREE.Scene(), terre = new THREE.Group(), camera = new THREE.PerspectiveCamera(VUE, 1, 0.1, 50);
+  scene.add(terre);
+  const { dessus, tranche, traits } = await mailler(pays);
+  const poser = (Type, geometrie, matiere) => { const m = new Type(geometrie, matiere); m.frustumCulled = false; terre.add(m); return m; };
+
+  poser(THREE.Mesh, dessus, programme(U, HAUTEUR + `
+    varying vec3 vP, vN, vVue; varying float vX;
+    void main() { vec3 p = lieu(position); vP = p; vN = normalMatrix * p; vX = place; vec4 v = modelViewMatrix * vec4(p * (1. + uRelief * niveau(p)), 1.); vVue = v.xyz; gl_Position = projectionMatrix * v; }`, `
+    uniform vec3 uEncre; uniform float uBord; varying vec3 vP, vN, vVue; varying float vX;
+    void main() {
+      float a = age(normalize(vP)), w = fwidth(a);
+      vec3 c = teinte(vX, a) * mix(${TONS[0]}, 1., jour(dot(normalize(vN), SOLEIL)));
+      float front = 1. - smoothstep(.007, .007 + w, abs(a));
+      float face = dot(normalize(vN), normalize(-vVue)), lisse = fwidth(face);      // proche de 0 : la surface se dérobe, c'est le bord du globe
+      gl_FragColor = vec4(mix(c, uEncre, max(front, 1. - smoothstep(uBord - lisse, uBord, face))), 1.);
+    }`, { side: THREE.DoubleSide }));
+  const plein = `uniform vec3 uEncre; void main() { gl_FragColor = vec4(uEncre, 1.); }`;
+  // La tranche garde la couleur du pays, assombrie. Son orientation se lit sur l'écran : on ne voit que des tranches tournées vers nous.
+  poser(THREE.Mesh, tranche, programme(U, HAUTEUR + `
+    attribute float haut; varying vec3 vP, vVue; varying float vX;
+    void main() { vec3 p = lieu(position); vP = p; vX = place; vec4 v = modelViewMatrix * vec4(p * (1. + uRelief * niveau(p) * haut), 1.); vVue = v.xyz; gl_Position = projectionMatrix * v; }`, `
+    varying vec3 vP, vVue; varying float vX;
+    void main() {
+      float a = age(normalize(vP)), l = jour(dot(normalize(cross(dFdx(vVue), dFdy(vVue))), SOLEIL));
+      gl_FragColor = vec4(teinte(vX, a) * mix(${TONS[2]}, ${TONS[1]}, l), 1.);
+    }`, { side: THREE.DoubleSide }));
+  const contour = (epais, haut) => poser(THREE.Mesh, traits, programme(U, HAUTEUR + `
+    attribute vec3 boutA, boutB; attribute float voisin; uniform vec2 uEcran; uniform float uPixel; varying float vEteint, vSombre;
+    float ferme(float n, int ligne) { vec3 c = fiche(n, ligne).rgb; return 1. - step(.3, max(c.r, max(c.g, c.b))); }      // 1 : pays couleur encre
+    vec4 pose(vec3 p) {                                                      // vu en biais, un trait s'enfoncerait dans la surface d'à côté : on le rapproche de l'œil
+      vec4 v = modelViewMatrix * vec4(p * (1.0008 + uRelief * niveau(p) * ${haut.toFixed(1)}), 1.); vec3 oeil = normalize(-v.xyz);
+      float f = dot(normalize(normalMatrix * p), oeil);
+      v.xyz += oeil * min(.012, .0012 + uPixel * 1.6 * sqrt(1. - f * f) / max(f, .1));
+      return projectionMatrix * v;
+    }
+    void main() {
+      vec4 a = pose(lieu(boutA)), b = pose(lieu(boutB)); vEteint = fiche(place, 2).z;
+      int ligne = age(normalize(boutA)) < 0. ? 0 : 1; vSombre = voisin < -.5 ? 0. : ferme(place, ligne) * ferme(voisin, ligne);      // entre deux pays fermés, la frontière s'éclaircit : sinon ils feraient une seule tache
+      vec2 sens = (b.xy / b.w - a.xy / a.w) * uEcran; float l = length(sens); sens = l > 1e-4 ? sens / l : vec2(1., 0.);
+      vec4 c = mix(a, b, position.x);                                        // chaque bout dépasse un peu : les traits se rejoignent dans les angles
+      c.xy += (vec2(-sens.y, sens.x) * position.y + sens * (position.x * 2. - 1.) * .6) * ${epais.toFixed(1)} * (ampleur < .5 ? .45 : 1.) * (1. + levee(uChoisi) * 2.) * (1. - .4 * vEteint) / uEcran * c.w;      // trait plus fin sur les petites îles
+      gl_Position = c;
+    }`, `uniform vec3 uEncre, uCreme, uLigne; varying float vEteint, vSombre; void main() { gl_FragColor = vec4(mix(mix(uEncre, uCreme, vSombre * .5), uLigne * .92, vEteint), 1.); }`, { side: THREE.DoubleSide }));
+  contour(TRAIT[0], 1);
+  contour(TRAIT[1], 0);
+
+  // La mer : le papier d'un passeport. Deux familles de lignes ondulées qui se croisent, d'épaisseur constante à l'écran.
+  const boule = new THREE.SphereGeometry(1, 160, 100);
+  poser(THREE.Mesh, boule, programme(U, `
+    varying vec3 vP, vN;
+    void main() { vP = position; vN = normalize(normalMatrix * position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position * .9985, 1.); }`, `
+    uniform vec3 uMer, uOmbre, uLigne; uniform float uFin; varying vec3 vP, vN;
+    float trait(float f) { float w = length(vec2(dFdx(f), dFdy(f))); return (1. - smoothstep(w * .45, w * 1.25, abs(fract(f) - .5))) * (1. - smoothstep(.22, .4, w)); }
+    void main() {
+      vec3 p = normalize(vP); float la = asin(p.y), lo = atan(p.x, p.z), t = age(p);
+      float onde = t > 0. ? 1.3 * exp(-4.5 * t) * sin(9. * t) : 0.;
+      float a = la * 27. + 1.15 * sin(lo * 9.) + .7 * sin(lo * 4. + la * 6.) + onde;
+      float b = la * 27. - 1.15 * sin(lo * 9.) + .7 * sin(lo * 4. - la * 6. + 2.) + onde;
+      float l = jour(dot(normalize(vN), SOLEIL));
+      gl_FragColor = vec4(mix(mix(uOmbre, uMer, l), uLigne * mix(.86, 1., l), max(trait(a), trait(b)) * (1. - smoothstep(1.2, 1.4, abs(la)))), 1.);
+    }`));
+  poser(THREE.Mesh, boule, programme(U, `void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position * 1.007, 1.); }`, plein, { side: THREE.BackSide }));
+
+  // L'épaisseur du globe : la même extrusion encre que les lettres des titres, vers la gauche et vers le bas.
+  // Dessinée deux fois : derrière la Terre, et devant autour du hublot, qui cache ce qui dépasse en gros plan.
+  // uRayons : extrusion, hublot, épaisseur du bord, décalage (px)
+  const plan = new THREE.PlaneGeometry(2, 2), cadre = devant => {
+    const m = new THREE.Mesh(plan, programme(U, `void main() { gl_Position = vec4(position.xy, 0., 1.); }`, `
+      uniform vec3 uEncre, uCreme; uniform vec2 uCentre; uniform vec4 uRayons; uniform float uDpr;
+      void main() {
+        vec2 p = gl_FragCoord.xy / uDpr - uCentre, o = vec2(-.03, -.06) * uRayons.w;
+        float px = .5 / uDpr, bloc = length(p - o * clamp(dot(p, o) / dot(o, o), 0., 1.)) - uRayons.x;
+        float encre = 1. - smoothstep(-px, px, bloc);
+        ${devant ? `float d = length(p) - uRayons.y;
+        encre = max(encre, 1. - smoothstep(-px, px, d - uRayons.z));
+        gl_FragColor = vec4(mix(uCreme, uEncre, encre), smoothstep(-px, px, d + uRayons.z * .5));` : `gl_FragColor = vec4(uEncre * encre, encre);`}
+      }`, { depthTest: false, depthWrite: false, transparent: devant, blending: devant ? THREE.NormalBlending : THREE.NoBlending }));
+    m.renderOrder = devant ? 10 : -10; m.frustumCulled = false;
+    scene.add(m);
+    return m;
+  };
+  cadre(false);
+  const hublot = cadre(true);
+
+  // L'avion est encre, jamais de la couleur d'un statut : elle se lirait comme une donnée
+  const vol = creerVol({ terre, U, soleil: SOLEIL, frontiere: FRONTIERE, calme, encre, clair: encre.clone().lerp(new THREE.Vector3(1, 1, 1), .16), lisere: new THREE.Vector3(...teinte('--cream')) });
+
+  // ----- Cadre : la page dit où est le globe (centre et rayon en px), la caméra s'y place -----
+  const etat = { lon: 0, lat: 20, zoom: 1 };
+  let aDessiner = true;
+  let W = 0, H = 0, X = 0, Y = 0, R = 1, D = 5;
+  const doux = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+  function mesurer(w = canvas.clientWidth, h = canvas.clientHeight) {
+    if (!w || !h) return false;
+    if (w === W && h === H) return true;
+    W = w; H = h;
+    const dpr = Math.min(devicePixelRatio || 1, DPR_MAX);
+    rendu.setPixelRatio(dpr);
+    rendu.setSize(W, H, false);
+    U.uEcran.value.set(W, H); U.uDpr.value = dpr;
+    situer();
+    return true;
+  }
+  function situer() {                    // le globe change de place ou de taille dans la page
+    ({ x: X, y: Y, r: R } = place(W, H));
+    U.uCentre.value.set(X, H - Y);
+    cadrer();
+  }
+  function cadrer() {
+    const z = etat.zoom, r = R * z;
+    D = 1 / Math.sin(Math.atan(2 * r * Math.tan(VUE / 2 * RAD) / H));          // distance d'où la Terre a ce rayon à l'écran
+    U.uPixel.value = 1 / r;                              // taille d'un pixel sur la Terre
+    U.uBord.value = Math.sqrt(2 * TRAIT[2] / r);        // orientation de la surface à cette distance du bord
+    U.uRelief.value = RELIEF / z ** 0.62;                // de près, une touche aussi haute cacherait ses voisines
+    U.uPastille.value = z ** -0.8;
+    const trou = R * (1.14 + (HUBLOT - 1.14) * doux(1, 1.12, z));
+    U.uRayons.value.set(Math.min(r * 1.007, trou), trou, TRAIT[2] * doux(1.05, 1.12, z), R);
+    hublot.visible = z > 1.001;
+    camera.aspect = W / H; camera.near = Math.max(0.03, D - 1.3); camera.far = D + 1.2; camera.position.z = D;
+    camera.setViewOffset(W, H, W / 2 - X, H / 2 - Y, W, H);
+    aDessiner = true;
+  }
+
+  // ----- Ce qu'il y a sous un point de l'écran : le rayon coupe la Terre, à la hauteur de chaque touche en partant de la plus haute -----
+  const retour = new THREE.Matrix4(), point = new THREE.Vector3();
+  function surface(x, y, rayon = 1) {      // px → [lon, lat], ou null à côté de la Terre
+    const k = 2 * Math.tan(VUE / 2 * RAD) / H, dx = (x - X) * k, dy = (Y - y) * k;
+    const a = dx * dx + dy * dy + 1, q = D * D - a * (D * D - rayon * rayon);
+    if (q < 0) return null;
+    const t = (D - Math.sqrt(q)) / a;
+    terre.rotation.set(etat.lat * RAD, -etat.lon * RAD, 0); terre.updateMatrix();
+    point.set(dx * t, dy * t, D - t).applyMatrix4(retour.copy(terre.matrix).invert()).normalize();
+    return [Math.atan2(point.x, point.z) / RAD, Math.asin(point.y) / RAD];
+  }
+  for (const p of pays) for (const m of p.morceaux) m.boite = [0, 1].flatMap(c => { const v = m[0].map(q => q[c]); return [Math.min(...v), Math.max(...v)]; });
+  const dansAnneau = (r, x, y) => { let d = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) d = !d; return d; };
+  const contient = (p, x, y) => p.morceaux.some(m => { const [a, b, c, d] = m.boite; return x >= a && x <= b && y >= c && y <= d && m.reduce((v, r) => v !== dansAnneau(r, x, y), false); });
+  function sous(x, y, marge = 2) {         // marge : px ajoutés autour des pastilles, plus pour un doigt
+    if (Math.hypot(x - X, y - Y) > R * Math.min(etat.zoom * 1.05, HUBLOT)) return null;
+    const haut = 1 + U.uRelief.value, ici = surface(x, y, haut) || surface(x, y);
+    if (!ici) return null;
+    let proche = null, min = PASTILLE * U.uPastille.value + marge / (R * etat.zoom) / RAD;
+    for (const p of pays) if (p.pastille) { const e = ecart(p.centre, ici); if (e < min) { min = e; proche = p; } }
+    if (proche) return proche;
+    for (const niveau of [...new Set(hauteurs)].sort((a, b) => b - a)) {
+      const l = surface(x, y, 1 + U.uRelief.value * niveau), p = l && pays.find((q, i) => hauteurs[i] >= niveau - 1e-6 && contient(q, ...l));
+      if (p) return p;
+    }
+    return null;
+  }
+
+  // ----- Image : dessinée seulement quand quelque chose a changé -----
+  
+  let elan = [0, 0], prise = null, dernier = 0, vague = null, suite = null, tour = null, boucle = 0;
+  let clavier = false, butZoom = 1, ancre = null, garde = null, extinction = 0, reveil = false, approche = 0, recule = 0, douceur = ZOOM.douceur;      // recule : le zoom à retrouver après une approche automatique
+  const butSurvol = [0, 0], butChoix = [0, 0];       // la touche visée monte pendant que la précédente redescend
+  function dessiner() {
+    terre.rotation.set(etat.lat * RAD, -etat.lon * RAD, 0);
+    rendu.render(scene, camera);
+  }
+  function image(ms) {
+    boucle = requestAnimationFrame(image);
+    const dt = Math.min(0.05, (ms - dernier) / 1000 || 0);
+    dernier = ms;
+    if (!mesurer()) return;
+    avantImage?.(dt);
+    if (!prise && Math.hypot(...elan) > 0.5) {
+      tourner(elan[0] * dt, elan[1] * dt);
+      elan = elan.map(v => v * Math.exp(-dt * FROTTE));
+    }
+    approcher(dt);
+    if (vol.avancer(dt, R * etat.zoom)) aDessiner = true;
+    if (!aDessiner && !vague && !tour) return;
+    aDessiner = false;
+    dessiner();
+    auDessin?.();
+    if (clavier) { const p = sous(X, Y, 8); survoler(p); auSurvol?.(p, X, Y, true); }      // aux flèches, le pays au centre est annoncé comme sous la souris
+  }
+  // Tout ce qui rejoint doucement sa valeur : zoom, touches levées, statut mis à part
+  function approcher(dt) {
+    const vers = (v, but, vitesse, fin = 0.002) => { if (v === but) return but; aDessiner = true; const n = calme ? but : v + (but - v) * (1 - Math.exp(-dt * vitesse)); return Math.abs(n - but) < fin ? but : n; };
+    if (etat.zoom !== butZoom) {
+      etat.zoom = vers(etat.zoom, butZoom, douceur, 0.001 * butZoom);
+      cadrer();
+      if (ancre) {                       // le point visé reste sous la souris ou entre les doigts
+        for (let i = 0; i < 3; i++) { const l = surface(ancre.x, ancre.y); if (l) tourner((ancre.lon - l[0] + 540) % 360 - 180, ancre.lat - l[1]); }
+      }
+    }
+    U.uSurvol.value.forEach((v, i) => { v.y = vers(v.y, butSurvol[i], LEVEE.vitesse); });
+    U.uChoisi.value.forEach((v, i) => { v.y = vers(v.y, butChoix[i], LEVEE.vitesse * 0.7); });
+    eteindre(dt);
+  }
+  // garde(pays) dit qui reste allumé. Le pays survolé se rallume toujours : on voit sa couleur en passant dessus.
+  function eteindre(dt) {
+    if (!reveil) return;
+    extinction += dt; reveil = false;
+    const survole = U.uSurvol.value[0].x, o = U.uSource.value;
+    pays.forEach((p, i) => {
+      const but = !garde || garde(p) || i === survole ? 0 : 1;
+      if (eteints[i] === but) return;
+      reveil = aDessiner = texture.needsUpdate = true;
+      const c = p.versCentre, loin = Math.acos(Math.max(-1, Math.min(1, c[0] * o.x + c[1] * o.y + c[2] * o.z)));
+      if (calme) eteints[i] = but;
+      else if (extinction * ETEINT.onde > loin) { const n = eteints[i] + (but - eteints[i]) * (1 - Math.exp(-dt * ETEINT.vitesse)); eteints[i] = Math.abs(n - but) < .004 ? but : n; }
+      valeurs[(2 * LARGE + i) * 4 + 2] = eteints[i];
+      if (p.pastille) valeurs[(2 * LARGE + pays.length + p.rang) * 4 + 2] = eteints[i];
+    });
+  }
+  function zoomer(facteur, x = X, y = Y) {
+    const z = Math.max(1, Math.min(ZOOM.max, butZoom * facteur));
+    clearTimeout(approche); recule = 0; douceur = ZOOM.douceur;
+    if (z === butZoom) return;
+    butZoom = z;
+    const l = surface(x, y);
+    ancre = l && { x, y, lon: l[0], lat: l[1] };
+    if (tour) { tour.kill(); tour = null; }
+    elan = [0, 0]; aDessiner = true;
+    auZoom?.(z);
+  }
+  function lever(paire, but, p, hauteur) {
+    const n = p ? pays.indexOf(p) : -9, [a, b] = paire.value;
+    if (a.x === n) return;
+    b.copy(a); a.set(n, 0); but[0] = p ? hauteur : 0; aDessiner = true;
+  }
+  const survoler = p => { lever(U.uSurvol, butSurvol, p, LEVEE.survol); if (garde) reveil = true; };
+  function tourner(lon, lat) {
+    etat.lon += lon; etat.lat = Math.max(-LAT_MAX, Math.min(LAT_MAX, etat.lat + lat));
+    aDessiner = true;
+  }
+  new IntersectionObserver(liste => {      // page cachée : plus aucun calcul
+    cancelAnimationFrame(boucle); boucle = 0;
+    if (liste.at(-1).isIntersecting) { aDessiner = true; boucle = requestAnimationFrame(image); }
+  }).observe(canvas);
+
+  // ----- Souris et doigts : on attrape la Terre, on l'approche, on choisit un pays -----
+  const degres = px => px / (R * etat.zoom) / RAD * 0.9;
+  const ou = ev => { const b = canvas.getBoundingClientRect(); return [ev.clientX - b.left, ev.clientY - b.top]; };
+  const surTerre = (x, y) => Math.hypot(x - X, y - Y) < R * Math.min(etat.zoom * 1.02, HUBLOT);
+  const doigts = new Map();
+  let pince = 0;
+  const ecartDoigts = () => { const [a, b] = [...doigts.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }; };
+  canvas.addEventListener('pointerdown', ev => {
+    const [x, y] = ou(ev);
+    if (ev.button || !surTerre(x, y)) return;
+    if (ev.pointerType === 'mouse') ev.preventDefault();
+    canvas.focus({ preventScroll: true, focusVisible: false });
+    tour?.kill(); tour = null; elan = [0, 0]; ancre = null; clearTimeout(approche);
+    canvas.setPointerCapture(ev.pointerId);
+    doigts.set(ev.pointerId, [x, y]);
+    if (doigts.size === 2) { pince = ecartDoigts().d; prise = null; return; }
+    prise = { x, y, t: ev.timeStamp, debut: [x, y, ev.timeStamp], bouge: false };
+  });
+  canvas.addEventListener('pointermove', ev => {
+    const [x, y] = ou(ev);
+    if (doigts.has(ev.pointerId)) doigts.set(ev.pointerId, [x, y]);
+    if (doigts.size === 2) { const e = ecartDoigts(); zoomer(e.d / pince, e.x, e.y); pince = e.d; return; }
+    if (!prise) {
+      if (ev.pointerType === 'touch') return;
+      clavier = false;
+      const p = sous(x, y);
+      canvas.classList.toggle('sur', surTerre(x, y)); canvas.classList.toggle('vise', !!p);
+      survoler(p); auSurvol?.(p, x, y);
+      return;
+    }
+    if (!prise.bouge) {
+      if (Math.hypot(x - prise.debut[0], y - prise.debut[1]) < (ev.pointerType === 'touch' ? 9 : 4)) return;
+      prise.bouge = true; canvas.classList.add('tient'); survoler(null); auSurvol?.(null);
+    }
+    const dx = -degres(x - prise.x), dy = degres(y - prise.y), dt = Math.max(1, ev.timeStamp - prise.t) / 1000;
+    tourner(dx, dy);
+    elan = [0.6 * elan[0] + 0.4 * dx / dt, 0.6 * elan[1] + 0.4 * dy / dt];
+    Object.assign(prise, { x, y, t: ev.timeStamp });
+  });
+  const lacher = ev => {
+    doigts.delete(ev.pointerId);
+    if (!prise) return;
+    const { bouge, debut } = prise;
+    if (calme || ev.timeStamp - prise.t > 80) elan = [0, 0];      // la main s'est arrêtée avant de lâcher : le globe aussi
+    prise = null;
+    canvas.classList.remove('tient');
+    if (!bouge && ev.type === 'pointerup' && ev.timeStamp - debut[2] < 600) auChoix?.(sous(debut[0], debut[1], ev.pointerType === 'touch' ? 10 : 2));
+  };
+  canvas.addEventListener('pointerup', lacher);
+  canvas.addEventListener('pointercancel', lacher);
+  canvas.addEventListener('blur', () => { if (clavier) { clavier = false; survoler(null); auSurvol?.(null); } });
+  canvas.addEventListener('pointerleave', () => { survoler(null); auSurvol?.(null); });
+  canvas.addEventListener('wheel', ev => {
+    const [x, y] = ou(ev);
+    if (!surTerre(x, y)) return;
+    ev.preventDefault();
+    zoomer(Math.exp(-Math.max(-60, Math.min(60, ev.deltaY * (ev.deltaMode ? 30 : 1))) * (ev.ctrlKey ? 0.01 : 0.0042)), x, y);
+    survoler(null); auSurvol?.(null);
+  }, { passive: false });
+  canvas.addEventListener('keydown', ev => {
+    const pas = 14 / etat.zoom, fleches = { ArrowLeft: [-pas, 0], ArrowRight: [pas, 0], ArrowUp: [0, pas], ArrowDown: [0, -pas] }[ev.key];
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (fleches) { tour?.kill(); tour = null; ancre = null; if (calme) tourner(...fleches); else elan = elan.map((v, i) => Math.max(-3 * pas, Math.min(3 * pas, v / FROTTE + fleches[i])) * FROTTE); clavier = true; aDessiner = true; }
+    else if (ev.key === '+' || ev.key === '=') zoomer(ZOOM.cran);
+    else if (ev.key === '-') zoomer(1 / ZOOM.cran);
+    else if (ev.key === 'Enter' || ev.key === ' ') auChoix?.(sous(X, Y, 8));
+    else return;
+    ev.preventDefault();
+  });
+
+  // ----- Commandes -----
+  function viser(iso3, duree = 1.5, { precis = false } = {}) {      // precis : le pays au centre, plutôt qu'une belle vue de sa région
+    const [lon, lat] = parIso3.get(iso3).centre;
+    regarder(lon, precis ? lat : Math.max(-35, Math.min(35, lat * 0.75)), duree);
+  }
+  function regarder(lon, lat, duree) {
+    ancre = null;
+    const but = { lat: Math.max(-LAT_MAX, Math.min(LAT_MAX, lat)), lon: etat.lon + ((lon - etat.lon) % 360 + 540) % 360 - 180 };   // par le chemin le plus court
+    tour?.kill(); tour = null; elan = [0, 0];
+    if (calme || !duree) { Object.assign(etat, but); aDessiner = true; return; }
+    tour = gsap.to(etat, { ...but, duration: duree, ease: 'power3.inOut', onComplete: () => { tour = null; aDessiner = true; } });
+  }
+  function montrer(iso3, aspect, { anime = true, avance } = {}) {      // avance(iso3 => la vague est-elle passée ?) : appelé à chaque image
+    if (vague) {                         // une vague est en route : elle finit plus vite, puis la suivante part
+      suite = [iso3, aspect, { avance }];
+      vague.timeScale(4);
+      return;
+    }
+    ecrire(aspect);
+    U.uSource.value.set(...surSphere(...parIso3.get(iso3).centre));
+    if (calme || !anime) { U.uTemps.value = 99; aDessiner = true; avance?.(() => true); return; }
+    const o = U.uSource.value, delais = new Map([...parIso3].map(([c, p]) => [c, Math.acos(Math.max(-1, Math.min(1, p.versCentre[0] * o.x + p.versCentre[1] * o.y + p.versCentre[2] * o.z))) / VAGUE.vitesse]));
+    U.uTemps.value = 0;
+    vague = gsap.to(U.uTemps, { value: VAGUE.duree, duration: VAGUE.duree, ease: 'none', onUpdate: () => avance?.(c => U.uTemps.value >= delais.get(c)), onComplete: () => {
+      avance?.(() => true);
+      U.uTemps.value = 99; vague = null; aDessiner = true;
+      if (suite) { const s = suite; suite = null; montrer(...s); }
+    } });
+  }
+  return {
+    montrer, viser,
+    replacer() { if (W) situer(); },       // place() répond autre chose qu'avant
+    zoomer: sens => zoomer(ZOOM.cran ** sens),
+    // L'avion va du passeport à la destination (ou rentre, sans destination). La Terre tourne pour montrer les deux pays,
+    // sauf si on les voit déjà bien. approcher : depuis la recherche, un pays minuscule est montré de plus près à l'arrivée.
+    relier(de, vers, { approcher: pres = false, precis = false } = {}) {
+      clearTimeout(approche);
+      const a = new THREE.Vector3(...parIso3.get(de).versCentre), b = vers && new THREE.Vector3(...vers.versCentre);
+      const duree = vol.relier(a, b);
+      aDessiner = true;
+      const zoom = z => { if (z !== butZoom) { ancre = null; douceur = ZOOM.seul; butZoom = z; auZoom?.(z); aDessiner = true; } };
+      if (!b) { if (recule) { zoom(recule); recule = 0; } return; }
+      const face = new THREE.Vector3(...surSphere(etat.lon, etat.lat)), w = a.angleTo(b), petit = pres && vers.pastille && w > .25;
+      const voisins = Math.min(4, 110 / (w * R));                    // deux pays trop proches à l'écran : on s'approche pour les écarter
+      const large = 52 * RAD / etat.zoom;
+      if (voisins <= etat.zoom && !petit && !precis && face.angleTo(a) < large && face.angleTo(b) < large) return;
+      if (voisins > 1.05) { recule ||= butZoom; zoom(Math.max(voisins, recule)); } else if (etat.zoom > 1.001 && w > large) { zoom(1); recule = 0; }
+      // Au milieu des deux, mais jamais à plus de 50 degrés de la destination
+      const k = precis || petit ? 1 : w < 1e-4 ? 1 : 1 - Math.min(w / 2, 50 * RAD) / w, m = a.clone().multiplyScalar(Math.sin((1 - k) * w)).addScaledVector(b, Math.sin(k * w));
+      if (m.lengthSq() < 1e-9) m.copy(b);
+      m.normalize();
+      regarder(Math.atan2(m.x, m.z) / RAD, precis || petit ? Math.asin(m.y) / RAD : Math.max(-40, Math.asin(m.y) / RAD * (1 - .15 * Math.min(1, w)) - 16 * Math.min(1, w)), Math.max(1.1, duree));      // vu d'un peu plus au sud : le vol se dessine en courbe
+      if (petit) approche = setTimeout(() => { recule ||= butZoom; zoom(Math.max(butZoom, 3.2)); }, calme ? 0 : duree * 600);
+    },
+    // Où écrire les noms du départ et de l'arrivée : [x, y] en px, ou null quand le point est derrière la Terre
+    ancres() {
+      if (!vol.relie) return null;
+      const { depart, arrivee } = vol.ancres(), ecran = p => {
+        const m = p.clone().applyMatrix4(terre.matrixWorld);
+        if (m.z < 1.02 / D) return null;
+        m.project(camera);
+        const x = (m.x + 1) / 2 * W, y = (1 - m.y) / 2 * H;
+        return etat.zoom > 1.05 && Math.hypot(x - X, y - Y) > R ? null : [x, y];
+      };
+      return { depart: ecran(depart), arrivee: ecran(arrivee) };
+    },
+    choisir: p => lever(U.uChoisi, butChoix, p, LEVEE.choix),
+    eclairer(qui) { garde = qui; extinction = 0; reveil = true; },      // qui(pays) : les pays qui gardent leur couleur, ou null pour tous
+    pays: iso3 => parIso3.get(iso3),
+    ou: iso3 => { const p = parIso3.get(iso3); terre.updateMatrixWorld(); const v = new THREE.Vector3(...p.versCentre).applyMatrix4(terre.matrixWorld).project(camera); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; },
+    noms: () => [...parIso3.values()].map(p => ({ iso3: p.iso3, nom: p.nom })),
+    async preparer() {                   // premier dessin hors de l'écran : tout est compilé avant que la page s'ouvre
+      await rendu.compileAsync(scene, camera);
+      if (!mesurer()) mesurer(innerWidth, Math.max(innerHeight, 520));      // page encore cachée : la taille qu'elle aura
+      dessiner();
+    },
+    get etat() { return { lon: etat.lon, lat: etat.lat, zoom: etat.zoom, vague: !!vague, triangles: rendu.info.render.triangles, W, H }; },
+  };
+}

@@ -40,6 +40,20 @@
   --globe-land: #8276CC;
   --globe-lit:  #F7CEA8;   /* les 41 pays du quiz */
 
+  /* ----- Couleurs : le globe des passeports -----
+     Chaud : on part sans démarche. Bleu et violet : une démarche avant le départ. Distinctes deux à deux, même pour un daltonien. */
+  --statut-sans-visa: #BF5630;
+  --statut-arrivee:   #EDA85F;
+  --statut-eta:       #AEB8E8;
+  --statut-e-visa:    #786DC8;
+  --statut-visa:      #383585;
+  --statut-interdit:  #0D0D33;
+  --statut-inconnu:   #ECE6DC;
+  --statut-chez-soi:  #FFFFFF;
+  --globe-papier:       #FFFBF0;
+  --globe-papier-ombre: #DDD2BC;
+  --globe-ligne:        #D3CBDA;   /* les fines lignes de la mer */
+
   /* ----- Couleurs : données (vérifiées pour le daltonisme) ----- */
   --data-you:     #1B6FA8;
   --data-country: #C4552D;

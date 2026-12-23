@@ -1,0 +1,204 @@
+/* ===== Page passeports.html : le globe et ses deux colonnes. Valeurs communes dans variables.css, base dans quiz.css ===== */
+.passeports { position: relative; height: 100vh; height: 100svh; min-height: 520px; overflow: clip; --colonne: min(21vw, 24rem); --pied: calc(var(--dock-h) + var(--s-8)); }
+.globe { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; outline: none !important; }
+.globe.sur { cursor: grab; }
+.globe.vise { cursor: pointer; }
+.globe.tient { cursor: grabbing; }
+.globe-panne { position: absolute; inset: auto 0 40%; text-align: center; }
+.en-panne :is(.globe, .zoom, .globe-viseur) { display: none; }
+.passeports .decor-nom { z-index: 3; pointer-events: none; }
+.decor-nom small { display: block; margin-top: 6px; font-size: var(--t-xs); font-weight: 500; }
+:is(.pass-dit, .lu) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* Au clavier : le globe est entouré, et un viseur montre le pays qu'Entrée va choisir. Le tour prolonge le rail de la frise et s'arrête à ses bouts */
+.globe-viseur { position: absolute; left: var(--globe-x); top: var(--globe-y); pointer-events: none; display: none; }
+.globe-viseur::before { content: ''; position: absolute; left: calc(-.015 * var(--globe-r)); top: calc(.03 * var(--globe-r)); width: calc(2 * var(--globe-r) + 60px); aspect-ratio: 1; translate: -50% -50%; border: var(--stroke) dashed var(--ink); border-radius: 50%; box-sizing: border-box; clip-path: inset(0 0 28%); }
+.globe-viseur::after { content: ''; position: absolute; width: 14px; height: 14px; translate: -50% -50%; border: 3px solid var(--ink); border-radius: 50%; background: var(--cream); box-sizing: border-box; box-shadow: 0 0 0 2px var(--cream); }
+.globe:focus-visible ~ .globe-viseur { display: block; }
+
+/* ----- Deux colonnes, une seule ligne de départ : à gauche ton passeport, à droite où tu vas. Les deux champs sont à la même hauteur ----- */
+.pass-choix, .pass-infos { position: absolute; z-index: 2; top: 25.5%; width: var(--colonne); pointer-events: none; }
+:is(.pass-choix, .pass-infos) > * { pointer-events: auto; }
+.pass-choix { left: var(--gutter); }
+.pass-infos { right: var(--gutter); }
+.pass-choix .cherche label { clip-path: inset(50%); }      /* le titre dit déjà « passeport ». La place reste, pour que les deux champs soient alignés */
+.pass-choix h1.relief { position: absolute; bottom: calc(100% - var(--s-8)); font-size: min(4vw, 9svh); }
+
+/* ----- Le bilan : un ticket. La couleur touche son nom, les nombres s'alignent à droite, le total au-dessus de son détail ----- */
+.bilan { --unite: 42px; display: grid; gap: var(--s-16); margin-top: var(--s-24); isolation: isolate; }
+.parts { display: flex; height: 20px; margin-right: -3px; }
+.part { flex: 0 1 0; min-width: 5px; margin-right: 3px; box-sizing: border-box; background: var(--c); border: 1.5px solid var(--ink); border-radius: 5px; box-shadow: inset 0 -5px 0 color-mix(in srgb, var(--c) 62%, #000); cursor: pointer; transition: flex-grow .5s var(--ease), min-width .5s var(--ease), margin .5s var(--ease), border-width .5s var(--ease); }
+.part.vide { min-width: 0; margin-right: 0; border-inline-width: 0; }      /* une part vide se referme sur ses voisines */
+.part:nth-child(2) { margin-right: 10px; }                     /* la même coupure qu'entre les deux groupes */
+.bilan button { position: relative; display: grid; align-items: center; width: 100%; padding: 6px 0; border: 0; background: none; color: inherit; font-family: inherit; text-align: left; cursor: pointer; }
+.bilan button::before { content: ''; position: absolute; z-index: -1; inset: 0 -8px; border-radius: var(--r-s); }
+.bilan button:hover::before { background: var(--sand-light); }
+.bilan button[aria-pressed="true"] { color: var(--cream); }
+.bilan button[aria-pressed="true"]::before { background: var(--ink); }
+.bilan button[aria-pressed="true"] .touche::before { border-color: var(--cream); }
+.page-quiz .bilan-groupe h2 { font: 800 var(--t-m)/var(--lh-sous) var(--font-text); }
+.bilan .bilan-total { grid-template-columns: 1fr auto var(--unite); column-gap: 0; padding-block: 2px; font: inherit; letter-spacing: inherit; }
+.unite { padding-left: 6px; font-size: var(--t-s); font-weight: 500; }
+.total { display: flex; justify-content: flex-end; font: 800 var(--t-xl)/1.1 var(--font-text); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.total-cran { width: .6em; height: 1.1em; overflow: clip; transition: width .5s var(--ease); }
+.total-cran.vide { width: 0; }
+.total-bande { display: block; transition: translate .55s var(--ease); }
+.total-bande span { display: block; height: 1.1em; text-align: center; }
+.bilan .bilan-ligne { grid-template-columns: 24px 1fr auto; column-gap: 10px; padding-right: var(--unite); font-size: var(--t-m); line-height: var(--lh-sous); border-top: 1px solid var(--sand); }
+.bilan-ligne b { font-variant-numeric: tabular-nums; }
+.court { display: none; }
+/* Une ligne qui n'a plus lieu d'être se replie. Dans le passé, celle du milieu réunit les trois démarches et change de nom. */
+.pli { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .55s var(--ease); }
+.pli.plie { grid-template-rows: 0fr; }
+.pli > div { min-height: 0; clip-path: inset(0 -10px); }
+.volte { display: grid; overflow: clip; }
+.volte > span { grid-area: 1 / 1; transition: translate .55s var(--ease); }
+.volte > span + span, .passe .volte > span:first-child { translate: 0 110%; }
+.passe .volte > span:first-child { translate: 0 -110%; }
+.passe .volte > span + span { translate: none; }
+/* La source, au bord de l'écran : utile, mais jamais lue en premier */
+.source { position: absolute; z-index: 1; left: var(--gutter); bottom: 39px; font-size: var(--t-xs); line-height: 18px; color: var(--soft); }      /* sa dernière ligne est centrée sur le bouton son : 24 px du bord, 48 px de haut */
+.bilan-groupe:nth-of-type(4) { margin-top: calc(-1 * var(--s-16)); }          /* « Entrée refusée » suit la liste au-dessus */
+.source > span { display: block; }
+@media (min-width: 761px) { .passe .source { max-width: calc(var(--colonne) + 40px); } }      /* dans le passé, l'axe des années est à la même hauteur */
+@media (min-width: 761px) and (max-width: 1200px) { .source { max-width: var(--colonne) !important; } }
+
+/* ----- Recherche : la liste est un tiroir qui sort de sous la touche ----- */
+.cherche { position: relative; --rang: 40px; }
+.cherche label { display: block; margin-bottom: var(--s-4); font-size: var(--t-s); font-weight: 700; letter-spacing: var(--ls-petit); }
+.cherche-champ { position: relative; z-index: 1; }
+.cherche input { width: 100%; box-sizing: border-box; padding: 11px 40px 19px var(--s-16); font: 700 max(1rem, var(--t-m))/1.2 var(--font-text); color: var(--key-edge); background: var(--key); border: 1px solid var(--key-edge); border-radius: var(--r-s); box-shadow: var(--relief); text-overflow: ellipsis; cursor: pointer; }
+.cherche input:focus { outline: var(--stroke) solid var(--ink); outline-offset: 2px; cursor: text; }
+.cherche input::placeholder { color: var(--soft); font-weight: 500; opacity: 1; }
+.cherche input::selection { background: var(--sand-light); }
+.cherche-champ svg { position: absolute; right: 14px; top: calc(50% - 4px); width: 16px; height: 16px; translate: 0 -50%; fill: none; stroke: var(--key-edge); stroke-width: 2; stroke-linecap: round; pointer-events: none; }
+.cherche-tiroir { position: absolute; left: 0; right: 0; top: calc(100% + 6px); overflow: clip; visibility: hidden; pointer-events: none; transition: visibility 0s .3s; }
+.cherche-panneau { padding: var(--s-4) var(--s-4) 12px; background: var(--key); border: 1px solid var(--key-edge); border-radius: var(--r-s); box-shadow: var(--relief); translate: 0 -101%; transition: translate .3s cubic-bezier(.5, 0, .75, 0); }
+.cherche.ouverte { z-index: 4; }
+.cherche.ouverte .cherche-tiroir { visibility: visible; pointer-events: auto; transition: none; }
+.cherche.ouverte .cherche-panneau { translate: 0 0; transition: translate .5s var(--ease); }
+.cherche-entete { padding: var(--s-8) 32px var(--s-4) 12px; font-size: var(--t-xs); font-weight: 600; text-align: right; color: var(--soft); }
+.cherche-entete:empty { display: none; }
+.cherche-panneau ul { max-height: calc(var(--rang) * min(7, var(--rangs, 7))); overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y proximity; }   /* des lignes entières, jamais une moitié */
+.cherche li { display: flex; justify-content: space-between; align-items: center; gap: var(--s-8); height: var(--rang); box-sizing: border-box; margin-right: 6px; padding: 0 12px; font-size: var(--t-m); font-weight: 500; line-height: 1; border-radius: 6px; scroll-snap-align: start; cursor: pointer; }
+.cherche li[hidden] { display: none; }
+.cherche li > span:first-child { overflow: hidden; line-height: 1.1; text-wrap: balance; }
+.cherche li.vise { background: var(--sand-light); }
+.cherche li[aria-selected="true"] { background: var(--ink); color: var(--cream); }
+.cherche li[aria-selected="true"].vise { box-shadow: inset 0 0 0 2px var(--sand); }
+.cherche li[aria-selected="true"] .cherche-detail { color: inherit; }
+/* La barre de défilement est une petite touche */
+.cherche ul::-webkit-scrollbar { width: 16px; }
+.cherche ul::-webkit-scrollbar-button { display: none; }
+.cherche ul::-webkit-scrollbar-track { background: linear-gradient(var(--sand), var(--sand)) center / 2px 100% no-repeat; }
+.cherche ul::-webkit-scrollbar-thumb { min-height: 40px; background: var(--key-white); border: 1.5px solid var(--key-edge); border-width: 1.5px 1.5px 4px; border-radius: 5px; }
+.cherche ul::-webkit-scrollbar-thumb:hover { background: var(--sand-light); }
+@supports not selector(::-webkit-scrollbar) { .cherche ul { scrollbar-width: thin; scrollbar-color: var(--key-edge) transparent; } }
+.cherche-detail { flex: none; color: var(--soft); font-weight: 700; font-variant-numeric: tabular-nums; }
+.cherche-rien { color: var(--soft); cursor: default; }
+
+/* ----- La petite touche d'un statut : couleur et hauteur du globe ----- */
+.touche { --e: calc(1px + 9px * var(--h)); --dessus: 14px; position: relative; display: inline-block; flex: none; width: 24px; height: calc(var(--dessus) + var(--e)); }      /* aussi haute que son dessin : elle reste centrée sur son texte */
+.touche::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: var(--dessus); background: var(--c); border: 1.5px solid var(--ink); border-radius: 4px; box-sizing: border-box; translate: 0 calc(-1 * var(--e)); box-shadow: 0 var(--e) 0 0 color-mix(in srgb, var(--c) 62%, #000), 0 var(--e) 0 1px var(--ink); }
+
+/* ----- La fiche glisse derrière un bord ----- */
+.volets { position: relative; margin-top: var(--s-16); display: grid; overflow: clip; overflow-clip-margin: 6px; pointer-events: none; }
+.volet { grid-area: 1 / 1; align-self: start; pointer-events: auto; --glisse: 0; transform: translateY(calc(var(--glisse) * 1%)); clip-path: inset(max(-8px, var(--glisse) * -1%) -8px max(-8px, var(--glisse) * 1%) -8px); }
+.volet > * { transform: translateY(calc(var(--vol, 0) * 1%)); clip-path: inset(-8px -10px calc(var(--vol, 0) * 1% - 8px)); }
+/* La fiche : la réponse d'abord. Le nom du pays est déjà dans le champ au-dessus */
+.fiche { display: grid; gap: var(--s-24); }
+.regle { display: grid; }
+.page-quiz .fiche h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding-bottom: var(--s-8); font: 800 var(--t-m)/var(--lh-sous) var(--font-text); }
+.regle-fleche::before { content: '→'; }
+.regle-statut { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; column-gap: 10px; padding-block: 10px; font-size: var(--t-m); line-height: var(--lh-sous); border-top: 1px solid var(--sand); }
+.regle-statut strong { font-weight: 500; }
+.regle-statut > span { font-weight: 700; }
+.fiche .btn { justify-self: start; }
+.cherche-champ .cherche-croix { position: absolute; right: 4px; top: calc(50% - 4px); translate: 0 -50%; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--r-s); background: none; cursor: pointer; }
+.cherche-croix[hidden] { display: none !important; }
+.cherche-croix:hover { background: var(--sand-light); }
+.cherche-champ .cherche-croix svg { position: static; translate: none; }
+
+/* ----- Les noms du départ et de l'arrivée, sur le globe. Ils grandissent depuis leur point ----- */
+.globe-nom { position: absolute; z-index: 1; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.globe-nom > span { position: absolute; left: 0; translate: -50% 0; padding: 5px 10px 6px; font-size: var(--t-s); font-weight: 700; line-height: 1; white-space: nowrap; color: var(--cream); background: var(--ink); border-radius: 6px; scale: 0; transition: scale .22s var(--ease); }
+.globe-nom.vu > span { scale: 1; transition: scale .45s var(--ressort); }
+.globe-nom[data-cote="bas"] > span { top: 22px; transform-origin: 50% -22px; }
+.globe-nom[data-cote="haut"] > span { bottom: 22px; transform-origin: 50% calc(100% + 22px); }
+
+/* ----- La frise : l'arceau du globe, qui devient la courbe. Tout est placé par frise.js ----- */
+.frise { position: absolute; inset: 0; z-index: 1; pointer-events: none; user-select: none; }
+.frise svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.frise-prise { fill: none; stroke: transparent; stroke-width: 60; stroke-linecap: round; stroke-linejoin: round; pointer-events: stroke; cursor: pointer; touch-action: none; }
+.frise-zone { stroke: none; }
+.frise.ouverte .frise-zone { pointer-events: all; }
+.frise.tenue :is(.frise-prise, .frise-touche) { cursor: grabbing; }
+.frise :is(.frise-encre, .frise-creux) { fill: none; stroke-linejoin: round; }
+.frise-encre { stroke: var(--ink); }
+.frise-creux { stroke: var(--key); }
+:is(.frise-encre, .frise-creux):not(.frise-trou) { stroke-linecap: round; }
+.frise-cran { fill: var(--ink); }
+.frise-repere { fill: var(--cream); stroke: var(--ink); stroke-width: 3; }
+.frise-fil { stroke: var(--sand); stroke-width: 1.5; }
+.frise-tige { stroke: var(--ink); stroke-width: 2; }
+.frise > span { position: absolute; left: 0; top: 0; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.frise-an { font-size: var(--t-s); font-weight: 600; color: var(--soft); pointer-events: auto; cursor: pointer; touch-action: none; }
+.frise-an::before { content: ''; position: absolute; inset: -12px -6px; }      /* la place d'un doigt */
+.frise-an:hover { color: var(--ink); }
+.frise-nombre { padding: 0 2px; font-size: var(--t-xs); font-weight: 600; color: var(--soft); background: var(--cream); }      /* le fond coupe la tige ou le trait qui passerait derrière */
+.frise-nombre.actuel { font-size: var(--t-s); font-weight: 800; color: var(--ink); }
+.frise > .frise-titre { overflow: clip; line-height: 1.2; font-size: var(--t-s); font-weight: 800; }
+.frise-titre > span { display: block; }
+@media (max-width: 1200px), (max-height: 640px) { .frise > .frise-titre { font-size: var(--t-xs); line-height: 1.1; } .frise-titre span { display: block; } .frise-an { font-size: var(--t-xs); } }      /* petit écran : en deux lignes, à côté du globe */
+.frise-touche { position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 66px; height: 40px; padding-bottom: 8px; box-sizing: border-box; color: var(--key-edge); background: var(--key); border: var(--stroke) solid var(--key-edge); border-radius: var(--r-s); box-shadow: var(--relief); font: 800 var(--t-m)/1 var(--font-text); font-variant-numeric: tabular-nums; pointer-events: auto; cursor: grab; touch-action: none; }
+.frise-touche:hover { background: var(--key-white); }
+.frise-touche input { position: absolute; inset: 0; margin: 0; opacity: 0; pointer-events: none; }
+.frise-touche:has(input:focus-visible) { outline: 2px solid var(--cream); outline-offset: 0; box-shadow: var(--relief), 0 0 0 5px var(--ink); }
+.frise-fenetre { height: 1.2em; overflow: clip; line-height: 1.2; }
+.frise-bande, .frise-bande > span { display: block; }
+
+/* ----- Zoom : au coin du globe, du côté où la frise ne passe pas ----- */
+.zoom { position: absolute; z-index: 1; left: calc(var(--globe-x) + .86 * var(--globe-r)); top: calc(var(--globe-y) - .62 * var(--globe-r) - 88px); display: grid; gap: var(--s-8); }
+.zoom .btn { width: 40px; height: 40px; }
+.zoom .btn:disabled { color: var(--sand); cursor: default; }
+.zoom svg { width: 16px; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+
+@media (max-width: 760px) {
+  .passeports { min-height: 640px; --colonne: calc(50% - var(--gutter) - 6px); }      /* plus bas, le globe et la courbe se chevaucheraient : la page défile */
+  .pass-choix { top: var(--s-16); left: var(--gutter); right: var(--gutter); bottom: var(--pied); width: auto; display: flex; flex-direction: column; }
+  .pass-choix h1.relief { position: static; font-size: min(10vw, 8svh); }
+  .pass-choix .cherche { width: calc(50% - 6px); margin-top: var(--s-8); }
+  .pass-infos { display: contents; }
+  .pass-infos .cherche { position: absolute; z-index: 3; right: var(--gutter); top: calc(var(--s-16) + min(10vw, 8svh) * .92 + var(--s-8)); width: var(--colonne); }
+  .cherche.ouverte { z-index: 4; }
+  .cherche input { padding-inline: 11px 28px; }
+  .cherche-champ svg { right: 9px; }
+  .cherche-tiroir { width: calc(200% + 12px); right: auto; }                  /* les deux champs se partagent la ligne, la liste la prend entière */
+  .pass-infos .cherche-tiroir { left: auto; right: 0; }
+  .long { display: none; } .court { display: inline; }
+  .pass-choix .cherche label { clip-path: none; }             /* deux champs côte à côte : chacun garde son nom */
+  .touche { --dessus: 11px; width: 20px; }
+  .source { bottom: var(--pied); }
+  .bilan { --unite: 0px; --rang: 29px; margin: auto 0 var(--s-24); grid-template: auto calc(36px + 3 * var(--rang)) / 1fr 1fr; gap: 2px var(--s-16); pointer-events: auto; }      /* toujours trois lignes de haut : la frise est posée dessus */
+  .parts { grid-column: 1 / -1; height: 16px; }
+  .unite { display: none; }
+  .total { font-size: 1.75rem; }
+  .page-quiz .bilan-groupe h2 { font-size: var(--t-s); }
+  .bilan .bilan-total { grid-template-columns: 1fr auto; }
+  .bilan .bilan-ligne { grid-template-columns: 20px 1fr auto; column-gap: 8px; height: var(--rang); padding-block: 0; font-size: var(--t-s); white-space: nowrap; }
+  .bilan-groupe:nth-of-type(2) { grid-area: 2 / 1; } .bilan-groupe:nth-of-type(3) { grid-area: 2 / 2; }
+  .bilan-groupe:nth-of-type(4) { grid-area: 2 / 1; align-self: end; margin: 0; }         /* « Entrée refusée » tient sous la première colonne */
+  .volets { position: absolute; z-index: 3; left: var(--gutter); right: var(--gutter); bottom: var(--pied); margin: 0; }
+  .fiche { box-shadow: 0 0 0 4px var(--cream); padding: var(--s-16); background: var(--key); border: 1px solid var(--key-edge); border-radius: var(--r-m); box-sizing: border-box; gap: var(--s-16); }
+  .volet { align-self: end; }
+  .zoom { display: none; }                                    /* deux doigts suffisent */
+  .frise-touche { width: 54px; }
+}
+@media (max-width: 760px) and (max-height: 720px) {           /* la hauteur d'un téléphone avec les barres du navigateur */
+  .passeports { --pied: calc(var(--dock-h) - 6px); }
+  .bilan { --rang: 26px; }
+  .fiche { gap: var(--s-8); padding: 12px var(--s-16); }
+  .page-quiz .fiche h2 { padding-bottom: 6px; }
+  .regle-statut { padding-block: 7px; }
+}
+@media (max-width: 380px) { .bilan { column-gap: 12px; } .bilan .bilan-ligne { column-gap: 6px; font-size: .875rem; } .regle-statut { column-gap: 8px; font-size: var(--t-s); } .frise-an { font-size: .75rem; } }
+@media (prefers-reduced-motion: reduce) { .globe-nom > span, .total-bande, .total-cran, .cherche .cherche-panneau { transition: none !important; } }

@@ -21,6 +21,7 @@
 <link rel="stylesheet" href="variables.css">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="quiz.css">
+<link rel="stylesheet" href="passeports.css">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -32,14 +33,22 @@
     <a href="budget.html"><span>Budget</span></a>
   </nav>
 
-  <div class="page page-quiz">
-  <main class="quiz">
-    <section class="intro">
-      <p class="etiquette">Passeports · 199 pays</p>
+  <div class="page page-quiz page-passeports" data-attendre>
+  <main id="passeports" class="passeports">
+    <div class="pass-choix">
       <h1>Ton passeport</h1>
-      <p>Choisis un passeport et regarde où il te laisse entrer, avec ou sans visa.</p>
-      <p class="discret">Le globe est en construction.</p>
-    </section>
+    </div>
+    <canvas class="globe" tabindex="0" role="application" aria-label="Globe des passeports. Flèches pour tourner, plus et moins pour zoomer, Entrée pour ouvrir le pays au centre."></canvas>
+    <div class="globe-viseur" aria-hidden="true"></div>
+    <div class="zoom">
+      <button class="btn btn--icon" type="button" aria-label="Zoomer"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M8 3v10"/></svg></button>
+      <button class="btn btn--icon" type="button" aria-label="Dézoomer"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10"/></svg></button>
+    </div>
+    <div class="pass-infos"></div>
+    <span class="decor-nom" aria-hidden="true"></span>
+    <p class="pass-dit" aria-live="polite"></p>
+    <p class="globe-panne" hidden>Le globe a besoin de la 3D, et ton navigateur ne l'affiche pas.</p>
+    <noscript><p class="globe-panne">Le globe a besoin de JavaScript. Les données restent disponibles dans <a href="data/telechargement/periple_donnees.zip">le fichier à télécharger</a>.</p></noscript>
   </main>
   </div>
 
@@ -53,5 +62,6 @@
   <script src="buttons.js"></script>
   <script src="menu.js"></script>
   <script src="navigation.js"></script>
+  <script type="module" src="passeports.js"></script>
 </body>
 </html>
