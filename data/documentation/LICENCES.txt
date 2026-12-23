@@ -1,5 +1,5 @@
 PÉRIPLE : LICENCES ET CRÉDITS DES DONNÉES
-Mis à jour le 18 novembre 2026
+Mis à jour le 23 décembre 2026
 
 Ce téléchargement n'a pas de licence unique. Chaque donnée garde les conditions de sa source.
 Le détail, colonne par colonne, est dans dictionnaire_donnees.csv.
@@ -13,13 +13,22 @@ Date du relevé : 16 octobre 2026 (colonne date_releve).
 Dernière mise à jour indiquée par le site : colonne date_maj_site.
 Méthode : tableaux copiés-collés à la main pour une partie des pays, relevés avec l'aide d'une
 IA pour les autres, puis contrôlés par script.
+Modification : montants convertis en euros (colonne montant_eur_jour), avec le taux ci-dessous.
 Usage : projet étudiant, non commercial.
 Droits : les conditions du site réservent la reproduction à son accord écrit. Ces chiffres ne
 sont pas sous licence libre. Cette citation n'est pas une autorisation : pour les réutiliser,
 il faut s'adresser à Budget Your Trip.
 
 
-2. BANQUE MONDIALE
+2. BANQUE CENTRALE EUROPÉENNE
+Donnée : colonne usd_pour_un_eur de budget.csv.
+Taux de référence de l'euro le 16 octobre 2026 : 1 euro = 1,1253 dollar.
+https://data.ecb.europa.eu/data/datasets/EXR/EXR.D.USD.EUR.SP00.A
+Source : statistiques de la BCE. La réutilisation est libre si la source est citée :
+https://www.ecb.europa.eu/stats/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html
+
+
+3. BANQUE MONDIALE
 Source : Banque mondiale, Indicateurs du développement dans le monde (WDI).
 https://data.worldbank.org
 Licence : CC BY 4.0, https://datacatalog.worldbank.org/public-licenses#cc-by
@@ -36,7 +45,7 @@ Indicateurs utilisés et source d'origine indiquée par la Banque mondiale :
   PA.NUS.FCRF        niveau_prix           FMI, International Financial Statistics
 
 
-3. PASSPORT INDEX
+4. PASSPORT INDEX
 Données : visas.csv, visas_historique_comptes.csv, visas_historique_annuel.csv,
 visas_historique_sources.csv.
 Sources : https://github.com/imorte/passport-index-data (version du 18 février 2026)
@@ -46,19 +55,19 @@ Modifications : statuts recodés, formats successifs harmonisés, et 41 vérific
 appliquées (corrections_visas.csv).
 
 
-4. VÉRIFICATIONS DES VISAS
+5. VÉRIFICATIONS DES VISAS
 France Diplomatie, europa.eu et autres pages citées ligne par ligne dans la colonne source_url
 de corrections_visas.csv. Seuls le résultat de la vérification et le lien sont repris.
 
 
-5. WIKIDATA
+6. WIKIDATA
 Capitales, coordonnées, codes, drapeaux, numéros et comptage des sites du patrimoine mondial,
 et la plupart des noms et années de unesco_sites.csv.
 https://www.wikidata.org
 Licence : CC0, https://creativecommons.org/publicdomain/zero/1.0/deed.fr
 
 
-6. WIKIPÉDIA EN FRANÇAIS
+7. WIKIPÉDIA EN FRANÇAIS
 37 noms et 15 années de unesco_sites.csv.
 Contributeurs : voir l'historique de chaque article, à partir du lien permanent donné dans les
 colonnes source_nom et source_annee.
@@ -67,32 +76,32 @@ Modification : les précisions entre parenthèses des titres sont retirées (« 
 devient « Rhodes »).
 
 
-7. WIKIMEDIA COMMONS
+8. WIKIMEDIA COMMONS
 Les photos et les drapeaux ne sont pas fournis : les fichiers donnent seulement leurs liens.
 Photos : auteur et licence dans les colonnes image_auteur et image_licence de pays.csv.
 Drapeaux : la licence de chaque fichier est sur sa page Commons (colonne drapeau_url).
 https://commons.wikimedia.org
 
 
-8. CIA WORLD FACTBOOK
+9. CIA WORLD FACTBOOK
 Colonnes cotes_km, sans_littoral, superficie_terres_km2 et lat_centre de pays.csv.
 Source : CIA World Factbook (domaine public), copie archivée sous licence CC0 :
 https://github.com/factbook/factbook.json
 
 
-9. NATURAL EARTH
+10. NATURAL EARTH
 Colonnes de correspondance_carte.csv qui décrivent les entités de la carte.
 Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com.
 Domaine public, https://www.naturalearthdata.com/about/terms-of-use/
 
 
-10. UNESCO
+11. UNESCO
 Aucun contenu de whc.unesco.org n'est repris. Les fiches ont servi à vérifier des données, et
 les colonnes lien_unesco et source_url de corrections_unesco.csv donnent seulement des liens.
 Les noms de unesco_sites.csv ne sont pas les noms officiels de l'UNESCO.
 
 
-11. CRÉATIONS DU PROJET
+12. CRÉATIONS DU PROJET
 Scores du quiz, calculs, choix de sélection et descriptions des pays (41 textes rédigés avec
 l'aide d'une IA). Ces données dérivées dépendent aussi des sources ci-dessus.
 

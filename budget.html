@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Périple : le prix d'un voyage, compté en jours de revenu moyen du pays de départ.">
+<meta name="description" content="Périple : combien coûte ton voyage dans 40 pays, avec le logement, les repas, les activités et le transport sur place.">
 <link rel="icon" href="img/favicon-32.svg" type="image/svg+xml">
 <link rel="icon" href="img/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -21,6 +21,8 @@
 <link rel="stylesheet" href="variables.css">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="quiz.css">
+<link rel="stylesheet" href="recherche.css">
+<link rel="stylesheet" href="budget.css">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -32,14 +34,52 @@
     <a href="budget.html"><span>Budget</span></a>
   </nav>
 
-  <div class="page page-quiz">
-  <main class="quiz">
-    <section class="intro">
-      <p class="etiquette">Budget · 40 pays</p>
-      <h1>Ton budget</h1>
-      <p>Le prix d'un voyage, compté en jours de revenu moyen du pays d'où tu pars.</p>
-      <p class="discret">La visualisation est en construction.</p>
+  <div class="page page-quiz page-budget" data-attendre>
+  <main id="budget" class="budget">
+    <h1>Ton budget</h1>
+
+    <!-- La machine : tout ce qu'on règle est dessus, et les tickets en sortent -->
+    <form class="machine" aria-label="Ton voyage">
+      <div class="machine-pays"></div>
+      <label class="machine-jours"><output>14 jours</output><input class="rail" type="range" min="1" max="30" value="14" aria-label="Nombre de jours"></label>
+      <div class="machine-gens" role="group" aria-label="Nombre de personnes">
+        <button type="button" aria-label="Une personne de moins">−</button>
+        <output><b>1</b> <span>personne</span></output>
+        <button type="button" aria-label="Une personne de plus">+</button>
+      </div>
+      <div class="machine-niveaux" role="radiogroup" aria-label="Style de voyage"></div>
+    </form>
+
+    <section class="ticket-zone" aria-label="Ton ticket"></section>
+
+    <!-- Les 40 pays : un mur de tickets sur grand écran, une liste sur téléphone. Les deux sont dessinés par le script -->
+    <section class="comparer" aria-labelledby="comparer-titre">
+      <div class="comparer-texte">
+        <div class="comparer-dit">
+          <h2 id="comparer-titre"></h2>
+          <p class="comparer-aide"><span></span> <span></span></p>
+        </div>
+        <div class="comparer-postes" role="radiogroup" aria-label="Ce que les tickets comparent"></div>
+      </div>
+      <div class="mur"><canvas aria-hidden="true"></canvas><div class="bulle" aria-hidden="true"></div></div>
+      <div class="echelle">
+        <label class="ciseaux">
+          <input type="range" min="0" aria-label="Ton budget">
+          <svg viewBox="-42 -24 84 48" aria-hidden="true">
+            <g class="lame"><path d="M8-3.500-34-2.500Q-39 0-34 2L8 4.500Z" fill="#FFFFFF" stroke-width="2.400"/><path d="m4 0 12 5" stroke-width="8"/><ellipse cx="25" cy="9" rx="10" ry="7.500" fill="none" stroke-width="8"/><ellipse cx="25" cy="9" rx="10" ry="7.500" fill="none" stroke-width="4" style="stroke: var(--statut-arrivee)"/></g>
+            <g class="lame"><path d="M8-3.500-34-2.500Q-39 0-34 2L8 4.500Z" fill="#FFFFFF" stroke-width="2.400"/><path d="m4 0 12 5" stroke-width="8"/><ellipse cx="25" cy="9" rx="10" ry="7.500" fill="none" stroke-width="8"/><ellipse cx="25" cy="9" rx="10" ry="7.500" fill="none" stroke-width="4" style="stroke: var(--statut-sans-visa)"/></g>
+            <circle r="2.200" fill="#0D0D33"/>
+          </svg>
+          <small>Ton budget</small><b></b>
+        </label>
+      </div>
+      <div class="liste"><canvas aria-hidden="true"></canvas><ol class="liste-pays"></ol></div>
     </section>
+
+    <p class="budget-source"></p>
+    <p class="budget-dit" aria-live="polite"></p>
+    <p class="budget-panne" hidden>Les prix n'ont pas pu être chargés. Recharge la page pour réessayer.</p>
+    <noscript><p class="budget-panne">Cette page a besoin de JavaScript. Les prix des 40 pays restent disponibles dans <a href="data/telechargement/periple_donnees.zip">le fichier à télécharger</a>.</p></noscript>
   </main>
   </div>
 
@@ -53,5 +93,6 @@
   <script src="buttons.js"></script>
   <script src="menu.js"></script>
   <script src="navigation.js"></script>
+  <script type="module" src="budget.js"></script>
 </body>
 </html>

@@ -62,40 +62,6 @@
 @media (min-width: 761px) { .passe .source { max-width: calc(var(--colonne) + 40px); } }      /* dans le passé, l'axe des années est à la même hauteur */
 @media (min-width: 761px) and (max-width: 1200px) { .source { max-width: var(--colonne) !important; } }
 
-/* ----- Recherche : la liste est un tiroir qui sort de sous la touche ----- */
-.cherche { position: relative; --rang: 40px; }
-.cherche label { display: block; margin-bottom: var(--s-4); font-size: var(--t-s); font-weight: 700; letter-spacing: var(--ls-petit); }
-.cherche-champ { position: relative; z-index: 1; }
-.cherche input { width: 100%; box-sizing: border-box; padding: 11px 40px 19px var(--s-16); font: 700 max(1rem, var(--t-m))/1.2 var(--font-text); color: var(--key-edge); background: var(--key); border: 1px solid var(--key-edge); border-radius: var(--r-s); box-shadow: var(--relief); text-overflow: ellipsis; cursor: pointer; }
-.cherche input:focus { outline: var(--stroke) solid var(--ink); outline-offset: 2px; cursor: text; }
-.cherche input::placeholder { color: var(--soft); font-weight: 500; opacity: 1; }
-.cherche input::selection { background: var(--sand-light); }
-.cherche-champ svg { position: absolute; right: 14px; top: calc(50% - 4px); width: 16px; height: 16px; translate: 0 -50%; fill: none; stroke: var(--key-edge); stroke-width: 2; stroke-linecap: round; pointer-events: none; }
-.cherche-tiroir { position: absolute; left: 0; right: 0; top: calc(100% + 6px); overflow: clip; visibility: hidden; pointer-events: none; transition: visibility 0s .3s; }
-.cherche-panneau { padding: var(--s-4) var(--s-4) 12px; background: var(--key); border: 1px solid var(--key-edge); border-radius: var(--r-s); box-shadow: var(--relief); translate: 0 -101%; transition: translate .3s cubic-bezier(.5, 0, .75, 0); }
-.cherche.ouverte { z-index: 4; }
-.cherche.ouverte .cherche-tiroir { visibility: visible; pointer-events: auto; transition: none; }
-.cherche.ouverte .cherche-panneau { translate: 0 0; transition: translate .5s var(--ease); }
-.cherche-entete { padding: var(--s-8) 32px var(--s-4) 12px; font-size: var(--t-xs); font-weight: 600; text-align: right; color: var(--soft); }
-.cherche-entete:empty { display: none; }
-.cherche-panneau ul { max-height: calc(var(--rang) * min(7, var(--rangs, 7))); overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y proximity; }   /* des lignes entières, jamais une moitié */
-.cherche li { display: flex; justify-content: space-between; align-items: center; gap: var(--s-8); height: var(--rang); box-sizing: border-box; margin-right: 6px; padding: 0 12px; font-size: var(--t-m); font-weight: 500; line-height: 1; border-radius: 6px; scroll-snap-align: start; cursor: pointer; }
-.cherche li[hidden] { display: none; }
-.cherche li > span:first-child { overflow: hidden; line-height: 1.1; text-wrap: balance; }
-.cherche li.vise { background: var(--sand-light); }
-.cherche li[aria-selected="true"] { background: var(--ink); color: var(--cream); }
-.cherche li[aria-selected="true"].vise { box-shadow: inset 0 0 0 2px var(--sand); }
-.cherche li[aria-selected="true"] .cherche-detail { color: inherit; }
-/* La barre de défilement est une petite touche */
-.cherche ul::-webkit-scrollbar { width: 16px; }
-.cherche ul::-webkit-scrollbar-button { display: none; }
-.cherche ul::-webkit-scrollbar-track { background: linear-gradient(var(--sand), var(--sand)) center / 2px 100% no-repeat; }
-.cherche ul::-webkit-scrollbar-thumb { min-height: 40px; background: var(--key-white); border: 1.5px solid var(--key-edge); border-width: 1.5px 1.5px 4px; border-radius: 5px; }
-.cherche ul::-webkit-scrollbar-thumb:hover { background: var(--sand-light); }
-@supports not selector(::-webkit-scrollbar) { .cherche ul { scrollbar-width: thin; scrollbar-color: var(--key-edge) transparent; } }
-.cherche-detail { flex: none; color: var(--soft); font-weight: 700; font-variant-numeric: tabular-nums; }
-.cherche-rien { color: var(--soft); cursor: default; }
-
 /* ----- La petite touche d'un statut : couleur et hauteur du globe ----- */
 .touche { --e: calc(1px + 9px * var(--h)); --dessus: 14px; position: relative; display: inline-block; flex: none; width: 24px; height: calc(var(--dessus) + var(--e)); }      /* aussi haute que son dessin : elle reste centrée sur son texte */
 .touche::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: var(--dessus); background: var(--c); border: 1.5px solid var(--ink); border-radius: 4px; box-sizing: border-box; translate: 0 calc(-1 * var(--e)); box-shadow: 0 var(--e) 0 0 color-mix(in srgb, var(--c) 62%, #000), 0 var(--e) 0 1px var(--ink); }
@@ -113,10 +79,6 @@
 .regle-statut strong { font-weight: 500; }
 .regle-statut > span { font-weight: 700; }
 .fiche .btn { justify-self: start; }
-.cherche-champ .cherche-croix { position: absolute; right: 4px; top: calc(50% - 4px); translate: 0 -50%; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--r-s); background: none; cursor: pointer; }
-.cherche-croix[hidden] { display: none !important; }
-.cherche-croix:hover { background: var(--sand-light); }
-.cherche-champ .cherche-croix svg { position: static; translate: none; }
 
 /* ----- Les noms du départ et de l'arrivée, sur le globe. Ils grandissent depuis leur point ----- */
 .globe-nom { position: absolute; z-index: 1; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
@@ -169,10 +131,10 @@
   .pass-choix .cherche { width: calc(50% - 6px); margin-top: var(--s-8); }
   .pass-infos { display: contents; }
   .pass-infos .cherche { position: absolute; z-index: 3; right: var(--gutter); top: calc(var(--s-16) + min(10vw, 8svh) * .92 + var(--s-8)); width: var(--colonne); }
-  .cherche.ouverte { z-index: 4; }
-  .cherche input { padding-inline: 11px 28px; }
-  .cherche-champ svg { right: 9px; }
-  .cherche-tiroir { width: calc(200% + 12px); right: auto; }                  /* les deux champs se partagent la ligne, la liste la prend entière */
+  .passeports .cherche.ouverte { z-index: 4; }
+  .passeports .cherche input { padding-inline: 11px 28px; }
+  .passeports .cherche-champ svg { right: 9px; }
+  .passeports .cherche-tiroir { width: calc(200% + 12px); right: auto; }                  /* les deux champs se partagent la ligne, la liste la prend entière */
   .pass-infos .cherche-tiroir { left: auto; right: 0; }
   .long { display: none; } .court { display: inline; }
   .pass-choix .cherche label { clip-path: none; }             /* deux champs côte à côte : chacun garde son nom */
@@ -201,4 +163,4 @@
   .regle-statut { padding-block: 7px; }
 }
 @media (max-width: 380px) { .bilan { column-gap: 12px; } .bilan .bilan-ligne { column-gap: 6px; font-size: .875rem; } .regle-statut { column-gap: 8px; font-size: var(--t-s); } .frise-an { font-size: .75rem; } }
-@media (prefers-reduced-motion: reduce) { .globe-nom > span, .total-bande, .total-cran, .cherche .cherche-panneau { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .globe-nom > span, .total-bande, .total-cran { transition: none !important; } }

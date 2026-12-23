@@ -1,0 +1,234 @@
+/* ===== Page budget.html : la machine, ton ticket et les 40 pays. Valeurs communes dans variables.css, base dans quiz.css =====
+   Deux dessins : le mur sur grand écran à la souris, la liste ailleurs. Les seuils sont les mêmes que dans budget.js. */
+.budget { --ticket: 328px; --pale: #8F8778; position: relative; font-variant-numeric: tabular-nums; }      /* --pale : les € éteints, à 3,6 de contraste sur blanc */
+.budget h1.relief { font-size: min(4vw, 9svh); }
+.budget-dit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.budget-panne { padding: var(--s-32) 0; }
+.en-panne-budget :is(.machine, .ticket-zone, .comparer) { display: none; }
+.budget-source { font-size: var(--t-xs); line-height: 1.4; color: var(--soft); text-wrap: pretty; }
+
+/* ----- La machine : une grande touche. Sa tranche encre est la fente d'où sort le papier ----- */
+.machine-pays, .machine-niveaux { min-height: 42px; }                   /* leur place est déjà là avant que le script les remplisse */
+.machine { position: relative; z-index: 5; display: grid; align-items: center; box-sizing: border-box; font-weight: 700; background: var(--key); border: var(--stroke) solid var(--key-edge); border-radius: var(--r-m); box-shadow: inset 0 -7px 0 var(--key-edge), inset 0 -14px 0 var(--key-shade); }
+.machine .cherche label { position: absolute; clip-path: inset(50%); }                    /* le nom du pays suffit. L'étiquette reste lue */
+.machine .cherche input { height: 44px; padding-block: 5px 12px; background: var(--key-white); }
+.machine .cherche-champ svg { top: calc(50% - 3px); }
+.machine output { font-size: var(--t-m); font-weight: 800; white-space: nowrap; }
+.machine-jours { display: grid; grid-template-columns: 5em 1fr; align-items: center; column-gap: var(--s-8); }
+.machine-gens { display: flex; align-items: center; gap: var(--s-8); }
+.machine-gens output { min-width: 6em; text-align: center; }
+.machine-gens button { width: 40px; height: 42px; padding: 0 0 7px; font: 800 1.25rem/1 var(--font-text); color: var(--key-edge); background: var(--key-white); border: 1px solid var(--key-edge); border-radius: var(--r-s); box-shadow: var(--relief); cursor: pointer; }
+.machine-gens button:hover { background: var(--sand-light); }
+.machine-gens button:active { box-shadow: var(--relief-low); padding-bottom: 3px; }
+.machine-gens button:disabled { color: var(--sand); background: var(--key-white); cursor: default; }
+.machine-niveaux { display: flex; gap: 6px; }
+
+/* Une touche à choix unique : les niveaux de la machine, et ce que le mur compare */
+.pastille { position: relative; display: grid; cursor: pointer; }
+.pastille input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.pastille span { display: flex; align-items: center; justify-content: center; gap: 6px; height: 42px; box-sizing: border-box; padding: 0 12px 7px; font: 700 var(--t-s)/1 var(--font-text); white-space: nowrap; color: var(--key-edge); background: var(--key-white); border: 1px solid var(--key-edge); border-radius: var(--r-s); box-shadow: var(--relief); }
+.machine-niveaux .pastille span { display: grid; align-content: center; justify-items: center; gap: 3px; height: 48px; }      /* le style, puis ce qu'il coûte dans le pays choisi */
+.machine-niveaux small { font-size: var(--t-xs); font-weight: 600; }
+.pastille:hover span { background: var(--sand-light); }
+.pastille input:checked + span { background: var(--dawn); box-shadow: var(--relief-low); padding-bottom: 3px; }
+.pastille input:focus-visible + span { outline: var(--stroke) solid var(--ink); outline-offset: 3px; }
+:is(.pastille, .ticket-ligne) i { flex: none; width: 13px; height: 13px; box-sizing: border-box; background: var(--c); border: 1.5px solid var(--ink); border-radius: 3px; }
+
+.rail { appearance: none; width: 100%; height: 44px; margin: 0; background: none; cursor: pointer; }
+.rail::-webkit-slider-runnable-track { height: 14px; box-sizing: border-box; background: var(--key-white); border: var(--stroke) solid var(--ink); border-radius: 8px; }
+.rail::-webkit-slider-thumb { appearance: none; width: 36px; height: 36px; margin-top: -13px; background: var(--key); border: 1px solid var(--key-edge); border-radius: var(--r-s); box-shadow: var(--relief); cursor: grab; }
+.rail::-webkit-slider-thumb:active { cursor: grabbing; }
+.rail::-moz-range-track { height: 10px; background: var(--key-white); border: var(--stroke) solid var(--ink); border-radius: 8px; }
+.rail::-moz-range-thumb { width: 34px; height: 34px; background: var(--key); border: 1px solid var(--key-edge); border-radius: var(--r-s); box-shadow: var(--relief); cursor: grab; }
+
+/* ----- Ton ticket : le papier est dessiné par ticket.js, le texte est posé dessus ----- */
+.ticket-zone { z-index: 3; pointer-events: none; }
+.ticket { --rang: 40px; --droite: 18px; position: absolute; left: 0; top: 0; width: 100%; transform-origin: 50% 0; pointer-events: auto; }
+.ticket > * { position: relative; }
+.ticket > .ticket-papier { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.ticket-dessin { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+.ticket-postes { position: relative; }
+/* Écran bas (BAS dans ticket.js) : le papier garde sa taille, l'intérieur défile. La barre tient dans la marge droite du papier, sans pousser le texte */
+.defile .ticket-vue { width: calc(100% - 3px); overflow: hidden auto; overscroll-behavior: contain; }
+.defile .ticket-vue > div { width: var(--ticket); box-sizing: border-box; }
+.defile { --droite: 30px; }      /* la même que MARGE dans ticket.js */
+.defile .ticket-pied { padding: 28px var(--droite) 16px 18px; }
+.defile .ticket-vue::-webkit-scrollbar { display: block; width: 10px; }
+.defile .ticket-vue::-webkit-scrollbar-track { background: linear-gradient(var(--sand), var(--sand)) center / 2px 100% no-repeat; }
+.defile .ticket-vue::-webkit-scrollbar-thumb { background: var(--dawn); border: 1.5px solid var(--ink); border-radius: 5px; }
+.defile .ticket-vue::-webkit-scrollbar-thumb:hover { background: var(--sand-light); }
+@supports not selector(::-webkit-scrollbar) { .defile .ticket-vue { scrollbar-width: thin; scrollbar-color: var(--ink) transparent; } }
+.ticket-tete { box-sizing: border-box; height: 94px; padding: 20px 18px 0; }
+.page-budget .ticket-tete h2 { font: 800 1.5rem/1.15 var(--font-text); letter-spacing: -.01em; white-space: nowrap; }
+.ticket-tete p, .ticket-duree { font-size: var(--t-xs); font-weight: 500; line-height: 1.35; color: var(--soft); }
+.ticket-ligne { position: absolute; left: 18px; right: var(--droite); top: 0; height: var(--rang); margin-top: calc(var(--rang) / -2); display: grid; grid-template-columns: 98px auto 1fr; align-items: center; column-gap: 28px; line-height: 1; }      /* le nom a une largeur fixe : les touches restent alignées d'une ligne à l'autre */
+.ticket-ligne p { display: grid; gap: 4px; font-size: 1rem; font-weight: 700; }
+.ticket-ligne p span { display: flex; align-items: center; gap: 6px; }
+.ticket-ligne small { font-size: var(--t-xs); font-weight: 500; color: var(--soft); white-space: nowrap; }
+.ticket-ligne > b { font-size: 1rem; font-weight: 800; text-align: right; }
+.euros { display: flex; background: var(--key-white); border: 1px solid var(--key-edge); border-radius: 7px; box-shadow: inset 0 -2px 0 var(--key-edge), inset 0 -5px 0 var(--key-shade); }
+.euros label { position: relative; display: grid; place-items: center; width: 24px; height: 31px; padding-bottom: 5px; box-sizing: border-box; font-size: .9375rem; font-weight: 800; color: var(--pale); cursor: pointer; }
+.euros label.plein { color: var(--ink); }
+@media (hover: hover) {                                                                  /* survolé : on voit d'avance le niveau qu'un clic donnerait */
+  .euros:hover label { color: var(--pale); }
+  .euros label:hover, .euros label:has(~ label:hover) { color: var(--ink); }
+}
+.euros input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.euros:has(input:focus-visible) { outline: var(--stroke) solid var(--ink); outline-offset: 2px; }
+.ticket-pied { padding: 20px var(--droite) 30px 18px; }
+.ticket-total { display: flex; justify-content: space-between; align-items: center; font-size: var(--t-l); font-weight: 800; line-height: 1; }
+.ticket-duree { display: block; margin-top: 3px; }
+.ticket-total b { font-size: 2.625rem; letter-spacing: -.02em; }
+.ticket .ticket-vol { display: flex; justify-content: space-between; margin-top: 16px; padding-block: 7px; font-size: 1rem; font-weight: 700; line-height: 1.2; border-block: 1.5px dashed var(--ink); }
+.ticket-vol b { font-weight: 800; }
+.ticket-budget { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .5s var(--ease); }
+.ticket-budget.ouvert { grid-template-rows: 1fr; }
+.ticket-budget > div { min-height: 0; overflow: clip; }
+.ticket-budget p { display: flex; justify-content: space-between; font-size: var(--t-s); font-weight: 600; line-height: 1.4; }
+.ticket-budget p:first-child { padding-top: 10px; }
+.ticket-budget b { font-weight: 800; }
+.defile .ticket-budget { grid-template-rows: 1fr; }      /* la place est gardée dès le début : la barre ne surgit pas quand le budget arrive */
+.defile .ticket-budget > div { clip-path: inset(0 0 100%); transition: clip-path .5s var(--ease); }
+.defile .ticket-budget.ouvert > div { clip-path: inset(0); }
+.defile .ticket-budget p { min-height: 1.6em; line-height: 1.6; }
+.ticket > .tirette { position: absolute; left: 50%; bottom: -19px; width: 86px; height: 38px; margin-left: -43px; padding: 0 0 8px; font: 700 var(--t-s)/1 var(--font-text); color: var(--key-edge); background: var(--key); border: 1px solid var(--key-edge); border-radius: var(--r-s); box-shadow: var(--relief); cursor: grab; touch-action: none; user-select: none; }
+.tirette:hover { background: var(--key-white); }
+.tirette:active { cursor: grabbing; box-shadow: var(--relief-low); padding-bottom: 4px; }
+.tirette:disabled { color: var(--pale); }
+
+/* ----- Comparer : le texte et les touches ----- */
+.page-budget .comparer h2 { font: 800 1.625rem/1.2 var(--font-text); letter-spacing: -.01em; }
+.comparer-aide { margin-top: 6px !important; font-size: var(--t-s); line-height: 1.4; color: var(--soft); }
+.comparer-aide span { display: inline-block; text-wrap: balance; }      /* on passe à la ligne entre les deux phrases */
+.comparer-postes { display: flex; gap: 6px; margin-top: 14px; }
+.comparer-postes .pastille span { height: 40px; padding-inline: 11px; }
+
+/* ----- L'échelle des prix, et les ciseaux qui glissent dessus. Couchée au-dessus de la liste, debout à droite du mur ----- */
+.echelle { --cle: 96px; position: sticky; z-index: 4; top: 0; height: 86px; overflow: clip; font-size: var(--t-xs); font-weight: 600; line-height: 1; color: var(--soft); background: var(--cream); user-select: none; }
+.echelle::before { content: ''; position: absolute; left: calc(var(--zero) - 8px); top: 19px; width: calc(var(--long) + 16px); height: 13px; box-sizing: border-box; background: var(--key); border: var(--stroke) solid var(--ink); border-radius: 8px; }
+.echelle-prix { position: absolute; left: 0; top: 56px; white-space: nowrap; }
+.echelle-prix::before { content: ''; position: absolute; left: 0; bottom: calc(100% + 8px); width: 2px; height: 14px; margin-left: -1px; background: var(--ink); }      /* le trait du repère, sous le rail */
+.echelle:not(.debout) .echelle-prix { text-indent: -50%; }
+.ciseaux { position: absolute; z-index: 2; left: 0; top: 4px; display: grid; align-content: center; justify-items: center; gap: 3px; width: var(--cle); height: 44px; margin-left: calc(var(--cle) / -2); padding: 0 4px 7px; box-sizing: border-box; line-height: 1; white-space: nowrap; color: var(--key-edge); background: var(--key); border: var(--stroke) solid var(--key-edge); border-radius: var(--r-s); box-shadow: var(--relief); cursor: grab; touch-action: pan-y; }
+.ciseaux:hover { background: var(--key-white); }
+.echelle:not([style]) .ciseaux { visibility: hidden; }                 /* tant que le script ne les a pas placés */
+.ciseaux:active { cursor: grabbing; }
+.ciseaux small { font-size: .75rem; font-weight: 600; }
+.ciseaux b { font-size: 1rem; font-weight: 800; }
+.ciseaux input { position: absolute; inset: 0; margin: 0; opacity: 0; pointer-events: none; }
+.ciseaux:has(input:focus-visible) { outline: var(--stroke) solid var(--cream); outline-offset: 0; box-shadow: var(--relief), 0 0 0 5px var(--ink); }
+.ciseaux svg { position: absolute; z-index: -1; left: calc(50% - 26px); top: calc(100% - 2px); width: 52px; height: 30px; overflow: visible; rotate: -90deg; }
+.lame path, .lame ellipse { stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; }
+
+/* ----- La liste : des tickets couchés. Le dessin est dans le canvas, le texte des lignes est lu mais pas montré ----- */
+.liste { position: relative; }
+.liste canvas { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; }
+.liste-pays > li { position: absolute; left: 0; right: 0; top: 0; }
+.liste-pays > li > button { display: block; width: 100%; height: 44px; padding: 0; overflow: hidden; font-size: .875rem; font-weight: 700; line-height: 44px; text-align: left; white-space: nowrap; color: transparent; background: none; border: 0; cursor: pointer; scroll-margin: 96px 0 calc(var(--dock-h) + 8px); -webkit-tap-highlight-color: transparent; }
+.liste-pays > li > button:focus-visible { outline: var(--stroke) solid var(--ink); outline-offset: -3px; border-radius: var(--r-s); }
+.pays-detail { display: grid; gap: 10px; height: 116px; padding: 10px var(--gutter) 0; box-sizing: border-box; background: var(--cream); }
+.pays-detail dl { display: flex; justify-content: space-between; margin: 0; }
+.pays-detail dt { display: flex; align-items: center; gap: 5px; font-size: var(--t-xs); line-height: 1.3; color: var(--soft); }
+.pays-detail i { width: 11px; height: 11px; box-sizing: border-box; background: var(--c); border: 1.5px solid var(--ink); border-radius: 3px; }
+.pays-detail dd { margin: 0; font-size: 1rem; font-weight: 800; line-height: 1.4; }
+.pays-detail .btn { justify-self: start; }
+
+/* La répétition de l'arrivée, pour la carte graphique : voir arriver() dans budget.js. Elle se joue sous ces caches crème, chacun dans son calque.
+   Pas tout à fait opaques, sinon le navigateur ne dessine pas ce qu'ils cachent */
+.cache { position: absolute; z-index: 4; min-height: 560px; }
+.cache, .echauffe :is(.mur, .liste)::after { background: var(--cream); opacity: .996; will-change: transform; pointer-events: none; }
+.echauffe :is(.mur, .liste)::after { content: ''; position: absolute; inset: 0; }
+
+.bulle { position: absolute; z-index: 6; left: 0; top: 0; padding: 9px 13px 10px; font-size: var(--t-m); font-weight: 700; line-height: 1.3; white-space: nowrap; color: var(--cream); background: var(--ink); border-radius: var(--r-s); pointer-events: none; scale: 0; transition: scale .16s var(--ease); }
+.bulle.vue { scale: 1; transition: scale .35s var(--ressort); }
+.bulle small { display: block; font-size: var(--t-s); font-weight: 500; }
+
+/* ===== Grand écran à la souris : tout tient dans la fenêtre, le mur pend de la machine ===== */
+@media (min-width: 1240px) and (hover: hover) {
+  .budget { --ticket: 352px; --haut: 86px; --mach: 80px; --fente: calc(var(--haut) + var(--mach) - 6px); --gauche: calc(var(--gutter) + var(--ticket) + 26px); height: 100vh; height: 100svh; min-height: 650px; overflow: clip; }
+  .budget h1.relief { position: absolute; left: var(--gutter); top: 20px; }
+  .machine { position: absolute; left: calc(var(--gutter) - 14px); right: calc(var(--gutter) - 14px); top: var(--haut); height: var(--mach); grid-template-columns: calc(var(--ticket) - 4px) 1fr auto auto; column-gap: 36px; padding: 0 16px 14px; }
+  .ticket-zone { position: absolute; left: var(--gutter); top: var(--fente); bottom: 0; width: var(--ticket); clip-path: inset(0 -80px); }
+  .comparer { position: absolute; left: var(--gauche); right: 0; top: var(--fente); bottom: 0; }
+  .mur, .mur canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .mur canvas.vise { cursor: pointer; }
+  .comparer-texte { position: absolute; z-index: 1; left: 10px; bottom: 48px; max-width: 31rem; pointer-events: none; }
+  .comparer-postes { pointer-events: auto; }
+  .budget-source { position: absolute; z-index: 1; left: calc(var(--gauche) + 10px); bottom: 18px; font-size: .71875rem; }
+  .echelle { position: absolute; right: max(var(--gutter), 86px); top: 0; bottom: 0; width: 132px; height: auto; overflow: visible; background: none; pointer-events: none; }
+  .echelle::before { left: calc(100% - var(--cle) / 2 - 7px); top: calc(var(--zero) - 8px); width: 13px; height: calc(var(--long) + 16px); }
+  .echelle-prix { left: auto; right: calc(var(--cle) / 2 + 18px); top: -.5em; }
+  .echelle-prix::before { left: auto; right: -12px; bottom: auto; top: calc(.5em - 1px); width: 8px; height: 2px; margin: 0; }
+  .ciseaux { left: calc(100% - var(--cle) / 2); top: -25px; height: 50px; padding-bottom: 8px; pointer-events: auto; touch-action: none; }
+  .ciseaux svg { left: auto; right: calc(100% - 9px); top: calc(50% - 24px); width: 68px; height: 40px; rotate: none; }
+  .liste { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (min-width: 1240px) and (max-width: 1370px) and (hover: hover) {
+  .budget-source { max-width: 34rem; bottom: 12px; }                      /* la source passe sur deux lignes avant de toucher les ciseaux */
+  .machine { column-gap: 22px; }                                          /* le reste se serre pour laisser le curseur des jours assez long */
+  .machine-niveaux .pastille span { padding-inline: 9px; }
+  .machine-gens output { display: grid; justify-items: center; min-width: 4em; line-height: 1.1; }
+  .machine-gens output span { font-size: var(--t-xs); font-weight: 600; }
+}
+
+/* ===== Sans mur : la page défile ===== */
+@media (max-width: 1239.9px), (hover: none) {
+  .mur, .bulle { display: none; }
+  .budget { display: grid; grid-template-columns: var(--ticket) minmax(0, 1fr); align-items: start; column-gap: 34px; padding: calc(var(--menu-h) - 8px) var(--gutter) var(--s-64); }
+  .budget > :is(h1, .machine, .budget-source, .budget-panne) { grid-column: 1 / -1; }
+  .budget h1.relief { font-size: 3rem; }
+  .machine { grid-template-columns: 1fr auto; gap: var(--s-8) var(--s-32); margin-top: var(--s-16); padding: 14px 16px 26px; }
+  .machine-gens { grid-area: 1 / 2; }
+  .machine .cherche { max-width: 24rem; }
+  .ticket-zone { position: sticky; top: 92px; margin-top: -6px; clip-path: inset(0 -80px -400px); }
+  .ticket { --rang: 48px; }
+  .ticket-ligne { column-gap: 14px; }
+  .euros label { width: 26px; height: 40px; }
+  .comparer { margin-top: var(--s-32); }
+  .comparer-dit { min-height: 111px; }                      /* la place est gardée : l'échelle ne bouge pas pendant qu'on tire les ciseaux */
+  .echelle { margin-top: var(--s-16); }
+  .liste::before { content: ''; position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: 8px; background: var(--ink); border-radius: 4px; }      /* la fente d'où sortent les tickets. Sur téléphone, c'est le bord de l'écran */
+  .budget-source { margin-top: var(--s-32); }
+}
+@media (min-width: 761px) and (max-width: 1239.9px), (min-width: 761px) and (hover: none) {
+  .echelle, .ticket-zone { transition: top .5s var(--ease); }      /* le menu se replie quand on descend : l'échelle et le ticket prennent sa place */
+  .echelle { top: 84px; }
+  .menu-replie :is(.echelle, .ticket-zone) { top: var(--s-16); }
+  .menu-replie .echelle { top: 0; }
+}
+
+@media (min-width: 1180px) and (hover: none) { .comparer-dit { min-height: 62px; } }
+
+/* Colonne étroite : dans chaque touche, la couleur passe au-dessus du nom */
+@media (max-width: 1000px) {
+  .comparer-dit { min-height: 163px; }
+  .comparer-postes { gap: 5px; }
+  .comparer-postes .pastille { flex: 1 1 auto; }
+  .comparer-postes .pastille span { flex-direction: column; justify-content: center; gap: 4px; height: 52px; padding: 0 2px 7px; font-size: min(var(--t-xs), 3.4vw); }
+}
+
+/* ===== Téléphone ===== */
+@media (max-width: 760px) {
+  .budget { --ticket: calc(100vw - 2 * var(--gutter)); display: block; padding: var(--s-16) var(--gutter) calc(var(--dock-h) + var(--s-16)); }
+  .budget h1.relief { font-size: min(10vw, 8svh); }
+  .machine { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; margin-top: 10px; padding: 10px 10px 24px; }
+  .machine-jours, .machine-niveaux { grid-column: 1 / -1; }
+  .machine-gens { gap: 6px; }
+  .machine-gens button { width: 44px; height: 44px; }
+  .machine-gens output { display: grid; justify-items: center; min-width: 4em; font-size: 1rem; line-height: 1.1; }
+  .machine-gens output span { font-size: var(--t-xs); font-weight: 600; }
+  .machine-niveaux .pastille { flex: 1; }
+  .machine-niveaux .pastille span { height: 52px; padding-inline: 2px; font-size: min(var(--t-s), 3.4vw); }
+  .machine .cherche input { padding-inline: 11px 28px; }
+  .machine .cherche-champ svg { right: 9px; }
+  .machine .cherche-tiroir { right: auto; width: calc(100vw - 2 * var(--gutter) - 24px); }
+  .ticket-zone { position: relative; top: auto; }
+  .euros label { width: clamp(26px, calc((100vw - 280px) / 3), 36px); height: 44px; }      /* ce que le nom et le montant laissent */
+  .comparer { margin-top: 60px; }
+  .page-budget .comparer h2 { font-size: 1.3125rem; }
+  .comparer-dit { display: flex; flex-direction: column; justify-content: flex-end; min-height: 121px; }      /* un titre court reste collé à ses touches */
+  .echelle, .liste { margin-inline: calc(-1 * var(--gutter)); }
+  .liste::before { display: none; }
+}
+@media (max-width: 380px) { .comparer-dit { min-height: 167px; } }
+@media (prefers-reduced-motion: reduce) { .bulle, .ticket-budget, .ticket-budget > div, .echelle, .ticket-zone { transition: none !important; } }

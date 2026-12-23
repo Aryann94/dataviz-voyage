@@ -76,10 +76,18 @@
 .page-quiz:is([data-ecran="depart"], [data-ecran="question"], [data-ecran="arrivee"]) { overflow: clip; touch-action: pan-y; }
 
 /* ===== 1. Le départ ===== */
-.depart { position: relative; display: grid; align-content: center; gap: var(--s-64); min-height: 100vh; min-height: 100svh; padding: var(--menu-h) var(--gutter) clamp(24px, 6svh, 80px); box-sizing: border-box; }
-.depart-titre .relief { max-width: 4.4em; font-size: min(var(--t-3xl), 22svh); }   /* tout tient dans la fenêtre, sans défilement */
+/* Le titre sur une ligne, puis la roue des 41 cartes, coupée par le bas de l'écran */
+.depart { --carte: clamp(168px, 38svh, 460px); position: relative; display: grid; grid-template-rows: auto auto 1fr; justify-items: center; row-gap: var(--s-24); height: 100vh; height: 100svh; min-height: 540px; padding: calc(var(--menu-h) - 16px) var(--gutter) 0; box-sizing: border-box; overflow: clip; text-align: center; }
+.depart-titre { display: grid; justify-items: center; }
+.depart-titre .relief { justify-content: center; font-size: min(10.6vw, 23svh); }
 .depart-titre p { margin-top: var(--s-8); font-size: var(--t-l); }   /* les lettres en relief laissent déjà un vide sous elles */
-.depart-bas { display: grid; justify-items: start; }
+.depart-bas { position: relative; z-index: 2; }
+.roue { position: relative; justify-self: stretch; margin-inline: calc(-1 * var(--gutter)); touch-action: pan-y; user-select: none; }
+.carte { position: absolute; left: 50%; top: calc(var(--carte) * .05); width: calc(var(--carte) * .75); height: var(--carte); transform-origin: 50% var(--rayon-roue, 1200px); overflow: hidden; box-sizing: border-box; background: var(--sand); border: var(--stroke) solid var(--ink); border-radius: calc(var(--carte) * .08); cursor: grab; will-change: transform; }
+.roue.tenue .carte { cursor: grabbing; }
+.carte img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.carte::after { content: ''; position: absolute; inset: 55% 0 0; background: linear-gradient(transparent, rgba(13, 13, 51, .82) 80%); pointer-events: none; }
+.carte span { position: absolute; z-index: 1; left: 12px; right: 12px; bottom: 12px; font-size: var(--t-m); font-weight: 700; line-height: 1.15; text-align: left; color: var(--cream); pointer-events: none; }
 
 /* ===== 2. Les questions ===== */
 .question { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: clamp(24px, 5svh, 64px); height: 100vh; height: 100svh; min-height: 520px; padding: calc(var(--menu-h) + 2svh) calc(var(--gutter) + var(--s-96)) clamp(32px, 7svh, 96px); box-sizing: border-box; }
@@ -313,11 +321,8 @@
   .face-radar, .console { position: static; }
 }
 @media (max-width: 760px) {
-  .depart { grid-template-rows: auto 1fr; align-content: stretch; gap: var(--s-24); padding: var(--s-48) var(--gutter) calc(var(--dock-h) + var(--s-16)); }
-  .depart-titre { --t-3xl: clamp(3.25rem, 19vw, 6rem); }
-  .depart-bas { align-items: end; }   /* le texte reste sur le ciel, seul le bouton passe devant la Terre */
-  .depart-titre .relief { font-size: var(--t-3xl); }
-  .depart-titre p { margin-top: var(--s-8); }
+  .depart { --carte: clamp(168px, 34svh, 300px); min-height: 480px; padding-top: var(--s-48); }
+  .depart-titre .relief { font-size: clamp(3.25rem, 19vw, 6rem); }
 
   .question { gap: var(--s-24); min-height: 480px; padding: 84px var(--gutter) calc(var(--dock-h) + var(--s-8)); }
   .question h1 { font-size: clamp(1.5rem, 7.2vw, 2.5rem); }

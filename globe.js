@@ -370,7 +370,7 @@ export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol
     if (!aDessiner && !vague && !tour) return;
     aDessiner = false;
     dessiner();
-    auDessin?.();
+    auDessin?.(Math.log(etat.zoom) / Math.log(ZOOM.max));      // le chemin du zoom : 0 de loin, 1 au plus près
     if (clavier) { const p = sous(X, Y, 8); survoler(p); auSurvol?.(p, X, Y, true); }      // aux flèches, le pays au centre est annoncé comme sous la souris
   }
   // Tout ce qui rejoint doucement sa valeur : zoom, touches levées, statut mis à part
@@ -412,7 +412,7 @@ export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol
     ancre = l && { x, y, lon: l[0], lat: l[1] };
     if (tour) { tour.kill(); tour = null; }
     elan = [0, 0]; aDessiner = true;
-    auZoom?.(z);
+    auZoom?.(z, true);                 // true : à la main, pas pendant un vol
   }
   function lever(paire, but, p, hauteur) {
     const n = p ? pays.indexOf(p) : -9, [a, b] = paire.value;
@@ -534,17 +534,18 @@ export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol
     zoomer: sens => zoomer(ZOOM.cran ** sens),
     // L'avion va du passeport à la destination (ou rentre, sans destination). La Terre tourne pour montrer les deux pays,
     // sauf si on les voit déjà bien. approcher : depuis la recherche, un pays minuscule est montré de plus près à l'arrivée.
+    // Rend la durée du vol, en secondes.
     relier(de, vers, { approcher: pres = false, precis = false } = {}) {
       clearTimeout(approche);
       const a = new THREE.Vector3(...parIso3.get(de).versCentre), b = vers && new THREE.Vector3(...vers.versCentre);
       const duree = vol.relier(a, b);
       aDessiner = true;
       const zoom = z => { if (z !== butZoom) { ancre = null; douceur = ZOOM.seul; butZoom = z; auZoom?.(z); aDessiner = true; } };
-      if (!b) { if (recule) { zoom(recule); recule = 0; } return; }
+      if (!b) { if (recule) { zoom(recule); recule = 0; } return duree; }
       const face = new THREE.Vector3(...surSphere(etat.lon, etat.lat)), w = a.angleTo(b), petit = pres && vers.pastille && w > .25;
       const voisins = Math.min(4, 110 / (w * R));                    // deux pays trop proches à l'écran : on s'approche pour les écarter
       const large = 52 * RAD / etat.zoom;
-      if (voisins <= etat.zoom && !petit && !precis && face.angleTo(a) < large && face.angleTo(b) < large) return;
+      if (voisins <= etat.zoom && !petit && !precis && face.angleTo(a) < large && face.angleTo(b) < large) return duree;
       if (voisins > 1.05) { recule ||= butZoom; zoom(Math.max(voisins, recule)); } else if (etat.zoom > 1.001 && w > large) { zoom(1); recule = 0; }
       // Au milieu des deux, mais jamais à plus de 50 degrés de la destination
       const k = precis || petit ? 1 : w < 1e-4 ? 1 : 1 - Math.min(w / 2, 50 * RAD) / w, m = a.clone().multiplyScalar(Math.sin((1 - k) * w)).addScaledVector(b, Math.sin(k * w));
@@ -552,6 +553,7 @@ export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol
       m.normalize();
       regarder(Math.atan2(m.x, m.z) / RAD, precis || petit ? Math.asin(m.y) / RAD : Math.max(-40, Math.asin(m.y) / RAD * (1 - .15 * Math.min(1, w)) - 16 * Math.min(1, w)), Math.max(1.1, duree));      // vu d'un peu plus au sud : le vol se dessine en courbe
       if (petit) approche = setTimeout(() => { recule ||= butZoom; zoom(Math.max(butZoom, 3.2)); }, calme ? 0 : duree * 600);
+      return duree;
     },
     // Où écrire les noms du départ et de l'arrivée : [x, y] en px, ou null quand le point est derrière la Terre
     ancres() {

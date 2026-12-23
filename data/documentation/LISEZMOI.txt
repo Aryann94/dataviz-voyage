@@ -1,5 +1,5 @@
 PÉRIPLE : DONNÉES À TÉLÉCHARGER
-Mis à jour le 18 novembre 2026
+Mis à jour le 23 décembre 2026
 
 Ces fichiers sont ceux qui font fonctionner le site Périple, un projet étudiant non commercial
 sur le voyage : un quiz, une carte des passeports et un budget de voyage.
@@ -54,6 +54,8 @@ s'adresser à Budget Your Trip.
   continents et tous les types de voyage, mais elle n'a aucun pays des Caraïbes, limite
   l'Afrique du Nord au Maroc et à l'Égypte, et ne compte pas l'Allemagne, la Belgique ni les
   Pays-Bas.
+- Les budgets sont donnés par le site en dollars. Les montants en euros sont calculés avec le taux
+  de la BCE du 16 octobre 2026 (1 euro = 1,1253 dollar).
 - Les budgets ne comptent pas le billet d'avion. L'Argentine en est exclue, car ses montants
   sont invraisemblables.
 - Le revenu est un revenu moyen par habitant, pas un salaire.

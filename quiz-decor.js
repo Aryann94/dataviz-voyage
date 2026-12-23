@@ -9,11 +9,13 @@ const ETOILES = 170;
 const BRILLANTES = 9;                  // grandes étoiles à quatre branches
 const TOUR    = 3.2;                   // la Terre tourne de 3,2 degrés par seconde
 const PENCHE  = -8;
+const TOMBEE  = 1.25;                  // secondes : la nuit descend sur le départ, une bande de ciel après l'autre
+const BANDES  = [11, 9, 8, 7, 5, 3];   // les ciels qui passent entre le jour du départ et la première nuit
 const OMBRES  = [[0.2, -0.16], [0.4, -0.32]];   // deux croissants d'ombre à bord net, comme les deux bandes grises des lettres
 const HAUTEUR_PAYS = 48;               // à la fin, le pays gagnant est à 48 degrés au-dessus du centre du globe
 // Place du globe (centre et rayon) pour un écran de W par H. n : numéro de la question
 const PLACES = {
-  depart:   (W, H) => (W < 760 ? { x: 0.62 * W, y: 0.86 * H, r: 0.62 * W } : { x: 0.765 * W, y: 0.55 * H, r: Math.min(0.28 * W, 0.42 * H) }),
+  depart:   (W, H) => { const r = 0.46 * Math.max(W, 1.1 * H); return { x: W / 2, y: 1.12 * H + r, r }; },      // sous l'écran : elle se lève avec la première question
   question: (W, H, n) => {             // un dôme sous les cartes : plus haut et plus grand à chaque réponse
     const k = (n - 1) / 11, r = entre(0.46, 0.62, k) * Math.max(W, 1.1 * H);
     return { x: W / 2, y: entre(0.6, 0.42, k) * H + r, r };
@@ -65,6 +67,7 @@ export function creerDecor(page, terre) {
   const etat = { x: 0, y: 0, r: 0, trajet: 1, lon: -10, phi: -18, vitesse: 0 };
   let cible = ['depart', 0], origine = { x: 0, y: 0, r: 0 }, W = 0, H = 0, animation = null;
   let derive = 0, elan = 0, trajet = 0, temps = 0, dernier = 0;
+  let tombee = null;                     // pendant le passage du jour à la nuit : 0 = plein jour, 1 = nuit partout
   let approche = 1;                      // fin de la page : 0 = la Terre est encore basse et tournée, 1 = le pays est devant nous
   let fixe = false, nuit = true, visible = true, survol = -1, actif = null, lieu = null;
   let mx = 0, my = 0, sx = 0, sy = 0, prise = null;
@@ -136,6 +139,16 @@ export function creerDecor(page, terre) {
     g.globalAlpha = 1;
   }
 
+  // La nuit descend par bandes à bord net, courbées comme la Terre. Les étoiles ne se voient que dans le ciel déjà sombre.
+  function dessinerNuit() {
+    const n = BANDES.length, courbe = W * 0.12, haut = H + courbe * 2;
+    const bord = i => entre(-courbe, haut + 0.5 * H, tombee) - i * 0.5 * H / n;                       // la première bande est la plus basse
+    const couvrir = y => { g.beginPath(); g.moveTo(0, -2); g.lineTo(W, -2); g.lineTo(W, y - courbe); g.quadraticCurveTo(W / 2, y + courbe, 0, y - courbe); g.closePath(); };
+    BANDES.forEach((c, i) => { couvrir(bord(i)); g.fillStyle = ciels[c]; g.fill(); });
+    couvrir(bord(n)); g.fillStyle = ciels[1]; g.fill();
+    g.save(); g.clip(); dessinerEtoiles(); g.restore();
+  }
+
   function image(ms) {
     const dt = Math.min(0.05, (ms - dernier) / 1000 || 0);
     dernier = ms;
@@ -148,7 +161,7 @@ export function creerDecor(page, terre) {
     trajet += etat.vitesse * dt * 2.1;
     if (!calme && !prise) { derive += (fixe ? 0 : dt * TOUR) + elan * dt; elan *= Math.exp(-dt * 2.2); }
     g.clearRect(0, 0, W, H);
-    dessinerEtoiles();
+    if (tombee !== null) dessinerNuit(); else if (cible[0] !== 'depart') dessinerEtoiles();      // le départ est en plein jour
     dessinerTerre();
   }
   let boucle = 0;
@@ -164,7 +177,7 @@ export function creerDecor(page, terre) {
     const r = racine.getBoundingClientRect();
     return [ev.clientX - r.left, ev.clientY - r.top];
   };
-  const surTerre = (ev, x, y) => cible[0] !== 'arrivee' && y >= 0 && y <= H && Math.hypot(x - etat.x, y - etat.y) < etat.r && !ev.target.closest('a, button, [role="slider"]');
+  const surTerre = (ev, x, y) => !['arrivee', 'depart'].includes(cible[0]) && y >= 0 && y <= H && Math.hypot(x - etat.x, y - etat.y) < etat.r && !ev.target.closest('a, button, [role="slider"]');
   const oublier = () => { survol = -1; etiquette.classList.remove('vu'); page.classList.remove('sur-terre'); };
   page.addEventListener('pointermove', ev => {
     if (ev.pointerType === 'touch' && !prise) return;
@@ -208,6 +221,18 @@ export function creerDecor(page, terre) {
     if (calme || !duree) page.style.backgroundColor = ciels[n];
     else gsap.to(page, { backgroundColor: ciels[n], duration: duree, ease: 'power2.inOut' });
   }
+  // Du départ à la première question, et retour
+  function tomber(sens) {
+    window.gsap?.killTweensOf(page, 'backgroundColor');
+    const poserCiel = () => { tombee = null; ciel(sens > 0 ? 1 : CIELS - 1, 0); };
+    if (calme) { poserCiel(); return; }
+    const t = { v: sens > 0 ? 0 : 1 };
+    tombee = t.v;
+    if (sens < 0) page.style.backgroundColor = ciels[CIELS - 1];
+    gsap.to(t, { v: sens > 0 ? 1 : 0, duration: TOMBEE, ease: 'power2.inOut', onUpdate() { tombee = t.v; }, onComplete: poserCiel });
+    gsap.delayedCall(TOMBEE * 0.42, () => { nuit = sens > 0; page.classList.toggle('est-nuit', nuit); });      // le texte change de couleur une fois le ciel passé derrière lui
+    nuit = true;                                                       // les étoiles sont claires pendant tout le passage
+  }
   function aller(nom, n, { duree = 1.15, vitesse = 0, tour = 0, lon, phi = 30, pose = duree } = {}) {
     animation?.kill();
     mesurer();
@@ -234,11 +259,11 @@ export function creerDecor(page, terre) {
   return {
     depart(duree = 0) {
       pleinEcran();
-      ciel(0, duree);
-      aller('depart', 0, { duree, phi: -18, vitesse: duree ? -1 : 0 });
+      if (duree) tomber(-1); else { tombee = null; ciel(CIELS - 1, 0); }
+      aller('depart', 0, { duree, phi: 30, vitesse: duree ? -1 : 0 });
     },
     question(n, sens = 1) {               // chaque réponse fait tourner la Terre et la rapproche
-      ciel(n, 0.9);
+      if (cible[0] === 'depart') tomber(1); else ciel(n, 0.9);
       aller('question', n, { vitesse: sens, tour: 55 * sens });
     },
     arrivee(iso3, duree) {                // la Terre tourne deux fois et s'arrête sur le pays gagnant

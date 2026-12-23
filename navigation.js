@@ -186,6 +186,7 @@ const Pages = (() => {
       for (let i = 0; i < 2 && !calme; i++) await new Promise(requestAnimationFrame);   // premier dessin de la page avant de bouger
 
       window.Sound?.whoosh(undefined, SOUFFLE);
+      window.Sound?.vitre?.(page.vitre ?? 0);          // la page quittée n'étouffe plus la musique ; un globe resté zoomé, si
       if (!accueil) window.Sound?.set(0, 0, 1);        // hors de l'accueil : plus de vent ni de casque, la musique peut jouer
       if (!calme) {
         avant.style.transformOrigin = `50% ${scrollY + innerHeight / 2}px`;
@@ -263,6 +264,7 @@ const Pages = (() => {
   marquer(cle(location.href));
   if (cle(location.href) !== 'index.html') window.Menu?.plier(1800);
   if (cle(location.href) !== 'index.html') window.Sound?.set(0, 0, 1);
+  if (new URLSearchParams(location.search).has('fps')) import('./fps.js');      // le compteur d'images, pour vérifier qu'une page ne bloque pas
   return { aller, auDebut, get occupe() { return occupe; } };
 })();
 window.Pages = Pages;

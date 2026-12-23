@@ -121,11 +121,14 @@ export function scenesResultat(p) {
   // 2) Face à face
   quand(p.titreFace, () => { ouvrirTexte([p.titreFace, p.sousFace]); });
   quand(p.radar, () => ouvrirListe(p.radar), 'top 72%');
-  quand(p.criteres, () => ouvrirListe(p.criteres));
+  quand(p.criteres, () => { ouvrirListe(p.criteres); window.Sound?.rangee?.(6, 0.35, 0.07); });                // les mêmes départs que dans quiz.css
 
   // 3) La visière s'agrandit, la phrase s'allume mot à mot, puis la visière se referme
-  frotte(p.saviez, 'top 90%', 'top top', { cible: p.visiere, de: { '--ouvert': 0 }, vers: { '--ouvert': 1 } });
-  frotte(p.saviez, 'bottom 85%', 'bottom 20%', { cible: p.visiere, de: { '--ferme': 0 }, vers: { '--ferme': 1 } });
+  const entree = frotte(p.saviez, 'top 90%', 'top top', { cible: p.visiere, de: { '--ouvert': 0 }, vers: { '--ouvert': 1 } });
+  const sortie = frotte(p.saviez, 'bottom 85%', 'bottom 20%', { cible: p.visiere, de: { '--ferme': 0 }, vers: { '--ferme': 1 } });
+  let vitre = 0;                                              // derrière la visière, la musique s'étouffe comme dans le casque de l'accueil
+  const ecouter = () => { const v = entree.progress() * (1 - sortie.progress()); if (v !== vitre) window.Sound?.vitre?.(vitre = v); };
+  tous.add(ScrollTrigger.create({ trigger: p.saviez, start: 'top 90%', end: 'bottom 20%', onUpdate: ecouter, onRefresh: ecouter }));
   quand(p.saviez, () => ouvrirTexte(p.titreSaviez), 'top 45%');
   const lumiere = { mots: [], vu: 0 };
   tous.add(ScrollTrigger.create({ trigger: p.saviez, start: 'top 25%', end: () => `top+=${innerHeight * 0.75} top`, scrub: true,
@@ -139,7 +142,7 @@ export function scenesResultat(p) {
   quand(p.titreEtsi, () => ouvrirTexte([p.titreEtsi, p.sousEtsi]));
   quand(p.console, () => { ouvrirBloc(p.console, { duree: 1.4 }); ouvrirListe(p.console, 3000); }, 'top 85%');
   quand(p.tris, () => ouvrirGroupe(p.tris, { duree: 0.9, ecart: 0.05 }), 'top 85%');
-  quand(p.rangs, () => ouvrirListe(p.rangs));
+  quand(p.rangs, () => { ouvrirListe(p.rangs); window.Sound?.rangee?.(10, 0.15, 0.07); });
 
   // 5) La page se lève sur la nuit : la Terre tourne jusqu'au pays
   frotte(p.fin, 'top bottom', 'top top', { cible: p.finTitre, de: { y: () => -innerHeight * 0.3 }, vers: { y: 0 } });
@@ -159,7 +162,7 @@ export function scenesResultat(p) {
       if (premiere) { const s = couper(el, 'words'); el._masque = { s, t: null }; lumiere.mots = s.words; eclairer(); }
       else ouvrirTexte(el);
     },
-    pause() { actif = false; tous.forEach(t => t.disable(false)); defilement.fermer(); },
+    pause() { actif = false; vitre = 0; tous.forEach(t => t.disable(false)); defilement.fermer(); },
     reprendre() { actif = true; tous.forEach(t => t.enable(false, false)); defilement.ouvrir(); ScrollTrigger.refresh(); },
     fin() { actif = false; clearTimeout(attente); taille.disconnect(); tous.forEach(t => { t.animation?.kill(); t.kill(); }); defilement.fermer(); },
   };

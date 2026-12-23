@@ -78,6 +78,7 @@ body::before {                                          /* ciel fixe : marche au
 @media (max-width: 760px) {                             /* téléphone : en bas, à côté du bouton son */
   .menu { left: 16px; top: auto; bottom: max(24px, env(safe-area-inset-bottom)); translate: none; padding: 4px 4px 12px; font-size: .88rem; }
   .menu-replie .menu:not(:focus-within), .menu-replie .sound-toggle:not(:focus-visible) { top: auto; bottom: -96px; }
+  .menu-replie .sound-volume:not(:focus-within) { display: none; }
   .menu a { padding: 7px 9px; }
   .menu a:first-child > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* le logo seul, « Accueil » reste lu */
 }
@@ -203,7 +204,26 @@ body::before {                                          /* ciel fixe : marche au
 .sound-toggle[aria-pressed="true"] .sound-bars i:nth-child(2) { animation-delay: -0.3s; }
 .sound-toggle[aria-pressed="true"] .sound-bars i:nth-child(3) { animation-delay: -0.6s; }
 .sound-toggle[aria-pressed="true"] .sound-bars i:nth-child(4) { animation-delay: -0.15s; }
+.sound-toggle.attend .sound-bars i { animation: sound-attend 1.1s ease-in-out infinite alternate; }      /* le son est voulu, mais le navigateur attend un premier geste */
+/* Le volume : un petit curseur debout, qui pousse au-dessus du bouton. Le vide entre les deux fait partie du panneau, la souris peut le traverser */
+.sound-volume {
+  position: fixed; right: 24px; bottom: calc(max(24px, env(safe-area-inset-bottom)) + 48px); z-index: 1000;
+  width: 48px; height: 168px; box-sizing: border-box;
+  scale: 1 0; transform-origin: bottom; visibility: hidden;
+  transition: scale .3s var(--ease), visibility 0s .3s;
+}
+.sound-volume::before { content: ''; position: absolute; inset: 0 0 8px; background: var(--cream); border: var(--stroke) solid var(--key-edge); border-radius: var(--r-s); box-shadow: var(--relief-low); }
+.sound-volume.ouvert, .sound-volume:has(:focus-visible), .sound-toggle:focus-visible + .sound-volume { scale: 1; visibility: visible; transition: scale .3s var(--ease), visibility 0s; }
+@media (hover: hover) { :is(.sound-toggle, .sound-volume):hover + .sound-volume, .sound-volume:hover { scale: 1; visibility: visible; transition: scale .3s var(--ease), visibility 0s; } }
+.is-loading .sound-volume { display: none; }
+.sound-volume input { appearance: none; position: absolute; left: 50%; top: calc(50% - 5px); width: 132px; height: 44px; margin: -22px 0 0 -66px; rotate: -90deg; background: none; cursor: pointer; }
+.sound-volume input::-webkit-slider-runnable-track { height: 12px; box-sizing: border-box; background: var(--key-white); border: var(--stroke) solid var(--ink); border-radius: 8px; }
+.sound-volume input::-webkit-slider-thumb { appearance: none; width: 26px; height: 28px; margin-top: -10px; background: var(--key); border: 1px solid var(--key-edge); border-radius: 7px; box-shadow: inset 3px 0 0 var(--key-edge), inset 6px 0 0 var(--key-shade); cursor: grab; }      /* couché de 90 degrés : son relief est à gauche pour se voir en bas */
+.sound-volume input::-moz-range-track { height: 8px; background: var(--key-white); border: var(--stroke) solid var(--ink); border-radius: 8px; }
+.sound-volume input::-moz-range-thumb { box-sizing: border-box; width: 26px; height: 28px; background: var(--key); border: 1px solid var(--key-edge); border-radius: 7px; box-shadow: inset 3px 0 0 var(--key-edge), inset 6px 0 0 var(--key-shade); cursor: grab; }
+.sound-volume input:focus-visible { outline: var(--stroke) solid var(--ink); outline-offset: -4px; border-radius: var(--r-s); }
 @keyframes sound-bar { from { transform: scaleY(0.25); } to { transform: scaleY(1); } }
+@keyframes sound-attend { from { transform: scaleY(0.25); } to { transform: scaleY(0.6); } }
 
 /* ----- Entrée : avec ou sans le son ----- */
 .pl-gate {
@@ -276,5 +296,7 @@ body::before {                                          /* ciel fixe : marche au
 @media (prefers-reduced-motion: reduce) {
   .drift { animation: none; }
   .sound-toggle[aria-pressed="true"] .sound-bars i { animation: none; transform: scaleY(0.8); }
+  .sound-toggle.attend .sound-bars i { animation: none; transform: scaleY(0.5); }
+  .sound-volume { transition: none !important; }
   .roll-ch > span { transition: none; }
 }

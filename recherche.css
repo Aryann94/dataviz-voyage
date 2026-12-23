@@ -1,0 +1,38 @@
+/* ===== Champ de recherche d'un pays (recherche.js) : pages passeports.html et budget.html. Valeurs communes dans variables.css ===== */
+.cherche { position: relative; --rang: 40px; }
+.cherche label { display: block; margin-bottom: var(--s-4); font-size: var(--t-s); font-weight: 700; letter-spacing: var(--ls-petit); }
+.cherche-champ { position: relative; z-index: 1; }
+.cherche input { width: 100%; box-sizing: border-box; padding: 11px 40px 19px var(--s-16); font: 700 max(1rem, var(--t-m))/1.2 var(--font-text); color: var(--key-edge); background: var(--key); border: 1px solid var(--key-edge); border-radius: var(--r-s); box-shadow: var(--relief); text-overflow: ellipsis; cursor: pointer; }
+.cherche input:focus { outline: var(--stroke) solid var(--ink); outline-offset: 2px; cursor: text; }
+.cherche input::placeholder { color: var(--soft); font-weight: 500; opacity: 1; }
+.cherche input::selection { background: var(--sand-light); }
+.cherche-champ svg { position: absolute; right: 14px; top: calc(50% - 4px); width: 16px; height: 16px; translate: 0 -50%; fill: none; stroke: var(--key-edge); stroke-width: 2; stroke-linecap: round; pointer-events: none; }
+.cherche-tiroir { position: absolute; left: 0; right: 0; top: calc(100% + 6px); overflow: clip; visibility: hidden; pointer-events: none; transition: visibility 0s .3s; }
+.cherche-panneau { padding: var(--s-4) var(--s-4) 12px; background: var(--key); border: 1px solid var(--key-edge); border-radius: var(--r-s); box-shadow: var(--relief); translate: 0 -101%; transition: translate .3s cubic-bezier(.5, 0, .75, 0); }
+.cherche.ouverte { z-index: 4; }
+.cherche.ouverte .cherche-tiroir { visibility: visible; pointer-events: auto; transition: none; }
+.cherche.ouverte .cherche-panneau { translate: 0 0; transition: translate .5s var(--ease); }
+.cherche-entete { padding: var(--s-8) 32px var(--s-4) 12px; font-size: var(--t-xs); font-weight: 600; text-align: right; color: var(--soft); }
+.cherche-entete:empty { display: none; }
+.cherche-panneau ul { max-height: calc(var(--rang) * min(7, var(--rangs, 7))); overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y proximity; }   /* des lignes entières, jamais une moitié */
+.cherche li { display: flex; justify-content: space-between; align-items: center; gap: var(--s-8); height: var(--rang); box-sizing: border-box; margin-right: 6px; padding: 0 12px; font-size: var(--t-m); font-weight: 500; line-height: 1; border-radius: 6px; scroll-snap-align: start; cursor: pointer; }
+.cherche li[hidden] { display: none; }
+.cherche li > span:first-child { overflow: hidden; line-height: 1.1; text-wrap: balance; }
+.cherche li.vise { background: var(--sand-light); }
+.cherche li[aria-selected="true"] { background: var(--ink); color: var(--cream); }
+.cherche li[aria-selected="true"].vise { box-shadow: inset 0 0 0 2px var(--sand); }
+.cherche li[aria-selected="true"] .cherche-detail { color: inherit; }
+/* La barre de défilement est une petite touche */
+.cherche ul::-webkit-scrollbar { width: 16px; }
+.cherche ul::-webkit-scrollbar-button { display: none; }
+.cherche ul::-webkit-scrollbar-track { background: linear-gradient(var(--sand), var(--sand)) center / 2px 100% no-repeat; }
+.cherche ul::-webkit-scrollbar-thumb { min-height: 40px; background: var(--key-white); border: 1.5px solid var(--key-edge); border-width: 1.5px 1.5px 4px; border-radius: 5px; }
+.cherche ul::-webkit-scrollbar-thumb:hover { background: var(--sand-light); }
+@supports not selector(::-webkit-scrollbar) { .cherche ul { scrollbar-width: thin; scrollbar-color: var(--key-edge) transparent; } }
+.cherche-detail { flex: none; color: var(--soft); font-weight: 700; font-variant-numeric: tabular-nums; }
+.cherche-rien { color: var(--soft); cursor: default; }
+.cherche-champ .cherche-croix { position: absolute; right: 4px; top: calc(50% - 4px); translate: 0 -50%; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--r-s); background: none; cursor: pointer; }
+.cherche-croix[hidden] { display: none !important; }
+.cherche-croix:hover { background: var(--sand-light); }
+.cherche-champ .cherche-croix svg { position: static; translate: none; }
+@media (prefers-reduced-motion: reduce) { .cherche .cherche-panneau { transition: none !important; } }

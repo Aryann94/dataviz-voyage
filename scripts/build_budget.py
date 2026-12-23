@@ -4,12 +4,17 @@ build_budget.py
 Vérifie la saisie manuelle data/saisie_budget.csv (relevé sur Budget Your Trip)
 et la convertit en data/budget.csv, au format « long » utilisé par le site :
 
-    iso3,niveau,categorie,montant_usd_jour,total_site_usd,source_url,date_releve
+    iso3,niveau,categorie,montant_usd_jour,montant_eur_jour,usd_pour_un_eur,total_site_usd,
+    source_url,date_releve,date_maj_site
 
 Correspondance des niveaux du site : Budget -> petit, Mid-Range -> moyen, Luxury -> confort
 Catégories relevées : Accommodation -> hebergement, Local Transportation -> transport,
                       Food -> repas, Entertainment -> activites
 (Alcohol est ignoré : le site ne donne qu'une fourchette.)
+
+Le site donne ses prix en dollars. Ils sont convertis en euros au taux de référence de la BCE
+du jour du relevé, lu dans data/raw/bce_taux_dollar.csv. Fichier officiel, téléchargé ici :
+    https://data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A?startPeriod=2026-10-16&endPeriod=2026-10-16&format=csvdata
 
 La saisie peut se faire petit à petit : les lignes encore vides sont ignorées.
 Accepte les fichiers enregistrés par Excel en français (séparateur « ; », virgule décimale).
@@ -29,11 +34,13 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parent.parent
 FICHIER_SAISIE = RACINE / "data" / "saisie_budget.csv"
 FICHIER_LISTE = RACINE / "data" / "pays_liste.csv"
+FICHIER_TAUX = RACINE / "data" / "raw" / "bce_taux_dollar.csv"
 FICHIER_SORTIE = RACINE / "data" / "budget.csv"
 
 NIVEAUX = ["petit", "moyen", "confort"]
 CATEGORIES = ["hebergement", "transport", "repas", "activites"]
 ECART_MAX = 0.15           # écart toléré entre la somme des catégories et le total du site
+TAUX_PLAUSIBLE = (0.8, 1.6)    # dollars pour 1 euro : extrêmes de l'euro depuis 1999
 SOURCE = "Budget Your Trip"
 
 # Pays dont les données du site sont jugées non fiables : exclus de budget.csv (donc de la
@@ -64,6 +71,20 @@ def lire_saisie():
     return list(csv.DictReader(io.StringIO(texte), delimiter=separateur))
 
 
+def lire_taux():
+    """{date : dollars pour 1 euro}. S'arrête si le fichier n'est pas la série attendue."""
+    if not FICHIER_TAUX.exists():
+        sys.exit(f"Fichier manquant : {FICHIER_TAUX.relative_to(RACINE)} (adresse en haut du script)")
+    taux = {}
+    with FICHIER_TAUX.open(encoding="utf-8-sig", newline="") as f:
+        for l in csv.DictReader(f):
+            valeur = float(l["OBS_VALUE"])
+            if l["KEY"] != "EXR.D.USD.EUR.SP00.A" or not TAUX_PLAUSIBLE[0] < valeur < TAUX_PLAUSIBLE[1]:
+                sys.exit(f"{FICHIER_TAUX.name} : ligne inattendue ({l['KEY']}, {l['OBS_VALUE']})")
+            taux[l["TIME_PERIOD"]] = valeur
+    return taux
+
+
 def nombre(valeur, contexte):
     """'6,52' ou '6.52' ou '$6.52' -> 6.52 ; '' -> None ; erreur si illisible."""
     v = (valeur or "").strip().replace("$", "").replace(" ", "").replace(" ", "")
@@ -87,7 +108,7 @@ def date_valide(valeur):
 def main():
     with FICHIER_LISTE.open(encoding="utf-8", newline="") as f:
         codes = [l["iso3"].strip() for l in csv.DictReader(f)]
-    saisie = lire_saisie()
+    saisie, taux = lire_saisie(), lire_taux()
     print(f"1. {len(saisie)} lignes lues dans {FICHIER_SAISIE.name}")
 
     colonnes_attendues = {"iso3", "niveau", "total_site", "url", "date_releve", *CATEGORIES}
@@ -127,6 +148,8 @@ def main():
             erreurs.append(f"{contexte} : url manquante ou qui n'est pas une page Budget Your Trip")
         if not date_valide(date):
             erreurs.append(f"{contexte} : date_releve '{date}' (format attendu : 2026-10-20)")
+        elif date not in taux:
+            erreurs.append(f"{contexte} : pas de taux de la BCE pour le {date} dans {FICHIER_TAUX.name}")
 
         somme = sum(montants.values())
         if total and abs(somme - total) / total > ECART_MAX:
@@ -139,9 +162,12 @@ def main():
             erreurs.append(f"{contexte} : date_maj_site '{maj_site}' (format attendu : 2026-08-26)")
 
         remplis[iso3][niveau] = somme
+        dollars = taux.get(date, 1)      # une date sans taux est déjà une erreur : rien ne sera écrit
         for c in CATEGORIES:
             sortie.append({"iso3": iso3, "niveau": niveau, "categorie": c,
                            "montant_usd_jour": montants[c],
+                           "montant_eur_jour": round(montants[c] / dollars, 2),
+                           "usd_pour_un_eur": dollars,
                            "total_site_usd": total if total is not None else "",
                            "source_url": url, "date_releve": date, "date_maj_site": maj_site})
 
@@ -165,6 +191,7 @@ def main():
 
     with FICHIER_SORTIE.open("w", encoding="utf-8", newline="") as f:
         ecrivain = csv.DictWriter(f, fieldnames=["iso3", "niveau", "categorie", "montant_usd_jour",
+                                                 "montant_eur_jour", "usd_pour_un_eur",
                                                  "total_site_usd", "source_url", "date_releve",
                                                  "date_maj_site"])
         ecrivain.writeheader()

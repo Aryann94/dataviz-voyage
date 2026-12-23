@@ -24,6 +24,9 @@ const SANS_DEMARCHE = ['sans_visa', 'visa_arrivee'];             // la définiti
 // Chaque groupe commence par son total : 148 = 123 + 25. Le détail et la légende du globe sont la même liste.
 const GROUPES = [['Tu pars directement', SANS_DEMARCHE], ['Tu demandes avant', ['eta', 'e_visa', 'visa_requis', 'demarche']]];
 const COVID = { nom: 'Entrée refusée (Covid)', court: 'Refus (Covid)' };
+// Zoomer, c'est tourner une bague : 10 crans, plus aigus de près. Derrière le hublot du globe, la musique s'étouffe comme dans le casque de l'accueil.
+// vitre : au premier cran, puis au plus près. Sous 0,5, le filtre ne s'entend pas : cette musique a peu d'aigus.
+const BAGUE = { crans: 10, force: 0.6, vitre: [0.5, 0.95] };
 const etroit = W => W <= 760;                                   // le même seuil que dans passeports.css
 // Où sont le globe et sa frise, en px, pour une zone de W par H. ouverture : 0 quand un arceau tient le globe,
 // 1 quand le globe a reculé pour laisser la courbe se dérouler dessous. Ce que la page laisse libre : haut, sous les champs ;
@@ -121,12 +124,25 @@ async function demarrer() {
     let cote = Infinity, tete = 148;                               // ordinateur : du centre à la colonne de gauche. Téléphone : le bas des deux champs
     const sol = { v: 0 };                                          // téléphone : le haut de ce qu'il y a sous la frise, le bilan ou la fiche
     const cadre = (ouverture, W = racine.clientWidth, H = racine.clientHeight) => cadrage(W, H, ouverture, etroit(W) ? { haut: tete, fond: sol.v || H - 290 } : { haut: H * 0.11, fond: H - 14, cote });
+    let entendu = null;                                           // le dernier pays survolé : un seul tic par pays
+    let cran = 0, aLaMain = false;
+    function ecouterZoom(part) {                                  // part : le chemin du zoom, 0 de loin, 1 au plus près
+      const [debut, fin] = BAGUE.vitre;
+      page.vitre = part && debut + (fin - debut) * part;          // navigation.js la reprend quand on revient sur la page
+      if (page.hidden || page.inert) return;
+      window.Sound?.vitre?.(page.vitre);
+      const n = Math.round(part * BAGUE.crans);
+      if (n !== cran && aLaMain) window.Sound?.cran?.(part, BAGUE.force);      // pendant un vol le globe s'approche seul, et l'avion suffit
+      cran = n;
+    }
     const globe = await creerGlobe(canvas, {
       monde, calme,
       place: (W, H) => cadre(frise?.ouverture ?? 0, W, H),
       avantImage(dt) { if (frise?.avancer(dt)) { globe.replacer(); caler(); } },
       auSurvol(p, x, y, clavier) {
         etiquette.classList.toggle('vu', !!p);
+        if (p !== entendu) window.Sound?.survol?.(!!p);
+        entendu = p;
         if (!p) return;
         etiquette.replaceChildren(p.nom, h('small', { text: p.iso3 === passeport ? 'Ton passeport' : phrase(passeport, p.iso3) }));
         if (clavier) dit.textContent = `${p.nom} : ${p.iso3 === passeport ? 'ton passeport' : phrase(passeport, p.iso3)}`;
@@ -135,8 +151,8 @@ async function demarrer() {
         etiquette.style.transform = `translate(${gx}px, ${Math.max(8, y - 24 - etiquette.offsetHeight)}px)`;
       },
       auChoix: p => ouvrirFiche(p),
-      auDessin: () => placerNoms(),
-      auZoom: z => { plus.disabled = z >= 5; moins.disabled = z <= 1; },
+      auDessin: part => { placerNoms(); ecouterZoom(part); },
+      auZoom: (z, main = false) => { aLaMain = main; plus.disabled = z >= 5; moins.disabled = z <= 1; },
     });
     const noms = globe.noms().sort((a, b) => a.nom.localeCompare(b.nom, 'fr')), nom = iso3 => globe.pays(iso3).nom;
 
@@ -147,7 +163,7 @@ async function demarrer() {
     });
     const lignes = new Map();
     // Un total ou une ligne : la souris montre ces pays seuls, un clic garde ce filtre
-    const filtre = codes => ({ codes, onclick: () => isoler(isole === codes ? null : codes), onpointerenter: ev => { if (ev.pointerType === 'mouse') { survole = codes; eclairer(); } }, onpointerleave: () => { if (survole === codes) { survole = null; eclairer(); } } });
+    const filtre = codes => ({ codes, 'data-doux': true, onclick: () => { isoler(isole === codes ? null : codes); }, onpointerenter: ev => { if (ev.pointerType === 'mouse') { survole = codes; eclairer(); } }, onpointerleave: () => { if (survole === codes) { survole = null; eclairer(); } } });
     // Chaque ligne est dans un pli. Dans le passé, trois démarches n'en font qu'une : deux lignes se referment sur celle du milieu, qui change de nom.
     const intitule = ({ nom, ligne = nom, court }) => [h('span', { text: ligne, class: court && 'long' }), court && h('span', { text: court, class: 'court' })].filter(Boolean);
     const ligne = (s, codes = [s], passe) => {
@@ -229,7 +245,7 @@ async function demarrer() {
         ? [h('p', { text: 'Ce territoire n’a pas son propre passeport, et Passport Index ne donne pas ses règles d’entrée.' })]
         : p.iso3 === passeport ? [h('p', { text: 'C’est le passeport que tu as choisi. Choisis un autre pays pour voir ses règles.' })]
           : [regle(passeport, p.iso3), regle(p.iso3, passeport),
-            h('button', { class: 'btn btn--petit', type: 'button', onclick: () => { prendre(p.iso3); canvas.focus({ preventScroll: true, focusVisible: false }); } }, 'Prendre ce passeport')]));
+            h('button', { class: 'btn btn--petit', type: 'button', 'data-magnetic': 0.06, onclick: () => { prendre(p.iso3); canvas.focus({ preventScroll: true, focusVisible: false }); } }, 'Prendre ce passeport')]));
     }
     // La fiche glisse derrière un bord, à l'arrivée comme au départ
     let bascule = null;
@@ -239,7 +255,9 @@ async function demarrer() {
       choisi = p;
       etiquette.classList.remove('vu');
       globe.choisir(p);
-      globe.relier(passeport, p && p.iso3 !== passeport ? p : null, { approcher });
+      const vol = globe.relier(passeport, p && p.iso3 !== passeport ? p : null, { approcher });
+      if (p && p.iso3 !== passeport) window.Sound?.avion?.(vol, Math.sign((p.centre[0] - globe.pays(passeport).centre[0] + 540) % 360 - 180));
+      else window.Sound?.avion?.(0);                               // le retour est silencieux
       cherche.poser(p?.iso3 ?? null, p && !p.iso3 ? p.nom : '');
       survole = null;
       isoler(null);
@@ -260,10 +278,13 @@ async function demarrer() {
     let montree = null;                                           // ce que montre le globe : [passeport, année]
     function repeindre() {
       const cible = [passeport, annee], [iso3, a] = cible, n = compter(iso3), fin = libre(n), passe = a !== derniere;
-      let depuis;
+      let depuis, notes = 0;
+      const leve = !montree || montree[0] !== iso3;                // l'arrivée ou un nouveau passeport : les pays sortent du globe, et leurs tics montent avec la vague
       globe.montrer(iso3, vers => aspects[statut(iso3, vers, a)], {
         avance(passee) {
           if (depuis === undefined) { depuis = montree; montree = cible; }
+          const part = leve ? visas.codes.filter(passee).length / total : 0;
+          if (Math.floor(part * 18) > notes) { notes = Math.floor(part * 18); window.Sound?.tic?.(part, 0.45); }
           const etat = Object.fromEntries(CODES.map(s => [s, 0]));
           for (const c of visas.codes) { const v = passee(c) ? cible : depuis; if (v) etat[statut(v[0], c, v[1])]++; }
           totaux.forEach(({ codes, compteur }) => compteur.poser(somme(etat, codes)));
@@ -283,6 +304,7 @@ async function demarrer() {
     }
     function prendre(iso3) {
       if (iso3 === passeport) return;
+      if (passeport) window.Sound?.tampon?.();                       // pas pour le passeport déjà là à l'arrivée
       passeport = iso3;
       etiquette.classList.remove('vu');
       champ.poser(iso3);
@@ -296,6 +318,7 @@ async function demarrer() {
     }
     function changerAnnee(a) {
       annee = a;
+      window.Sound?.cran?.(a / derniere);
       etiquette.classList.remove('vu');
       repeindre();
       if (choisi) remplir();

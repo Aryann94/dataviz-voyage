@@ -7,6 +7,7 @@ import { creerDecor } from './quiz-decor.js';
 import {
   defilement, fermerBloc, fermerRelief, fermerTexte, insecable, ouvrirBloc, ouvrirRelief, ouvrirTexte, rendre, scenesResultat, vivant,
 } from './quiz-mouvement.js';
+import { creerRoue } from './quiz-roue.js';
 import { creerRelief } from './relief.js';
 
 const racine = document.getElementById('quiz');
@@ -52,7 +53,9 @@ function h(balise, proprietes = {}, ...enfants) {
   return e;
 }
 
+const vitre = v => { if (!enRetrait()) window.Sound?.vitre?.(v); };      // la musique s'étouffe derrière une vitre : 0 dehors, 1 tout au fond
 function ecran(nom, ...contenu) {
+  if (nom !== 'depart') { roue?.arreter(); roue = null; }
   animations.forEach(a => a.kill());
   animations = [];
   scenes?.fin();
@@ -60,6 +63,7 @@ function ecran(nom, ...contenu) {
   page.dataset.ecran = nom;
   racine.replaceChildren(...contenu.filter(Boolean));
   if (!enRetrait()) scrollTo({ top: 0, behavior: 'instant' });
+  vitre(0);
 }
 const anime = (cible, valeurs) => { if (!calme) animations.push(gsap.from(cible, valeurs)); };
 
@@ -146,7 +150,8 @@ const avancee = (() => {
   };
 })();
 
-// ----- Le départ : dans l'espace, au-dessus des 41 pays -----
+// ----- Le départ : en plein jour, avec une roue de 41 cartes. « Commencer » fait tomber la nuit -----
+let roue = null;
 function accueil(duree = 0) {
   adresse('');
   occupe = false;
@@ -154,7 +159,8 @@ function accueil(duree = 0) {
   const titre = relief('h1', 'Quel pays pour toi ?', { tabindex: '-1' });
   const phrase = h('p', { text: 'Douze questions, un pays parmi 41.' }), bas = h('div', { class: 'depart-bas' },
     h('button', { class: 'btn btn--primary btn--grand', type: 'button', onclick: () => partir() }, 'Commencer', fleche('bas')));
-  ecran('depart', h('section', { class: 'depart' }, h('div', { class: 'depart-titre' }, titre, phrase), bas));
+  roue = creerRoue(D.pays);
+  ecran('depart', h('section', { class: 'depart' }, h('div', { class: 'depart-titre' }, titre, phrase), bas, roue.element));
   if (page.hidden) return;
   arriver();
 }
@@ -168,6 +174,7 @@ function arriver() {
   ouvrirRelief(racine.querySelector('.relief'), { delai: 0.1 });
   ouvrirTexte(racine.querySelector('.depart-titre p'), { delai: 0.55 });
   ouvrirBloc(racine.querySelector('.depart-bas .btn'), { delai: 0.8 });
+  animations.push(gsap.delayedCall(0.45, () => roue?.sortir()));
 }
 async function partir() {
   if (occupe) return;
@@ -178,7 +185,7 @@ async function partir() {
   if (!calme) {
     await Promise.all([
       fermerRelief(racine.querySelector('.relief')),
-      ...fermerTexte(racine.querySelector('.depart-titre p')), ...fermerBloc(racine.querySelector('.depart-bas .btn'), { delai: 0.1 }),
+      ...fermerTexte(racine.querySelector('.depart-titre p')), ...fermerBloc(racine.querySelector('.depart-bas .btn'), { delai: 0.1 }), roue.coucher(),
     ].map(t => t.then()));
   }
   poser([]);
@@ -273,8 +280,8 @@ function quitter(choisie, sens) {
     ...(choisie ? fermerBloc(choisie, { sens, duree: 0.38, delai: 0.12 }) : []),
   ].map(t => t.then()));
 }
-document.addEventListener('keydown', ev => {                       // 1, 2, 3 : répondre au clavier
-  if (enRetrait() || page.dataset.ecran !== 'question' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+document.addEventListener('keydown', ev => {                       // 1, 2, 3 : répondre au clavier. Une touche gardée enfoncée ne répond qu'une fois
+  if (ev.repeat || enRetrait() || page.dataset.ecran !== 'question' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
   racine.querySelectorAll('.choix > button')[+(/^(?:Digit|Numpad)([1-3])$/.exec(ev.code)?.[1] ?? 0) - 1]?.click();
 });
 
@@ -292,11 +299,13 @@ function revelation(reponses) {
   let vu = -1;
   animations.push(gsap.timeline({ onComplete: () => resultat(reponses, true) })
     .fromTo(liste, { y: pas }, { y: -pas * (lignes.length - 1), duration: ROULEAU, ease: 'power2.inOut', onUpdate() {
-      const i = Math.round(-gsap.getProperty(liste, 'y') / pas);
+      const rang = -gsap.getProperty(liste, 'y') / pas, i = Math.round(rang);
+      vitre(rang / (lignes.length - 1));                                // la musique s'étouffe à mesure que le premier approche
       if (i === vu || !lignes[i]) return;
       lignes[vu]?.classList.remove('au-centre');
       lignes[i].classList.add('au-centre');
       decor.allumer(ordre[i].pays.iso3);                              // le pays nommé s'allume sur le globe
+      window.Sound?.cran?.(i / (lignes.length - 1));                    // de plus en plus aigu en montant vers le premier
       vu = i;
     } })
     .to(lignes.slice(0, -1), { opacity: 0, duration: 0.25 }, '-=.2'));                  // le premier est posé : sa page s'ouvre tout de suite, par-dessus la Terre
@@ -650,9 +659,11 @@ function resultat(reponses, enchaine = false) {
   page.installer();
 
   if (calme || page.hidden) return;
+  if (ancienne) window.Sound?.whoosh();                             // au plus fort quand le titre et la photo vont le plus vite. Rien quand on ouvre un lien partagé
   if (enchaine && ancienne) {                                       // le nom arrêté au centre glisse à sa place, la photo s'ouvre derrière
+    vitre(1);
+    animations.push(gsap.delayedCall(0.5, () => vitre(0)));         // la musique revient d'un coup, quand il file
     const r = titre.getBoundingClientRect();
-    window.Sound?.whoosh(undefined, 0.15);
     anime(titre, { x: ancienne.left + ancienne.width / 2 - r.left - r.width / 2, y: ancienne.top + ancienne.height / 2 - r.top - r.height / 2, scale: ancienne.height / r.height * 0.8, duration: 1.2, ease: 'expo.inOut', clearProps: 'transform' });
   }
   const suite = enchaine ? 0.1 : 0;
@@ -666,7 +677,7 @@ function resultat(reponses, enchaine = false) {
   if (!enchaine) ouvrirRelief(titre, { delai: 0.45 });
   animations.push(gsap.fromTo(cadre, { clipPath: 'inset(50% 0% 50% 0% round 32px)' }, { clipPath: 'inset(0% 0% 0% 0% round 32px)', duration: 1.3, delay: suite, ease: 'voile', clearProps: 'clipPath,transform' }));
   animations.push(gsap.fromTo(photo, { '--zoom': 1.5 }, { '--zoom': 1, duration: 2, delay: suite, ease: 'voile' }));
-  anime(tampon, { scale: 2.4, opacity: 0, rotate: 18, duration: 0.42, delay: suite + 1.2, ease: 'power4.in', clearProps: 'transform,opacity' });
+  anime(tampon, { scale: 2.4, opacity: 0, rotate: 18, duration: 0.42, delay: suite + 1.2, ease: 'power4.in', clearProps: 'transform,opacity', onComplete: () => window.Sound?.cran?.(1) });
   ouvrirTexte(texte, { delai: suite + 0.75 });
   ouvrirBloc(suitePays.children, { delai: suite + 1 });
 }
@@ -695,6 +706,7 @@ try {
     if (!page.dataset.vu) { page.dataset.vu = '1'; arriver(); }     // première visite : l'arrivée se joue pendant que le hublot s'ouvre
   });
   page.addEventListener('page:sortie', () => { scenes?.pause(); });
+  new MutationObserver(() => { if (page.hidden) roue?.arreter(); else roue?.lancer(); }).observe(page, { attributeFilter: ['hidden'] });      // cachée, la roue ne calcule plus rien
   page.addEventListener('page:prete', () => {
     if (page.dataset.ecran !== 'resultat') return;
     if (scenes) scenes.reprendre(); else page.installer();

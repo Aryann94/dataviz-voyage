@@ -61,6 +61,7 @@ export function creerRecherche({ titre, vide = '', options, detail, choisir, eff
   }
   function ouvrir() {
     if (ouvert()) return;
+    window.Sound?.clic?.();
     lignes.forEach(l => { l.li.querySelector('.cherche-detail')?.remove(); const d = detail?.(l.iso3); if (d) { d.classList.add('cherche-detail'); l.li.append(d); } l.li.setAttribute('aria-selected', String(l.iso3 === valeur)); });
     champ.setAttribute('aria-expanded', 'true');
     e.classList.add('ouverte');
@@ -82,15 +83,17 @@ export function creerRecherche({ titre, vide = '', options, detail, choisir, eff
   champ.addEventListener('focus', () => { ouvrir(); champ.select(); });
   champ.addEventListener('pointerdown', () => { if (document.activeElement === champ) ouvrir(); });
   champ.addEventListener('blur', fermer);
-  champ.addEventListener('input', () => { ouvrir(); filtrer(champ.value); });
+  champ.addEventListener('input', () => { window.Sound?.touche?.(); ouvrir(); filtrer(champ.value); });
   champ.addEventListener('keydown', ev => {
     const pas = { ArrowDown: 1, ArrowUp: -1, PageDown: 6, PageUp: -6 }[ev.key];
-    if (pas) { if (ouvert()) viser(Math.max(0, Math.min(vues.length - 1, actif + pas))); else ouvrir(); }
+    if (pas) { if (ouvert()) { viser(Math.max(0, Math.min(vues.length - 1, actif + pas))); window.Sound?.tic?.(undefined, 0.3); } else ouvrir(); }
     else if (ev.key === 'Enter' && ouvert()) prendre(vues[actif]);
     else if (ev.key === 'Escape' && ouvert()) { fermer(); ev.stopPropagation(); }
     else return;
     ev.preventDefault();
   });
+  let passee = 0;                                                          // la ligne en haut de la liste : un cran à chacune qui passe, au défilement
+  liste.addEventListener('scroll', () => { const i = Math.round(liste.scrollTop / (vues[0]?.li.offsetHeight || 40)); if (i !== passee && ouvert()) window.Sound?.cran?.(1 - i / vues.length, 0.45); passee = i; }, { passive: true });
   liste.addEventListener('pointerdown', ev => ev.preventDefault());         // le champ garde le focus pendant le clic
   liste.addEventListener('click', ev => { const li = ev.target.closest('[role="option"]'); if (li) { prendre(vues.find(l => l.li === li)); champ.blur(); } });
   liste.addEventListener('pointermove', ev => { const li = ev.target.closest('[role="option"]'), i = vues.findIndex(l => l.li === li); if (i >= 0 && i !== actif) { vues[actif]?.li.classList.remove('vise'); actif = i; li.classList.add('vise'); champ.setAttribute('aria-activedescendant', li.id); } });
