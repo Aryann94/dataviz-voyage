@@ -1,7 +1,8 @@
 /* ===== Page budget.html : la machine, ton ticket et les 40 pays. Valeurs communes dans variables.css, base dans quiz.css =====
    Deux dessins : le mur sur grand écran à la souris, la liste ailleurs. Les seuils sont les mêmes que dans budget.js. */
 .budget { --ticket: 328px; --pale: #8F8778; position: relative; font-variant-numeric: tabular-nums; }      /* --pale : les € éteints, à 3,6 de contraste sur blanc */
-.budget h1.relief { font-size: min(4vw, 9svh); }
+.budget { --titre: min(4vw, 9svh, 5.5rem); }
+.budget h1.relief { font-size: var(--titre); }
 .budget-dit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .budget-panne { padding: var(--s-32) 0; }
 .en-panne-budget :is(.machine, .ticket-zone, .comparer) { display: none; }
@@ -52,7 +53,7 @@
 .defile .ticket-vue { width: calc(100% - 3px); overflow: hidden auto; overscroll-behavior: contain; }
 .defile .ticket-vue > div { width: var(--ticket); box-sizing: border-box; }
 .defile { --droite: 30px; }      /* la même que MARGE dans ticket.js */
-.defile .ticket-pied { padding: 28px var(--droite) 16px 18px; }
+.defile .ticket-pied { padding: 24px var(--droite) 16px 18px; }
 .defile .ticket-vue::-webkit-scrollbar { display: block; width: 10px; }
 .defile .ticket-vue::-webkit-scrollbar-track { background: linear-gradient(var(--sand), var(--sand)) center / 2px 100% no-repeat; }
 .defile .ticket-vue::-webkit-scrollbar-thumb { background: var(--dawn); border: 1.5px solid var(--ink); border-radius: 5px; }
@@ -145,16 +146,19 @@
 
 /* ===== Grand écran à la souris : tout tient dans la fenêtre, le mur pend de la machine ===== */
 @media (min-width: 1240px) and (hover: hover) {
-  .budget { --ticket: 352px; --haut: 86px; --mach: 80px; --fente: calc(var(--haut) + var(--mach) - 6px); --gauche: calc(var(--gutter) + var(--ticket) + 26px); height: 100vh; height: 100svh; min-height: 650px; overflow: clip; }
+  /* --haut : la machine descend quand le titre grandit. --bas : sur un écran haut, le texte remonte sous les petits tickets au lieu de rester au bord */
+  .budget { --ticket: 352px; --haut: max(86px, calc(42px + .8 * var(--titre))); --bas: max(48px, calc((100svh - var(--fente) - 540px) * .72)); --mach: 80px; --fente: calc(var(--haut) + var(--mach) - 6px); --gauche: calc(var(--gutter) + var(--ticket) + 26px); height: 100vh; height: 100svh; min-height: 650px; overflow: clip; }
   .budget h1.relief { position: absolute; left: var(--gutter); top: 20px; }
   .machine { position: absolute; left: calc(var(--gutter) - 14px); right: calc(var(--gutter) - 14px); top: var(--haut); height: var(--mach); grid-template-columns: calc(var(--ticket) - 4px) 1fr auto auto; column-gap: 36px; padding: 0 16px 14px; }
   .ticket-zone { position: absolute; left: var(--gutter); top: var(--fente); bottom: 0; width: var(--ticket); clip-path: inset(0 -80px); }
   .comparer { position: absolute; left: var(--gauche); right: 0; top: var(--fente); bottom: 0; }
   .mur, .mur canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .mur canvas.vise { cursor: pointer; }
-  .comparer-texte { position: absolute; z-index: 1; left: 10px; bottom: 48px; max-width: 31rem; pointer-events: none; }
+  .comparer-texte { position: absolute; z-index: 1; left: 10px; bottom: var(--bas); max-width: 31rem; pointer-events: none; }
   .comparer-postes { pointer-events: auto; }
-  .budget-source { position: absolute; z-index: 1; left: calc(var(--gauche) + 10px); bottom: 18px; font-size: .71875rem; }
+  .page-budget .comparer h2 { width: max-content; max-width: 19em; font-size: clamp(1.625rem, 1.6vw, 2.5rem); }
+  .budget-source { position: absolute; z-index: 1; left: var(--gutter); bottom: 39px; font-size: var(--t-xs); line-height: 18px; }      /* au même endroit que sur la page Passeports */
+  @media (max-height: 800px) { .budget-source { bottom: 12px; } }
   .echelle { position: absolute; right: max(var(--gutter), 86px); top: 0; bottom: 0; width: 132px; height: auto; overflow: visible; background: none; pointer-events: none; }
   .echelle::before { left: calc(100% - var(--cle) / 2 - 7px); top: calc(var(--zero) - 8px); width: 13px; height: calc(var(--long) + 16px); }
   .echelle-prix { left: auto; right: calc(var(--cle) / 2 + 18px); top: -.5em; }
@@ -164,7 +168,6 @@
   .liste { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media (min-width: 1240px) and (max-width: 1370px) and (hover: hover) {
-  .budget-source { max-width: 34rem; bottom: 12px; }                      /* la source passe sur deux lignes avant de toucher les ciseaux */
   .machine { column-gap: 22px; }                                          /* le reste se serre pour laisser le curseur des jours assez long */
   .machine-niveaux .pastille span { padding-inline: 9px; }
   .machine-gens output { display: grid; justify-items: center; min-width: 4em; line-height: 1.1; }

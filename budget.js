@@ -3,6 +3,7 @@
 // ticket.js, mur.js, liste.js et echelle.js dessinent.
 import { creerRecherche } from './recherche.js';
 import { creerRelief } from './relief.js';
+import { noterPays, paysDemande } from './suite.js';
 import { calme, borner, freiner, ressort, avancer, poser } from './ressort.js';
 import { creerImprimante } from './ticket.js';
 import { creerMur } from './mur.js';
@@ -149,8 +150,9 @@ async function demarrer() {
   function imprimer(iso3) {
     if (iso3 === etat.pays) return;
     etat.pays = iso3;
+    noterPays(page, iso3);
     champ.poser(iso3);
-    imprimante.imprimer();
+    if (prete) imprimante.imprimer();                                                         // avant l'arrivée, le ticket est encore dans la machine : il suffit d'écrire dessus
     mur.choisir(choisi()); pile.choisir(choisi());
     texter();
     reveiller();
@@ -241,6 +243,7 @@ async function demarrer() {
     ecrire(nbJours, jours(Math.round(debut === null || chauffe ? etat.jours : vus.jours.v)));
     if (vif) requestAnimationFrame(dessiner); else eveille = false;
   }
+  const demander = () => { const iso3 = paysDemande(); if (tickets.some(t => t.iso3 === iso3)) imprimer(iso3); };      // le pays choisi sur une autre page
   function reveiller() { if (!eveille && !page.hidden) { eveille = true; avant = performance.now(); requestAnimationFrame(dessiner); } }
 
   // ----- La taille : le mur sur grand écran, la liste ailleurs -----
@@ -256,7 +259,7 @@ async function demarrer() {
     taille = cle;
     const grand = mural.matches, tel = etroit.matches, e = $('.echelle');
     vue = grand ? mur : pile;
-    imprimante.cadrer(grand ? null : DETAILS[+!tel], !grand);
+    imprimante.cadrer(grand ? null : DETAILS[+!tel], !grand, grand ? racine.clientHeight - $('.budget-source').offsetTop : 0);
     pile.mesurer({ affichee: !grand, deplie: tel, bord: tel ? 0 : 8, marge: tel ? 16 : 22 });
     if (grand) mur.mesurer(e.offsetLeft - $('.mur').offsetLeft);
     if (loupe > 1) vue.affiner(loupe);
@@ -316,8 +319,9 @@ async function demarrer() {
   new ResizeObserver(tailler).observe(racine);
   mural.addEventListener('change', tailler);
   window.visualViewport?.addEventListener('resize', () => { clearTimeout(attente); attente = setTimeout(agrandir, 120); });
-  page.addEventListener('page:entree', () => { tailler(); if (window.visualViewport) agrandir(); reveiller(); });
-  page.addEventListener('page:prete', ouvrir);
+  page.addEventListener('page:entree', () => { if (!prete) demander(); tailler(); if (window.visualViewport) agrandir(); reveiller(); });
+  page.addEventListener('page:prete', () => { if (prete) demander(); else ouvrir(); });
+  if (!page.hidden) demander();
   tailler();
   if (!page.hidden && !page.inert) setTimeout(ouvrir, calme ? 0 : 300);
   window.Budget = { etat, vus, changer, imprimer, budgeter, total, tickets, mur, pile, cadence, viser: iso3 => mur.viser(tickets.find(t => t.iso3 === iso3) ?? null), repos: () => prete && debut === null && !eveille, get debut() { return debut; } };

@@ -225,6 +225,19 @@ body::before {                                          /* ciel fixe : marche au
 @keyframes sound-bar { from { transform: scaleY(0.25); } to { transform: scaleY(1); } }
 @keyframes sound-attend { from { transform: scaleY(0.25); } to { transform: scaleY(0.6); } }
 
+/* ----- La suite : le bouton flottant qui emmène le pays choisi vers la page suivante, à gauche du bouton son (suite.js) ----- */
+.suite { position: fixed; right: 84px; bottom: max(24px, env(safe-area-inset-bottom)); z-index: 1000; translate: 0 calc(100% + 40px); visibility: hidden; transition: translate .26s cubic-bezier(.5, 0, .9, .5), bottom .5s var(--ease), visibility 0s .26s; }
+.suite.vue { translate: none; visibility: visible; transition: translate .55s var(--ressort), bottom .5s var(--ease), visibility 0s; }
+.suite .btn { height: 48px; box-sizing: border-box; padding: 0 14px 8px 16px; gap: 12px; border-width: 2px; text-align: left; }
+.suite-texte { display: grid; gap: 3px; overflow: clip; overflow-clip-margin: 3px; }
+.suite small { font-size: var(--t-xs); font-weight: 500; line-height: 1; }
+.suite b { font-size: var(--t-s); font-weight: 800; line-height: 1; white-space: nowrap; }
+@media (max-width: 760px) {                             /* téléphone : au-dessus du menu, puis à sa place quand il se range */
+  .suite { right: 16px; bottom: calc(max(24px, env(safe-area-inset-bottom)) + 60px); }
+  .menu-replie .suite { bottom: max(24px, env(safe-area-inset-bottom)); }
+  .page-passeports:not([hidden]) ~ .suite { display: none; }      /* sur le globe, il est dans la fiche */
+}
+
 /* ----- Entrée : avec ou sans le son ----- */
 .pl-gate {
   position: fixed; left: 50%; top: calc(50% + 10vh); z-index: 1001;

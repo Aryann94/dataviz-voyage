@@ -52,7 +52,7 @@ PROMESSES_INTERDITES = r"\b(langues?|traducteurs?|interprètes?|faune|animal|ani
 # Style d'écriture du site, contrôlé sur les fichiers qui portent les textes du quiz.
 FICHIERS_STYLE = ["data/quiz_questions.json", "quiz.js", "quiz-decor.js", "quiz-mouvement.js", "quiz-moteur.js", "quiz-roue.js", "destinations.html",
                  "passeports.html", "budget.html", "navigation.js", "menu.js", "globe.js", "passeports.js", "recherche.js", "frise.js",
-                 "budget.js", "ticket.js", "mur.js", "liste.js", "echelle.js", "fps.js", "sound.js", "gate.js"]
+                 "budget.js", "ticket.js", "mur.js", "liste.js", "echelle.js", "fps.js", "sound.js", "gate.js", "suite.js"]
 STYLE_INTERDIT = (
     r"—|\b(plong\w+|tirer parti|optimis\w+|révolution\w*|libérer le potentiel|transcend\w+|réinvent\w+|"
     r"navigu\w+|rationalis\w+|sublim\w+|crucial\w*|incontournable\w*|fluide\w*|transformateur\w*|"

@@ -3,6 +3,7 @@ import { creerGlobe } from './globe.js';
 import { creerFrise } from './frise.js';
 import { creerRecherche } from './recherche.js';
 import { creerRelief } from './relief.js';
+import { creerLien, noterPays, paysDemande, proposer, sansPrix, versBudget } from './suite.js';
 
 // ----- Réglages -----
 const DEPART = 'FRA';
@@ -27,6 +28,7 @@ const COVID = { nom: 'Entrée refusée (Covid)', court: 'Refus (Covid)' };
 // Zoomer, c'est tourner une bague : 10 crans, plus aigus de près. Derrière le hublot du globe, la musique s'étouffe comme dans le casque de l'accueil.
 // vitre : au premier cran, puis au plus près. Sous 0,5, le filtre ne s'entend pas : cette musique a peu d'aigus.
 const BAGUE = { crans: 10, force: 0.6, vitre: [0.5, 0.95] };
+const ENVOL = 1500;                                             // ms : le monde prend ses couleurs, puis l'avion part vers le pays venu du quiz
 const etroit = W => W <= 760;                                   // le même seuil que dans passeports.css
 // Où sont le globe et sa frise, en px, pour une zone de W par H. ouverture : 0 quand un arceau tient le globe,
 // 1 quand le globe a reculé pour laisser la courbe se dérouler dessous. Ce que la page laisse libre : haut, sous les champs ;
@@ -98,7 +100,7 @@ async function demarrer() {
   titre.replaceWith(creerRelief('h1', titre.textContent));
   const canvas = racine.querySelector('.globe'), gauche = racine.querySelector('.pass-choix'), droite = racine.querySelector('.pass-infos');
   const etiquette = racine.querySelector('.decor-nom'), dit = racine.querySelector('.pass-dit'), tel = () => etroit(racine.clientWidth);
-  let durees = null, verifies = new Map();                       // chargés après le globe : ils ne servent qu'à la fiche
+  let durees = null, chiffres = null, verifies = new Map();                       // chargés après le globe : ils ne servent qu'à la fiche
   try {
     const [monde, visas, courbe] = await Promise.all([lire('img/globe/monde.json'), lire('data/visas_historique.json'), lire('data/visas_courbe.json')]);
     const aspects = Object.fromEntries(CODES.map((s, rang) => [s, { couleur: rvb(STATUTS[s].couleur), hauteur: STATUTS[s].hauteur, rang }]));
@@ -238,17 +240,23 @@ async function demarrer() {
     const regle = (de, vers) => h('div', { class: 'regle' },
       h('h2', {}, h('span', { text: nom(de) }), h('span', { class: 'regle-fleche', 'aria-label': 'vers' }), h('span', { text: nom(vers) })),
       h('p', { class: 'regle-statut' }, touche(statut(de, vers)), h('strong', { text: nommer(de, vers) }), annee !== derniere ? h('span', { text: `en ${mois()}` }) : duree(de, vers) && h('span', { text: `${duree(de, vers)} jours maximum` })));
+    // Le lien vers le budget reste là pour tous les pays. 40 ont un prix ; pour les autres, il le dit et mène à la liste.
+    const offreBudget = () => (!choisi || !chiffres ? null : chiffres.has(choisi.iso3) ? versBudget(choisi.iso3, choisi.nom) : sansPrix(chiffres.size));
+    const lienBudget = () => { const o = offreBudget(); return o && creerLien(o, 'btn--petit fiche-budget'); };      // téléphone : le bouton flottant couvrirait la fiche, il est dedans
     function remplir() {
       const p = choisi;
       fiche.setAttribute('aria-label', p.nom);
       fiche.replaceChildren(...(!p.iso3
-        ? [h('p', { text: 'Ce territoire n’a pas son propre passeport, et Passport Index ne donne pas ses règles d’entrée.' })]
-        : p.iso3 === passeport ? [h('p', { text: 'C’est le passeport que tu as choisi. Choisis un autre pays pour voir ses règles.' })]
+        ? [h('p', { text: 'Ce territoire n’a pas son propre passeport, et Passport Index ne donne pas ses règles d’entrée.' }), h('div', { class: 'fiche-actions' }, lienBudget())]
+        : p.iso3 === passeport ? [h('p', { text: 'C’est le passeport que tu as choisi. Choisis un autre pays pour voir ses règles.' }), h('div', { class: 'fiche-actions' }, lienBudget())]
           : [regle(passeport, p.iso3), regle(p.iso3, passeport),
-            h('button', { class: 'btn btn--petit', type: 'button', 'data-magnetic': 0.06, onclick: () => { prendre(p.iso3); canvas.focus({ preventScroll: true, focusVisible: false }); } }, 'Prendre ce passeport')]));
+            h('div', { class: 'fiche-actions' },
+              h('button', { class: 'btn btn--petit', type: 'button', 'data-magnetic': 0.06, onclick: () => { prendre(p.iso3); canvas.focus({ preventScroll: true, focusVisible: false }); } }, 'Prendre ce passeport'),
+              lienBudget())]));
     }
     // La fiche glisse derrière un bord, à l'arrivée comme au départ
     let bascule = null;
+    const suivre = () => proposer(page, offreBudget());
     function ouvrirFiche(p, approcher = false) {
       if (p === choisi) return;
       const avant = choisi;
@@ -263,6 +271,8 @@ async function demarrer() {
       isoler(null);
       if (p) remplir();
       sourcer();
+      noterPays(page, p?.iso3);
+      suivre();
       page.classList.toggle('a-fiche', !!p);
       bascule?.progress(1); bascule = null;
       const [duration, ease] = p ? [0.75, 'expo.out'] : [0.55, 'power3.inOut'];
@@ -366,18 +376,32 @@ async function demarrer() {
     totaux.forEach(({ compteur }) => compteur.poser(0));
     champ.poser(DEPART);
     await globe.preparer();
-    const ouvrir = () => { if (!passeport && !page.hidden) prendre(DEPART); };
+    // Le pays demandé par l'adresse : l'avion part quand le monde a pris ses couleurs. Déjà venu, il part tout de suite.
+    const partir = () => {
+      const p = globe.pays(paysDemande());
+      if (!p || p === choisi || page.hidden || page.inert) return;
+      if (p.iso3 === passeport) prendre(DEPART);
+      if (p.iso3 !== passeport) ouvrirFiche(p);
+    };
+    const ouvrir = () => {
+      if (page.hidden) return;
+      if (passeport) return partir();
+      prendre(DEPART);
+      setTimeout(() => { if (!choisi) partir(); }, calme ? 0 : ENVOL);
+    };
     page.addEventListener('page:prete', ouvrir);
     if (!page.hidden && !page.inert) setTimeout(ouvrir, calme ? 0 : 400);
     window.Globe = Object.assign(globe, { frise });
 
     // Les durées et les vérifications arrivent ensuite, sans retarder la page
-    Promise.all([import('d3'), lire('data/visas.csv', 'text'), lire('data/corrections_visas.csv', 'text')]).then(([d3, csv, notes]) => {
+    Promise.all([import('d3'), lire('data/visas.csv', 'text'), lire('data/corrections_visas.csv', 'text'), lire('data/budget.csv', 'text')]).then(([d3, csv, notes, prix]) => {
       durees = new Map(d3.csvParseRows(csv).filter(l => l[3]).map(l => [l[0] + l[1], l[3]]));
       durees.delete('passeport_iso3destination_iso3');
       verifies = new Map(d3.csvParse(notes).map(l => [l.passeport_iso3 + l.destination_iso3, l]));
+      chiffres = new Set(d3.csvParse(prix).map(l => l.iso3));
       if (choisi) remplir();
       sourcer();
+      suivre();
     }).catch(e => console.warn('Durées indisponibles', e));
   } catch (e) {
     console.warn('Globe indisponible', e);

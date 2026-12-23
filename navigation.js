@@ -159,7 +159,7 @@ const Pages = (() => {
     window.Menu?.plier(1600);
     if (historique) {
       avant.dataset.adresse = location.href;
-      url = pages.get(nom)?.dataset.adresse || url;    // une page déjà vue retrouve son adresse (le résultat du quiz, par exemple)
+      if (!new URL(url, location.href).search) url = pages.get(nom)?.dataset.adresse || url;    // une page déjà vue retrouve son adresse (le résultat du quiz, par exemple), sauf si le lien demande un pays
       history.pushState(null, '', url);
     }
     try {

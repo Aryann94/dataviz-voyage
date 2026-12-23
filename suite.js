@@ -1,0 +1,59 @@
+// ===== La suite : le pays choisi t'accompagne du quiz au globe, puis au budget =====
+// Un seul bouton pour tout le site, à côté du bouton son. Chaque page dit où il mène ; il se range quand on la quitte.
+// Le pays est écrit dans l'adresse (passeports.html?pays=JPN) : il reste après un F5, et le bouton Précédent le retrouve.
+const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ROULE = { duration: 320, easing: 'cubic-bezier(.16, 1, .3, 1)' };      // autre pays : le bouton reste là, seul son texte monte
+
+const VERS = {
+  passeports: { page: 'passeports.html', texte: 'Faut-il un visa\u00A0?' },
+  budget:     { page: 'budget.html',     texte: 'Combien ça coûte\u00A0?' },
+};
+const PASSEPORT = 'FRA';                                          // le passeport de départ : pour la France, pas de visa à regarder, on va droit au budget
+
+// Où mène un pays : { href, texte, nom }
+export const versPasseports = (iso3, nom) => (iso3 === PASSEPORT ? versBudget(iso3, nom) : lien('passeports', iso3, nom));
+export const versBudget = (iso3, nom) => lien('budget', iso3, nom);
+// Un pays sans prix : le bouton reste, et mène aux n pays qui en ont
+export const sansPrix = n => ({ href: VERS.budget.page, texte: `Voir les ${n}\u00A0budgets`, nom: 'Pas de prix pour ce pays' });
+const lien = (cle, iso3, nom) => ({ href: `${VERS[cle].page}?pays=${iso3}`, texte: VERS[cle].texte, nom });
+
+const FLECHE = '<span class="fleche fleche--droite" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 8h11M8.5 3.5 13 8l-4.5 4.5"/></svg></span>';
+// Le même lien, posé dans la page
+export function creerLien({ href, texte, nom }, classe = '') {
+  const a = Object.assign(document.createElement('a'), { className: `btn ${classe}`, href });
+  a.setAttribute('aria-label', `${texte} ${nom}`); a.title = nom;
+  a.append(texte); a.insertAdjacentHTML('beforeend', FLECHE);
+  return a;
+}
+
+// ----- Le bouton flottant -----
+const boite = Object.assign(document.createElement('div'), { className: 'suite' });
+boite.innerHTML = `<a class="btn"><span class="suite-texte"><small></small><b></b></span>${FLECHE}</a>`;
+document.body.append(boite);
+const bouton = boite.firstChild, [nomPays, question] = bouton.firstChild.children;
+const offres = new Map();                                         // page → son lien, ou null
+
+function montrer() {
+  const offre = [...offres].find(([page]) => !page.hidden && !page.inert)?.[1] ?? null;
+  if (offre && bouton.getAttribute('href') + nomPays.textContent !== offre.href + offre.nom) {
+    bouton.href = offre.href; nomPays.textContent = offre.nom; question.textContent = offre.texte;
+    if (!calme && boite.classList.contains('vue')) for (const e of [nomPays, question]) e.animate([{ transform: 'translateY(34px)' }, { transform: 'none' }], ROULE);
+  }
+  boite.classList.toggle('vue', !!offre);
+}
+// offre : versPasseports(…), versBudget(…) ou null pour ranger le bouton
+export function proposer(page, offre) {
+  if (!offres.has(page)) for (const moment of ['page:sortie', 'page:prete']) page.addEventListener(moment, montrer);
+  else if (offres.get(page)?.href === offre?.href) return;
+  offres.set(page, offre);
+  montrer();
+}
+
+// ----- Le pays dans l'adresse -----
+export const paysDemande = () => new URLSearchParams(location.search).get('pays');
+export function noterPays(page, iso3) {
+  if (page.hidden || page.inert) return;                          // une page cachée ne touche pas à l'adresse
+  const url = new URL(location.href);
+  if (iso3) url.searchParams.set('pays', iso3); else url.searchParams.delete('pays');
+  if (url.href !== location.href) history.replaceState(null, '', url);
+}

@@ -78,7 +78,8 @@
 .regle-statut { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; column-gap: 10px; padding-block: 10px; font-size: var(--t-m); line-height: var(--lh-sous); border-top: 1px solid var(--sand); }
 .regle-statut strong { font-weight: 500; }
 .regle-statut > span { font-weight: 700; }
-.fiche .btn { justify-self: start; }
+.fiche-actions { display: flex; flex-wrap: wrap; gap: var(--s-8); }
+@media (min-width: 761px) { .fiche .fiche-budget { display: none; } }
 
 /* ----- Les noms du départ et de l'arrivée, sur le globe. Ils grandissent depuis leur point ----- */
 .globe-nom { position: absolute; z-index: 1; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
@@ -152,6 +153,9 @@
   .volets { position: absolute; z-index: 3; left: var(--gutter); right: var(--gutter); bottom: var(--pied); margin: 0; }
   .fiche { box-shadow: 0 0 0 4px var(--cream); padding: var(--s-16); background: var(--key); border: 1px solid var(--key-edge); border-radius: var(--r-m); box-sizing: border-box; gap: var(--s-16); }
   .volet { align-self: end; }
+  .fiche-actions { flex-wrap: nowrap; gap: 6px; }
+  .fiche-actions .btn { flex: 1 1 auto; padding-inline: 8px; font-size: min(var(--t-s), 3.4vw); white-space: nowrap; }      /* les deux sur une ligne : la fiche laisse sa place au globe */
+  .fiche-actions .fleche { display: none; }
   .zoom { display: none; }                                    /* deux doigts suffisent */
   .frise-touche { width: 54px; }
 }

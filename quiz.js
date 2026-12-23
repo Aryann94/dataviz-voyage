@@ -9,6 +9,7 @@ import {
 } from './quiz-mouvement.js';
 import { creerRoue } from './quiz-roue.js';
 import { creerRelief } from './relief.js';
+import { creerLien, proposer, versPasseports } from './suite.js';
 
 const racine = document.getElementById('quiz');
 const page = racine.closest('.page');
@@ -30,6 +31,7 @@ let ancre = '';                   // partie « #r=… » de l'écran affiché
 let occupe = false;               // une question à la fois
 let animations = [];
 let scenes = null;                // les scènes au défilement de la page de résultat
+let montre = null;                // le pays dont parle la page de résultat : le bouton flottant y mène
 
 // Le quiz reste en mémoire quand on visite une autre page : caché, il ne touche ni à l'adresse ni au défilement
 const enRetrait = () => page.hidden || page.inert;
@@ -54,7 +56,12 @@ function h(balise, proprietes = {}, ...enfants) {
 }
 
 const vitre = v => { if (!enRetrait()) window.Sound?.vitre?.(v); };      // la musique s'étouffe derrière une vitre : 0 dehors, 1 tout au fond
+// Le premier écran a déjà son bouton : le flottant arrive quand on descend
+function suivrePays() {
+  if (!enRetrait()) proposer(page, montre && scrollY > innerHeight * 0.6 ? versPasseports(montre.iso3, montre.nom) : null);
+}
 function ecran(nom, ...contenu) {
+  if (nom !== 'resultat') { montre = null; suivrePays(); }
   if (nom !== 'depart') { roue?.arreter(); roue = null; }
   animations.forEach(a => a.kill());
   animations = [];
@@ -479,7 +486,9 @@ function resultat(reponses, enchaine = false) {
   const tampon = h('p', { class: 'tampon' }, h('b', { text: `${entier.format(gagnant.ressemblance)} %` }), 'de ressemblance');
   const texte = h('p', { class: 'pays-texte', text: brut.description });
   const suitePays = h('div', { class: 'pays-suite' },
-    h('button', { class: 'btn btn--primary', type: 'button', onclick: () => comparer(gagnant.pays.iso3) }, 'Pourquoi ce pays ?', fleche('bas')),
+    h('div', { class: 'pays-actions' },
+      h('button', { class: 'btn btn--primary', type: 'button', onclick: () => comparer(gagnant.pays.iso3) }, 'Pourquoi ce pays ?', fleche('bas')),
+      creerLien(versPasseports(gagnant.pays.iso3, gagnant.pays.nom))),
     h('button', { class: 'lien', type: 'button', text: `À l'opposé de toi : ${dernier.pays.nom} (${entier.format(dernier.ressemblance)} %)`, onclick: () => comparer(dernier.pays.iso3) }));
   const bas = h('div', { class: 'pays-bas' }, texte, suitePays);
   const fixe = h('div', { class: 'pays-fixe' }, h('div', { class: 'pays-scene' }, cadre, tampon, titre), bas);
@@ -506,6 +515,7 @@ function resultat(reponses, enchaine = false) {
     titreFace.textContent = insecable(`${l.pays.nom}, face à toi`);
     sousFace.textContent = `${rang === 1 ? '1er' : `${rang}e`} sur ${e.courant.length}, avec ${entier.format(l.ressemblance)} % de ressemblance.`;
     nomLegende.textContent = l.pays.nom;
+    montre = l.pays; suivrePays();
     revenir.hidden = e.actif === gagnant.pays.iso3;
     radar.montrer(l, e.axe);
     criteres.forEach((c, a) => {
@@ -699,6 +709,7 @@ try {
   const recadrer = () => { if (!page.hidden) cadrerPays(); };
   addEventListener('hashchange', suivre);
   addEventListener('resize', recadrer);
+  addEventListener('scroll', suivrePays, { passive: true });
   document.fonts.load('100px Evori').then(recadrer);
   page.addEventListener('page:entree', () => {
     suivre();
@@ -708,6 +719,7 @@ try {
   page.addEventListener('page:sortie', () => { scenes?.pause(); });
   new MutationObserver(() => { if (page.hidden) roue?.arreter(); else roue?.lancer(); }).observe(page, { attributeFilter: ['hidden'] });      // cachée, la roue ne calcule plus rien
   page.addEventListener('page:prete', () => {
+    suivrePays();
     if (page.dataset.ecran !== 'resultat') return;
     if (scenes) scenes.reprendre(); else page.installer();
   });

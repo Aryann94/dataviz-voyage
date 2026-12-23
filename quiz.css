@@ -159,6 +159,7 @@
 .pays-bas { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-32) var(--s-96); align-items: start; margin-top: calc(var(--s-96) + 2vw); }
 .pays-texte { max-width: 60ch; font-size: var(--t-l); line-height: var(--lh-texte); text-wrap: pretty; }
 .pays-suite { display: grid; justify-items: start; gap: var(--s-16); }
+.pays-actions { display: flex; flex-wrap: wrap; gap: var(--s-8); }
 
 /* La photo est une fenêtre sur une image qui fait déjà la taille de l'écran : elle s'ouvre (--ouvert), puis la page monte dessus (--passe) */
 .pays.anime { --sous: var(--s-32); height: calc(200lvh + 90vh); }

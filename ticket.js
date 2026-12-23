@@ -6,7 +6,8 @@ import { ressort, avancer, poser, borner, freiner, calme } from './ressort.js';
 const TETE   = 94;                     // px : le nom du pays, le prix d'une journée et celui de la chambre
 const LIGNE  = [40, 48];               // px : une ligne, à la souris puis au doigt
 const BAS    = 620;                    // px : sous cette hauteur, le papier garde sa taille et son contenu défile, avec une barre dans sa marge
-const AISE   = 51;                     // px : une ligne, quand il défile
+const AISE   = 47;                     // px : une ligne, quand il défile
+const LARGE  = 84;                     // px : une ligne au plus. Sur un grand écran, le ticket s'arrête au lieu d'étirer du vide
 const PIED   = 30;                     // px : le bas dentelé, qui ne défile pas
 const BORD   = 18;                     // px : la marge gauche du papier
 const BARRE  = [2, 22, 36];            // px : la barre de couleur couchée au-dessus des lignes : son haut, sa hauteur, la place qu'elle prend
@@ -35,7 +36,7 @@ export function creerImprimante({ zone, postes, niveaux, tons, euros, changerNiv
   const balance = ressort(0, 5.5, 0.16, 0.01), tire = ressort(0, 13, 0.7, 0.1);      // degrés, puis px de papier tiré en trop
   const sortie = { t: calme ? 1 : 0, duree: TIRAGE[0] };
   let bout = calme ? 0 : -40;                                     // px de papier déjà sortis de la machine : budget.js en tire le bruit de l'imprimante
-  let numero = 0, vu = '', somme = 0, fixe = null, rang = LIGNE[0], tenu = null, T = creer();      // tenu : la hauteur voulue pendant qu'on tire
+  let numero = 0, vu = '', somme = 0, fixe = null, libre = 34, rang = LIGNE[0], tenu = null, T = creer();      // tenu : la hauteur voulue pendant qu'on tire
 
   const bas = () => fixe === null && zone.clientHeight < BAS;      // écran bas : l'intérieur du ticket défile
 
@@ -95,10 +96,10 @@ export function creerImprimante({ zone, postes, niveaux, tons, euros, changerNiv
 
   // La hauteur suit le prix, sans jamais sortir de la page. Pendant qu'on tire, le bas du papier reste sous la main.
   function mesurer() {
-    const pied = T.pied.offsetHeight, serre = bas(), mini = BARRE[2] + postes.length * (serre ? AISE : rang), place = fixe ?? zone.clientHeight - TETE - pied - 34;
+    const pied = T.pied.offsetHeight, serre = bas(), mini = BARRE[2] + postes.length * (serre ? AISE : rang), place = fixe ?? Math.min(BARRE[2] + postes.length * LARGE, zone.clientHeight - TETE - pied - libre);
     const part = borner(0, 1, Math.log(Math.max(1, somme) / COTES[0]) / Math.log(COTES[1] / COTES[0]));
     const lignes = serre ? mini : mini + Math.max(0, place - mini) * part;
-    const vue = serre ? Math.min(lignes + pied, zone.clientHeight - TETE - PIED - 34) : lignes + pied, fin = serre ? PIED : 0;      // la hauteur montrée entre l'en-tête et le bas dentelé
+    const vue = serre ? Math.min(lignes + pied, zone.clientHeight - TETE - PIED - libre) : lignes + pied, fin = serre ? PIED : 0;      // la hauteur montrée entre l'en-tête et le bas dentelé
     if (tenu !== null) poser(tire, borner(-90, 190, tenu - TETE - vue - fin));
     T.hauteur = TETE + vue + fin + tire.v;
     T.e.classList.toggle('defile', serre);
@@ -107,8 +108,9 @@ export function creerImprimante({ zone, postes, niveaux, tons, euros, changerNiv
   }
 
   return {
+    // dessous : la hauteur prise par la source, en bas de la page. Le ticket s'arrête au-dessus.
     // place : la hauteur donnée aux quatre lignes quand la page défile. null : le ticket remplit la hauteur de sa zone. doigt : des lignes plus hautes.
-    cadrer(place, doigt) { fixe = place; rang = LIGNE[+doigt]; if (place === null) zone.style.height = ''; vu = ''; },
+    cadrer(place, doigt, dessous = 0) { fixe = place; libre = dessous + 26; rang = LIGNE[+doigt]; if (place === null) zone.style.height = ''; vu = ''; },
 
     // Les textes. voyage : { nom, parJour, duree, details: [prix d'une journée], choix: [niveau], budget: null ou [ligne, phrase] }
     remplir({ nom, parJour, chambre, duree, details, choix, budget }) {
