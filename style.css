@@ -1,6 +1,9 @@
 /* ===== Polices ===== */
 @font-face { font-family: 'Evori'; src: url('fonts/Evori.ttf'); font-display: swap; }
-/* Bricolage Grotesque : chargée depuis Google Fonts dans index.html */
+/* Bricolage Grotesque : tous les réglages de graisse et de taille dans un seul fichier. Les deux derniers ne sont demandés que pour une lettre qu'ils sont seuls à avoir (ž, ł, ộ) */
+@font-face { font-family: 'Bricolage Grotesque'; font-weight: 200 800; font-display: swap; src: url('fonts/BricolageGrotesque-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Bricolage Grotesque'; font-weight: 200 800; font-display: swap; src: url('fonts/BricolageGrotesque-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Bricolage Grotesque'; font-weight: 200 800; font-display: swap; src: url('fonts/BricolageGrotesque-vietnamien.woff2') format('woff2'); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
 
 /* Couleurs, espacements, typographie : variables.css */
 
@@ -22,6 +25,7 @@ body::before {                                          /* ciel fixe : marche au
   content: ''; position: fixed; inset: 0; z-index: -1;
   background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 55%, var(--sky-bottom) 100%);
 }
+html.lenis-stopped { overflow: clip; }                  /* le défilement doux (Lenis) est arrêté : la page ne bouge plus, même au doigt */
 .is-loading:not(.en-transition) body { overflow: hidden; height: 100vh; }   /* pas de défilement pendant le chargement */
 
 /* ===== Pages et navigation (navigation.js) ===== */
@@ -63,6 +67,7 @@ body::before {                                          /* ciel fixe : marche au
   .menu-forme { position: absolute; z-index: -1; left: 50%; top: 23px; width: 1px; height: 1px; overflow: visible; pointer-events: none; }   /* l'origine du dessin est au centre des gouttes */
   .menu-bord { fill: var(--key-edge); stroke: var(--key-edge); stroke-width: calc(4px - 2px * var(--m)); stroke-linejoin: round; }
   .menu-tranche { fill: var(--key-shade); }
+  .menu-tranche-1 { fill: var(--sand); }
   .menu-dessus { fill: var(--key); }
   .menu-actif { fill: var(--dawn); }
   .menu--liquide a { justify-content: center; overflow: clip; height: calc(10px + 26px * var(--m)); padding: 0 calc(12px * var(--m)); border-radius: calc(5px + 13px * (1 - var(--m))); }
@@ -95,7 +100,10 @@ body::before {                                          /* ciel fixe : marche au
   position: relative;
   height: calc(var(--ecran) + var(--zoom-scroll));
 }
-@media (pointer: coarse) { .hero-track { --zoom-scroll: 80lvh; } }   /* téléphone : plongée plus courte (120lvh sur ordinateur) */
+@media (pointer: coarse) {                              /* téléphone : un coup de pouce envoie la page bien plus loin qu'une molette */
+  .hero-track { --zoom-scroll: 200lvh; }
+  html:has(.page-accueil:not([hidden], [inert])) { overscroll-behavior-y: none; }      /* pas de rebond tout en bas : il montrait un vide sous la scène */
+}
 
 .hero { position: sticky; top: 0; height: var(--ecran); overflow: hidden; }
 #scene {
@@ -163,9 +171,9 @@ body::before {                                          /* ciel fixe : marche au
 
 /* ===== Boutons ===== */
 .btn {
-  --shade: var(--key-shade);                       /* bande claire de l'ombre (8 px) */
+  --shade: var(--key-shade); --shade-1: var(--sand);      /* les deux ombres : la foncée (6 px), la claire (8 px) */
   --edge:  var(--key-edge);                       /* liseré foncé (4 px), contour et texte */
-  --inner: inset 0 -4px 0 var(--edge), inset 0 -8px 0 var(--shade);   /* le relief intérieur */
+  --inner: inset 0 -4px 0 var(--edge), inset 0 -6px 0 var(--shade), inset 0 -8px 0 var(--shade-1);   /* le relief intérieur */
   --outer: 0 0 0 0 transparent;           /* halo et anneau clavier (vides par défaut) */
   display: inline-flex; align-items: center; justify-content: center; gap: var(--s-8);
   padding: 12px 18px 18px;                /* plus de place en bas : les ombres y prennent 8 px */
@@ -177,10 +185,10 @@ body::before {                                          /* ciel fixe : marche au
   transition: box-shadow 0.12s ease, padding 0.12s ease;
 }
 .btn:active {                             /* il s'enfonce : ombres réduites, texte 2 px plus bas */
-  --inner: inset 0 -2px 0 var(--edge), inset 0 -4px 0 var(--shade);
+  --inner: inset 0 -2px 0 var(--edge), inset 0 -3px 0 var(--shade), inset 0 -4px 0 var(--shade-1);
   padding: 14px 18px 16px;
 }
-.btn--secondary { --shade: #808080; --edge: #202020; background: var(--key-white); }
+.btn--secondary { --shade: #808080; --shade-1: #CCCCCC; --edge: #202020; background: var(--key-white); }
 
 /* Contour clavier : anneau crème puis anneau encre, lisible sur fond clair comme foncé */
 .btn:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; --outer: 0 0 0 6px var(--ink); }
@@ -219,9 +227,9 @@ body::before {                                          /* ciel fixe : marche au
 .is-loading .sound-volume { display: none; }
 .sound-volume input { appearance: none; position: absolute; left: 50%; top: calc(50% - 5px); width: 132px; height: 44px; margin: -22px 0 0 -66px; rotate: -90deg; background: none; cursor: pointer; }
 .sound-volume input::-webkit-slider-runnable-track { height: 12px; box-sizing: border-box; background: var(--key-white); border: var(--stroke) solid var(--ink); border-radius: 8px; }
-.sound-volume input::-webkit-slider-thumb { appearance: none; width: 26px; height: 28px; margin-top: -10px; background: var(--key); border: 1px solid var(--key-edge); border-radius: 7px; box-shadow: inset 3px 0 0 var(--key-edge), inset 6px 0 0 var(--key-shade); cursor: grab; }      /* couché de 90 degrés : son relief est à gauche pour se voir en bas */
+.sound-volume input::-webkit-slider-thumb { appearance: none; width: 26px; height: 28px; margin-top: -10px; background: var(--key); border: 1px solid var(--key-edge); border-radius: 7px; box-shadow: inset 3px 0 0 var(--key-edge), inset 5px 0 0 var(--key-shade), inset 7px 0 0 var(--sand); cursor: grab; }      /* couché de 90 degrés : son relief est à gauche pour se voir en bas */
 .sound-volume input::-moz-range-track { height: 8px; background: var(--key-white); border: var(--stroke) solid var(--ink); border-radius: 8px; }
-.sound-volume input::-moz-range-thumb { box-sizing: border-box; width: 26px; height: 28px; background: var(--key); border: 1px solid var(--key-edge); border-radius: 7px; box-shadow: inset 3px 0 0 var(--key-edge), inset 6px 0 0 var(--key-shade); cursor: grab; }
+.sound-volume input::-moz-range-thumb { box-sizing: border-box; width: 26px; height: 28px; background: var(--key); border: 1px solid var(--key-edge); border-radius: 7px; box-shadow: inset 3px 0 0 var(--key-edge), inset 5px 0 0 var(--key-shade), inset 7px 0 0 var(--sand); cursor: grab; }
 .sound-volume input:focus-visible { outline: var(--stroke) solid var(--ink); outline-offset: -4px; border-radius: var(--r-s); }
 @keyframes sound-bar { from { transform: scaleY(0.25); } to { transform: scaleY(1); } }
 @keyframes sound-attend { from { transform: scaleY(0.25); } to { transform: scaleY(0.6); } }

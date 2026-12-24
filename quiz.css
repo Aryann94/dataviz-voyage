@@ -58,7 +58,6 @@
 .relief--masque .lettre { will-change: transform; }
 .en-vol { --bord: 0px; transform: translateY(calc(var(--vol) * 1%)); clip-path: inset(max(0%, var(--vol) * -1%) calc(-1 * var(--bord)) max(0%, var(--vol) * 1%) round var(--rayon, var(--r-s))); will-change: transform, clip-path; }   /* --rayon : celui de l'élément */
 :is(.photo-choix, .touche-choix, .console) { --rayon: var(--r-l); }
-.tris button { --rayon: var(--r-full); }
 .en-vol img { transform: scale(var(--zoom, 1)); }
 .attend:is(h2, p, .relief) { visibility: hidden; }
 .attend.tris button, .attend.fin-actions > * { clip-path: inset(0 0 100% 0); }
@@ -113,7 +112,7 @@
 .choix-texte strong { font-weight: 700; line-height: var(--lh-sous); letter-spacing: var(--ls-sous); text-wrap: balance; }
 
 /* Duels d'affiches : encre et crème, la couleur revient sous la souris */
-.photo-choix { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; background: var(--key); border: var(--trait-carte) solid var(--ink); border-radius: var(--r-l); box-shadow: inset 0 calc(-1 * var(--tranche)) 0 var(--key-edge), inset 0 calc(-2 * var(--tranche)) 0 var(--key-shade); transition: flex-grow .7s var(--ease); }
+.photo-choix { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; background: var(--key); border: var(--trait-carte) solid var(--ink); border-radius: var(--r-l); box-shadow: inset 0 calc(-1 * var(--tranche)) 0 var(--key-edge), inset 0 calc(-1.5 * var(--tranche)) 0 var(--key-shade), inset 0 calc(-2 * var(--tranche)) 0 var(--sand); transition: flex-grow .7s var(--ease); }
 .photo-choix .fenetre { position: relative; display: block; min-height: 0; box-sizing: border-box; overflow: hidden; background: var(--sand); border: var(--trait-carte) solid var(--ink); border-radius: calc(var(--r-l) - 12px); }
 .photo-choix { --tranche: 8px; }
 .choix > .photo-choix { padding: 14px 14px calc(2 * var(--tranche)); }
@@ -287,7 +286,7 @@
 /* Et si : la console et le classement */
 .etsi { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-48) var(--s-96); align-items: start; padding: var(--section) var(--gutter); scroll-margin-top: calc(-1 * var(--section) + var(--menu-h)); }
 .etsi-tete { grid-column: 1 / -1; display: grid; gap: var(--pres); }
-.console { position: sticky; top: var(--menu-h); padding: var(--s-32) var(--s-24) var(--s-48); color: var(--key-edge); background: var(--dawn); border: var(--stroke) solid var(--key-edge); border-radius: var(--r-l); box-shadow: inset 0 -8px 0 var(--key-edge), inset 0 -16px 0 var(--dawn-shade); }
+.console { position: sticky; top: var(--menu-h); padding: var(--s-32) var(--s-24) var(--s-48); color: var(--key-edge); background: var(--dawn); border: var(--stroke) solid var(--key-edge); border-radius: var(--r-l); box-shadow: inset 0 -8px 0 var(--key-edge), inset 0 -12px 0 var(--dawn-shade), inset 0 -16px 0 var(--dawn-shade-1); }
 .console-pistes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--s-8); }
 .curseur { user-select: none; display: grid; justify-items: center; gap: var(--s-16); min-width: 0; font-size: var(--t-s); font-weight: 700; text-align: center; white-space: nowrap; }
 .curseur-piste { position: relative; display: flex; flex-direction: column; justify-content: space-between; align-items: center; width: 64px; max-width: 100%; height: clamp(224px, 34vh, 320px); padding: var(--s-24) 0; box-sizing: border-box; border-radius: var(--r-m); cursor: grab; touch-action: none; user-select: none; }
@@ -302,13 +301,13 @@
 .curseur.inactif { opacity: .5; }
 .curseur.inactif .curseur-piste { cursor: default; }
 .console-bas { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s-24); min-height: 48px; margin-top: var(--s-24); padding: var(--s-8) var(--s-8) 0; border-top: var(--stroke) solid var(--key-edge); }
-.bilan { font-weight: 700; }
+.etsi-bilan { font-weight: 700; }      /* pas « .bilan » : Passeports a la sienne, et les feuilles des pages restent chargées ensemble */
 
 .classement { display: grid; justify-items: start; gap: var(--s-24); min-width: 0; }
 .tris { display: flex; flex-wrap: wrap; gap: var(--s-8); }
-.tris button { min-height: 40px; padding: 0 var(--s-16); color: var(--ink); font-size: var(--t-s); font-weight: 600; background: none; border: 1.5px solid var(--ink); border-radius: var(--r-full); cursor: pointer; transition: background var(--d-fast), color var(--d-fast); }
+.tris button { display: flex; align-items: center; box-sizing: border-box; height: 42px; padding: 0 14px 7px; font: 700 var(--t-s)/1 var(--font-text); color: var(--key-edge); background: var(--key-white); border: 1px solid var(--key-edge); border-radius: var(--r-s); box-shadow: var(--relief); cursor: pointer; }      /* les mêmes touches que les filtres de Budget (.pastille) */
 .tris button:hover { background: var(--sand-light); }
-.tris button[aria-pressed="true"] { color: var(--cream); background: var(--ink); }
+.tris button[aria-pressed="true"] { padding-bottom: 3px; background: var(--dawn); box-shadow: var(--relief-low); }
 .rangs { width: 100%; }
 .rangs button { display: grid; grid-template-columns: 1.6em minmax(0, 10.5em) minmax(0, 1fr) 3.4em; align-items: center; gap: var(--s-16); width: 100%; min-height: 48px; padding: 0 var(--s-8); border: 0; border-radius: var(--r-s); background: none; color: inherit; font-size: inherit; text-align: left; cursor: pointer; transition: background var(--d-fast); }
 .rangs button:hover { background: var(--key); }

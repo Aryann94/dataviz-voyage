@@ -19,7 +19,7 @@ const Menu = (() => {
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('class', 'menu-forme'); svg.setAttribute('aria-hidden', 'true');
   const cree = (balise, classe) => { const e = document.createElementNS(NS, balise); e.setAttribute('class', classe); svg.append(e); return e; };
-  const bord = cree('path', 'menu-bord'), tranche = cree('path', 'menu-tranche'), dessus = cree('path', 'menu-dessus'), actif = cree('rect', 'menu-actif');
+  const bord = cree('path', 'menu-bord'), tranche = cree('path', 'menu-tranche'), claire = cree('path', 'menu-tranche-1'), dessus = cree('path', 'menu-dessus'), actif = cree('rect', 'menu-actif');
 
   const m = { v: 1, vitesse: 0, but: 1 };         // 0 = gouttes, 1 = barre
   const part = liens.map(() => ({ v: 0, vitesse: 0, but: 0 }));   // 1 = page en cours : la forme orange passe d'un lien à l'autre
@@ -82,7 +82,7 @@ const Menu = (() => {
     });
     const colle = 4 * LIEN * marche(0.05, 0.4, v) * (1 - marche(0.72, 1, v));
     const liste = morceaux(profil(gouttes, h, r, colle), -total / 2 - dehors - 1, total / 2 + dehors + 1);
-    bord.setAttribute('d', trace(liste, 8 * v)); tranche.setAttribute('d', trace(liste, 4 * v)); dessus.setAttribute('d', trace(liste, 0));
+    bord.setAttribute('d', trace(liste, 8 * v)); tranche.setAttribute('d', trace(liste, 4 * v)); claire.setAttribute('d', trace(liste, 2 * v)); dessus.setAttribute('d', trace(liste, 0));
     const somme = part.reduce((s, p) => s + p.v, 0) || 1, moyenne = t => t.reduce((s, y, i) => s + y * part[i].v, 0) / somme;
     const w = moyenne(l), ha = entre(5, 18, v);
     for (const [k, y] of Object.entries({ x: moyenne(centres) - w / 2, y: -ha, width: w, height: 2 * ha, rx: Math.min(ha, entre(ha, 5, marche(0.55, 1, v))) })) actif.setAttribute(k, Math.max(k === 'x' || k === 'y' ? -1e4 : 0, y).toFixed(2));

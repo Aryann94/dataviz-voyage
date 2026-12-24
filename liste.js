@@ -117,7 +117,7 @@ export function creerListe({ element, tickets, couleurs, tons, nomCourt, prix, d
       papier(bout - 3, bout, y0, y1, DENTS); remplir(tons.bandes[1]);
       if (l.queue.v > 0.9 && F.ecrit) ecrire(prix(l.t), fin + 7, m, tons.encre, QUEUE - 16);
     }
-    g.fillStyle = tons.ombre; g.fillRect(G.bord, y0, 9, y1 - y0);       // l'ombre de la fente d'où il sort
+    if (l !== choisie) [9, 5].forEach((large, i) => { g.fillStyle = tons.bandes[i]; g.fillRect(G.bord, y0, large, y1 - y0); });      // l'ombre de la fente d'où il sort, en deux tons
     ecrire(nomCourt(l.t), l.tete - G.nom + G.marge, m, l === choisie ? tons.creme : tons.encre, G.nom - G.marge - 7);
   }
   function couper(l, de, jusqua, queue) {

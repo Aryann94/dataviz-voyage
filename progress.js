@@ -54,7 +54,7 @@ const Progress = (() => {
     const real = () => items.reduce((s, it) => s + it.weight * it.frac, 0) / total;
 
     items.forEach(it => {
-      const set = v => { it.frac = Math.max(it.frac, v); };          // ne recule jamais
+      const set = v => { it.frac = Math.max(it.frac, Math.min(1, v)); };          // ne recule jamais, et une tâche ne compte pas plus que sa part
       if (it.type === 'image') loadImage(it.url, set);
       else if (it.type === 'fetch') loadFetch(it.url, set);
       else if (it.type === 'sim') loadSim(it.ms, set);

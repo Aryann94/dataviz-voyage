@@ -104,6 +104,7 @@ async function demarrer() {
   const canvas = racine.querySelector('.globe'), gauche = racine.querySelector('.pass-choix'), droite = racine.querySelector('.pass-infos');
   const etiquette = racine.querySelector('.decor-nom'), dit = racine.querySelector('.pass-dit'), petit = matchMedia('(max-width: 760px)'), tel = () => petit.matches;
   let durees = null, chiffres = null, verifies = new Map();                       // chargés après le globe : ils ne servent qu'à la fiche
+  const souffler = window.Pages.souffleur(page);      // la page rend la main entre deux étapes. Tout reste caché jusqu'au bout, et arrive d'un coup (data-attendre, passeports.css)
   try {
     const [monde, visas, courbe] = await Promise.all([lire('img/globe/monde.json'), lire('data/visas_historique.json'), lire('data/visas_courbe.json')]);
     const aspects = Object.fromEntries(CODES.map((s, rang) => [s, { couleur: rvb(STATUTS[s].couleur), hauteur: STATUTS[s].hauteur, rang }]));
@@ -139,8 +140,9 @@ async function demarrer() {
       if (n !== cran && aLaMain) window.Sound?.cran?.(part, BAGUE.force);      // pendant un vol le globe s'approche seul, et l'avion suffit
       cran = n;
     }
+    await souffler();
     const globe = await creerGlobe(canvas, {
-      monde, calme,
+      monde, calme, souffler,
       place: (W, H) => cadre(frise?.ouverture ?? 0, W, H),
       gene: () => jugerNoms(),
       avantImage(dt) { if (frise?.avancer(dt)) { globe.replacer(); caler(); } if (tel()) tiroir.avancer(dt); },
@@ -159,6 +161,7 @@ async function demarrer() {
       auDessin: (part, plein) => { placerNoms(); ecouterZoom(part); deployer(plein); },
       auZoom: (z, main = false) => { aLaMain = main; plus.disabled = !tel() && z >= 5; moins.disabled = z <= 1; },
     });
+    await souffler();
     const noms = globe.noms().sort((a, b) => a.nom.localeCompare(b.nom, 'fr')), nom = iso3 => globe.pays(iso3).nom;
 
     // ----- Colonne de gauche : ton passeport, puis ce qu'il ouvre. Chaque ligne sert aussi de légende au globe -----
@@ -199,6 +202,7 @@ async function demarrer() {
     };
     const sourcer = () => source.replaceChildren(...provenance());
 
+    await souffler();
     // ----- Colonne de droite : où tu vas, puis la fiche du pays -----
     const cherche = creerRecherche({
       titre: 'Destination', vide: 'Cherche un pays', options: noms, detail: iso3 => touche(statut(passeport, iso3)),
@@ -379,6 +383,7 @@ async function demarrer() {
       if (isole && a !== derniere && [lignes.get('eta').codes, lignes.get('visa_requis').codes].includes(isole)) isoler(null); else eclairer();      // un filtre dont la ligne se replie n'a plus de sens
     }
 
+    await souffler();
     // ----- La frise, sous le globe. Survolée, la courbe donne chacun de ses 57 relevés -----
     const trou = ([a, b]) => { const debut = moisDe(a, a.slice(0, 4) !== b.slice(0, 4)); return `${/^[aeiou]/.test(debut) ? 'd’' : 'de '}${debut} à ${moisDe(b)}`; };
     frise = creerFrise(courbe, {
@@ -431,6 +436,7 @@ async function demarrer() {
     globe.viser(DEPART, 0);
     totaux.forEach(({ compteur }) => compteur.poser(0));
     champ.poser(DEPART);
+    await souffler();
     await globe.preparer();
     // Le pays demandé par l'adresse : l'avion part quand le monde a pris ses couleurs. Déjà venu, il part tout de suite.
     const partir = () => {

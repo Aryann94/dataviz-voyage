@@ -81,8 +81,8 @@ async function demarrer() {
   const style = getComputedStyle(document.documentElement), teinte = n => style.getPropertyValue(n).trim();
   const couleurs = POSTES.map(p => teinte(p.couleur));
   const tons = {
-    encre: teinte('--ink'), creme: teinte('--cream'), papier: teinte('--key-white'), dos: '#EFE5D2', bandes: [teinte('--sand'), '#A39A8C'],
-    doux: teinte('--soft'), coupe: '#3D3D5F', filet: teinte('--line'), trace: '#F6EAD2', ombre: 'rgba(13, 13, 51, .3)', pli: 'rgba(13, 13, 51, .2)',
+    encre: teinte('--ink'), creme: teinte('--cream'), papier: teinte('--key-white'), dos: '#EFE5D2', bandes: [teinte('--sand'), teinte('--sand-2')],
+    doux: teinte('--soft'), coupe: '#3D3D5F', filet: teinte('--line'), trace: '#F6EAD2', pli: 'rgba(13, 13, 51, .2)',
   };
   const imprimante = creerImprimante({
     zone: $('.ticket-zone'), postes: POSTES.map(({ nom }, k) => ({ nom, couleur: couleurs[k] })), niveaux: NIVEAUX.map(n => n[1]), tons, euros, reveiller,

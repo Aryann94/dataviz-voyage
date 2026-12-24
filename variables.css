@@ -8,7 +8,8 @@
   --sky-mid:    #FFF6E3;
   --sky-bottom: #FFF9E5;
   --sky-blue:   #E8EEF7;   /* ciel en vraies couleurs, sous la loupe */
-  --sand:       #CFC6B5;   /* bande d'ombre des lettres */
+  --sand:       #CFC6B5;   /* les deux ombres du site, à bord net : la claire */
+  --sand-2:     #A39A8C;   /* et la foncée, contre l'encre. D'abord sous les lettres, puis sur le globe et les papiers */
   --sand-light: #F3DFB8;   /* survol, sélection */
   --soft:       #55556E;   /* texte secondaire (contraste 6,9 sur --cream) */
   --line:       #DAD5D0;   /* filets */
@@ -17,7 +18,7 @@
   --key:        #FFF3DD;   /* dessus d'une touche */
   --key-white:  #FFFFFF;
   --key-edge:   #201F1C;   /* tranche foncée, texte */
-  --key-shade:  #807A6F;   /* tranche claire */
+  --key-shade:  #807A6F;   /* tranche : l'ombre foncée d'une touche, plus sombre que --sand-2 parce qu'elle est fine. La claire est --sand */
 
   /* ----- Couleurs : les ciels du quiz, un par question, de l'espace au grand jour -----
      La nuit reste plus claire que l'encre, pour que contours et reliefs encre se voient partout. */
@@ -35,7 +36,8 @@
   --alt-11: #FBE1C3;
   --alt-12: #FFF7E6;       /* la page du résultat */
   --dawn:       var(--alt-9);
-  --dawn-shade: #B97F5D;
+  --dawn-shade:   #9A6848;   /* les deux ombres d'une touche orange, celles des lettres sélectionnées (relief.js) */
+  --dawn-shade-1: #CB946F;
   --globe-sea:  #4B46A8;
   --globe-land: #8276CC;
   --globe-lit:  #F7CEA8;   /* les 41 pays du quiz */
@@ -51,7 +53,6 @@
   --statut-inconnu:   #ECE6DC;
   --statut-chez-soi:  #FFFFFF;
   --globe-papier:       #FFFBF0;
-  --globe-papier-ombre: #DDD2BC;
   --globe-ligne:        #D3CBDA;   /* les fines lignes de la mer */
 
   /* ----- Couleurs : données (vérifiées pour le daltonisme) ----- */
@@ -106,9 +107,9 @@
   --r-l: 32px;
   --r-full: 999px;
   --stroke: 2px;
-  --relief:     inset 0 -4px 0 var(--key-edge), inset 0 -8px 0 var(--key-shade);
-  --relief-low: inset 0 -2px 0 var(--key-edge), inset 0 -4px 0 var(--key-shade);      /* touche enfoncée */
-  --relief-big: inset 0 -8px 0 var(--key-edge), inset 0 -16px 0 var(--key-shade);     /* grande touche */
+  --relief:     inset 0 -4px 0 var(--key-edge), inset 0 -6px 0 var(--key-shade), inset 0 -8px 0 var(--sand);
+  --relief-low: inset 0 -2px 0 var(--key-edge), inset 0 -3px 0 var(--key-shade), inset 0 -4px 0 var(--sand);      /* touche enfoncée */
+  --relief-big: inset 0 -8px 0 var(--key-edge), inset 0 -12px 0 var(--key-shade), inset 0 -16px 0 var(--sand);     /* grande touche */
 
   /* ----- Mouvement ----- */
   --ease: cubic-bezier(.16, 1, .3, 1);     /* départ vif, longue pose */

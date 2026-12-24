@@ -30,7 +30,7 @@ function dents(large, y, dx = 0) {
 }
 const papier = (large, H, dx = 0) => `M${dx} -12L${dx} ${H.toFixed(1)}${dents(large, H, dx)}L${large + dx} -12Z`;
 
-// postes : [{ nom, couleur }] ; niveaux : [nom] ; tons : { encre, papier, bandes, ombre }
+// postes : [{ nom, couleur }] ; niveaux : [nom] ; tons : { encre, papier, bandes }
 // changerNiveau(poste, niveau) ; jours : { lire(), changer(n), max } ; reveiller() relance le dessin
 export function creerImprimante({ zone, postes, niveaux, tons, euros, changerNiveau, jours, reveiller }) {
   const balance = ressort(0, 5.5, 0.16, 0.01), tire = ressort(0, 13, 0.7, 0.1);      // degrés, puis px de papier tiré en trop
@@ -64,7 +64,7 @@ export function creerImprimante({ zone, postes, niveaux, tons, euros, changerNiv
       bloc: tracer('path', { fill: tons.encre, stroke: tons.encre, 'stroke-width': 5, 'stroke-linejoin': 'round' }),
       blanc: tracer('path', { fill: tons.papier }),
       bandes: tons.bandes.map(c => tracer('path', { fill: c })),
-      ombre: tracer('rect', { y: -10, height: 26, fill: tons.ombre }),               // l'ombre de la machine sur le papier
+      ombres: [26, 21].map((height, i) => tracer('rect', { y: -10, height, fill: tons.bandes[i] })),               // l'ombre de la machine sur le papier, en deux tons : la foncée contre la machine
       parts: postes.map(({ couleur }) => tracer('rect', { y: BARRE[0], height: BARRE[1], fill: couleur, stroke: tons.encre, 'stroke-width': 2 }, dessin)),
       pli: tracer('path', { fill: 'none', stroke: tons.encre, 'stroke-width': 1.5, 'stroke-dasharray': '6 5' }, dessin),
     };
@@ -174,7 +174,7 @@ export function creerImprimante({ zone, postes, niveaux, tons, euros, changerNiv
         const haut = H - 17 + 8 * i, retour = dents(large, H).split('L').slice(1, -1).reverse().map(q => `L${q}`).join('');
         p.setAttribute('d', `M0 ${haut.toFixed(1)}${dents(large, haut)}L${large} ${H.toFixed(1)}${retour}L0 ${H.toFixed(1)}Z`);
       });
-      T.ombre.setAttribute('width', large);
+      T.ombres.forEach(o => o.setAttribute('width', large));
       T.pli.setAttribute('d', `M${BORD} ${(long + 9).toFixed(1)}H${droite}`);
       T.svg.setAttribute('width', large); T.svg.setAttribute('height', H);
       T.e.style.height = `${H.toFixed(1)}px`;

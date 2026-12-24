@@ -1,10 +1,12 @@
 // ===== Scène 3D : la chute de l'astronaute, puis la plongée au défilement =====
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { premierDessin } from './chauffe.js';
 import { creerEau, TRACEE, TONS } from './courant.js';
 
 // ===== Réglages : cadrage (x en largeurs d'écran, y et taille en hauteurs ; y : 0 = centre, 0.5 = bord haut) =====
 const MODEL_URL = 'models/astronaute.glb';
+const MODEL_TAILLE = 543020;           // octets, une fois décompressé. GitHub annonce la taille du fichier compressé, trois fois plus petite : le compteur dépassait 100 %
 const FOV       = 35;
 const CAM_Z     = 10;
 const FALLING   = { x: 0, y: 0.02 };                 // où il se tient pendant la chute
@@ -127,7 +129,8 @@ const REVEAL = {
 
 // ===== Réglages : la plongée au défilement (fractions de la course, de 0 à 1) =====
 const ZOOM = {
-  ease:  matchMedia('(pointer: coarse)').matches ? 14 : 8,   // réactivité : plus grand sur téléphone (le doigt pilote directement)
+  ease:  matchMedia('(pointer: coarse)').matches ? 7 : 8,   // réactivité : plus petit = plus doux
+  court: 0.9,            // secondes : la plongée entière ne va jamais plus vite, même d'un grand coup de pouce
   calm:  [0.00, 0.40],   // ses gestes et son balancement s'éteignent
   face:  [0.00, 0.55],   // il se redresse et nous regarde
   dolly: [0.10, 0.90],   // la caméra plonge vers le casque
@@ -434,31 +437,38 @@ function makeLines() {
   return mesh;
 }
 
-// ----- Paysage : les 4 plans composés en une seule passe plein écran -----
-async function makeLand(renderer, onLayer) {
+// ----- Paysage : les 4 plans, puis leur dessin en une seule passe plein écran -----
+// Lit une image et l'envoie à la carte graphique. Chrome sait la décoder à côté de la page (createImageBitmap) : sans ça, chaque plan arrête tout un instant.
+// Safari la décode sur place dans les deux cas : il garde la lecture habituelle de three.js
+async function lirePlan(renderer, file) {
+  const r = await fetch(file);
+  if (!r.ok) throw new Error(r.status);
+  const blob = await r.blob();
+  let t;
+  if (navigator.userAgentData) {
+    t = new THREE.Texture(await createImageBitmap(blob, { imageOrientation: 'flipY', premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' }));
+    t.flipY = false;
+    t.needsUpdate = true;
+  } else {
+    const url = URL.createObjectURL(blob);
+    try { t = await new THREE.TextureLoader().loadAsync(url); } finally { URL.revokeObjectURL(url); }
+    t.premultiplyAlpha = true;
+  }
+  t.generateMipmaps = false;
+  t.minFilter = THREE.LinearFilter;
+  renderer.initTexture(t);
+  const { width, height } = t.image;
+  t.image.close?.();                                                  // la carte graphique a sa copie : on rend 11 Mo de mémoire
+  return { t, aspect: width / height };
+}
+function makeLand(renderer, onLayer) {
   const empty = new THREE.DataTexture(new Uint8Array(4), 1, 1);
   empty.needsUpdate = true;
-  const loader = new THREE.TextureLoader();
-  const texs = await Promise.all(LAYERS.map(async l => {
-    let t = empty;
-    try {
-      t = await loader.loadAsync(l.file);
-      t.premultiplyAlpha = true;
-      t.generateMipmaps = false;
-      t.minFilter = THREE.LinearFilter;
-      renderer.initTexture(t);
-    } catch (e) {
-      console.warn('Paysage : plan introuvable', l.file);
-    }
-    onLayer();
-    return t;
-  }));
-  const first = texs.find(t => t !== empty);
 
   const mat = new THREE.ShaderMaterial({
     transparent: true, premultipliedAlpha: true, depthWrite: false,
     uniforms: {
-      uT0: { value: texs[0] }, uT1: { value: texs[1] }, uT2: { value: texs[2] }, uT3: { value: texs[3] },
+      uT0: { value: empty }, uT1: { value: empty }, uT2: { value: empty }, uT3: { value: empty },
       uOff: { value: LAYERS.map(() => new THREE.Vector2()) },
       uFit: { value: new THREE.Vector2(1, 1) },
       uDep: { value: new THREE.Vector4(...LAYERS.map(l => l.depth)) },
@@ -509,7 +519,17 @@ async function makeLand(renderer, onLayer) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
   mesh.frustumCulled = false;
   mesh.renderOrder = -2;
-  return { mesh, uniforms: mat.uniforms, aspect: first ? first.image.width / first.image.height : 1.5 };
+  const land = { mesh, uniforms: mat.uniforms, aspect: 1.5 };
+  land.lire = () => Promise.all(LAYERS.map(async (l, i) => {
+    try {
+      const { t, aspect } = await lirePlan(renderer, l.file);
+      mat.uniforms['uT' + i].value = t;
+      land.aspect = aspect;
+    } catch (e) { console.warn('Paysage : plan introuvable', l.file); }
+    onLayer();
+  }));
+  land.vider = () => LAYERS.forEach((l, i) => { mat.uniforms['uT' + i].value = empty; });
+  return land;
 }
 
 // ----- Titre : chaque lettre dans sa case (ombre comprise), monte à l'arrivée, redescend à la plongée -----
@@ -656,6 +676,7 @@ export async function init({ onProgress = () => {} } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: !TOUCH });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, MAX_DPR));
   let water = still ? null : creerEau(renderer.getContext(), { trace: REVEAL.size });      // null : pas de révélation
+  const waterReady = water?.chauffer(() => renderer.resetState());
 
   const scene  = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 50);
@@ -669,10 +690,8 @@ export async function init({ onProgress = () => {} } = {}) {
   // Chargement en parallèle : le modèle et les 4 plans du paysage
   let modelPart = 0, layersDone = 0;
   const report = () => onProgress(0.6 * modelPart + 0.3 * layersDone / LAYERS.length);
-  const [gltf, land] = await Promise.all([
-    new GLTFLoader().loadAsync(MODEL_URL, e => { if (e.total) { modelPart = e.loaded / e.total; report(); } }),
-    makeLand(renderer, () => { layersDone++; report(); }),
-  ]);
+  const land = makeLand(renderer, () => { layersDone++; report(); }), plans = land.lire();
+  const gltf = await new GLTFLoader().loadAsync(MODEL_URL, e => { modelPart = Math.min(1, e.loaded / MODEL_TAILLE); report(); });
   modelPart = 1; report();
   scene.add(land.mesh);
   const title = await makeTitle();
@@ -780,7 +799,7 @@ export async function init({ onProgress = () => {} } = {}) {
     if (a > 0 && onArrive) { const signal = onArrive; onArrive = null; signal(); }
 
     // Défilement : avance lissée, partagée avec hero.js (0 = hero, 1 = casque plein écran)
-    if (dt > 0) zs += (SC.zoom - zs) * (1 - Math.exp(-dt * ZOOM.ease));
+    if (dt > 0) { const pas = (SC.zoom - zs) * (1 - Math.exp(-dt * ZOOM.ease)), max = dt / ZOOM.court; zs += Math.min(max, Math.max(-max, pas)); }
     SC.smooth = zs;
     const z  = still ? 0 : zs;
     const ck = span(ZOOM.calm, z);                                     // calme
@@ -882,6 +901,10 @@ export async function init({ onProgress = () => {} } = {}) {
     if (!partie) window.Sound?.set(U.uSpeed.value, dk, g);             // le son suit la scène : vitesse du vent, plongée, arrivée
   }
 
+  function fitLand() {
+    const landH = Math.max(LAND_ZOOM * camera.aspect / land.aspect, LAND_MIN_H);
+    L.uFit.value.set(landH * land.aspect / camera.aspect, landH);
+  }
   function fit(draw = true) {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
@@ -895,8 +918,7 @@ export async function init({ onProgress = () => {} } = {}) {
     size  = Math.min(REST.size * viewH, MAX_SIZE * viewW);
     pivot.scale.setScalar(size);
     U.uRes.value.set(w, h);
-    const landH = Math.max(LAND_ZOOM * camera.aspect / land.aspect, LAND_MIN_H);
-    L.uFit.value.set(landH * land.aspect / camera.aspect, landH);
+    fitLand();
     L.uAsp.value = camera.aspect;
     title.uniforms.uRect.value.set(0, TITLE.y * 2, TITLE.width, TITLE.width * title.ratio * camera.aspect);
     if (titleEl) {                                                       // le calque HTML prend la place et la taille du titre dessiné
@@ -922,9 +944,11 @@ export async function init({ onProgress = () => {} } = {}) {
     if (!should && raf) { cancelAnimationFrame(raf); raf = 0; }
   }
 
+  await renderer.compileAsync(scene, camera);
   fit(false);
   apply(performance.now(), 0);
-  await renderer.compileAsync(scene, camera);
+  await Promise.all([premierDessin(renderer, scene, render), plans, waterReady]);      // derrière les nuages
+  fitLand();
   render();
   onProgress(1);
 
@@ -936,8 +960,8 @@ export async function init({ onProgress = () => {} } = {}) {
   })).observe(canvas);
   new ResizeObserver(() => fit()).observe(canvas);
   // La carte graphique a lâché : three.js refait ses images tout seul, l'eau repart de zéro
-  canvas.addEventListener('webglcontextlost', () => { water = null; DUO.eauTrace.value.sourceTexture = null; });
-  canvas.addEventListener('webglcontextrestored', () => { if (!still) water = creerEau(renderer.getContext(), { trace: REVEAL.size }); });
+  canvas.addEventListener('webglcontextlost', () => { water = null; DUO.eauTrace.value.sourceTexture = null; land.vider(); });
+  canvas.addEventListener('webglcontextrestored', () => { if (!still) water = creerEau(renderer.getContext(), { trace: REVEAL.size }); land.lire(); });
 
   return {
     fall({ delay = 0, onArrive: signal } = {}) {

@@ -6,7 +6,6 @@
 <meta name="description" content="Périple : combien coûte ton voyage dans 40 pays, avec le logement, les repas, les activités et le transport sur place.">
 <link rel="icon" href="img/favicon-32.svg" type="image/svg+xml">
 <link rel="icon" href="img/favicon-32.png" sizes="32x32" type="image/png">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <title>Ton budget - Périple</title>
 <script type="importmap">
@@ -14,7 +13,8 @@
   "imports": {
     "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js",
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
-    "d3": "https://cdn.jsdelivr.net/npm/d3@7.9.0/+esm"
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.min.js",
+    "d3": "./d3.js"
   }
 }
 </script>
@@ -23,7 +23,23 @@
 <link rel="stylesheet" href="quiz.css">
 <link rel="stylesheet" href="recherche.css">
 <link rel="stylesheet" href="budget.css">
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&display=swap" rel="stylesheet">
+<!-- Tout ce dont la page a besoin pour s'ouvrir, demandé d'un coup. Sinon chaque fichier attend que le précédent soit lu pour être découvert -->
+<link rel="preload" href="fonts/Evori.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="fonts/BricolageGrotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="budget.js">
+<link rel="modulepreload" href="ticket.js">
+<link rel="modulepreload" href="mur.js">
+<link rel="modulepreload" href="liste.js">
+<link rel="modulepreload" href="chutes.js">
+<link rel="modulepreload" href="echelle.js">
+<link rel="modulepreload" href="recherche.js">
+<link rel="modulepreload" href="relief.js">
+<link rel="modulepreload" href="suite.js">
+<link rel="modulepreload" href="courant.js">
+<link rel="modulepreload" href="chauffe.js">
+<link rel="modulepreload" href="ressort.js">
+<link rel="preload" href="data/budget.csv" as="fetch" crossorigin>
+<link rel="preload" href="data/pays_liste.csv" as="fetch" crossorigin>
 </head>
 <body>
   <!-- Menu commun à toutes les pages : il reste en place pendant les transitions -->
@@ -89,7 +105,7 @@
   </button>
 
   <script src="sound.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15/dist/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js" crossorigin></script>
   <script src="buttons.js"></script>
   <script src="menu.js"></script>
   <script src="navigation.js"></script>

@@ -165,7 +165,7 @@ export function creerMur({ canvas, bulle, tickets, couleurs, tons, nomCourt, pri
       if (a * b < 0) { const s = (j + a / (a - b)) * p.pas; if (b < 0) debut = s; else { ombrer(debut, s); debut = null; } }
     }
     if (debut !== null) ombrer(debut, long, dents);
-    tracer(p, 0, Math.min(long, 13)); remplir(tons.ombre);              // l'ombre de la machine
+    if (p !== choisi) [13, 9.5].forEach((bas, i) => { tracer(p, 0, Math.min(long, bas)); remplir(tons.bandes[i]); });      // l'ombre de la machine, en deux tons. Sur le papier choisi, déjà couleur encre, elle ne se verrait pas
     coller(p, 0, tete - 7, p === vise || p === choisi ? Math.min(p.textes[0].taille, G.lettre * p.large.v * 0.88) : p.textes[0].taille);
     if (p === vise && auClavier) { tracer(p, 0, long + 3, 0, 0.3); g.lineWidth = 2; g.stroke(); }
   }

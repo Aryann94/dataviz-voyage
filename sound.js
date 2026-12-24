@@ -35,17 +35,17 @@ const Sound = (() => {
   let veil = 0;                                  // 1 pendant une transition : la musique s'étouffe et baisse, sans s'arrêter
   const loops = [], bufs = {}, raw = {};
 
-  // 1) Téléchargement des fichiers dès que la page est chargée (le décodage viendra avec le moteur audio)
+  // 1) Un fichier n'est téléchargé que si le son va servir : à l'entrée du site, quand il était mis la dernière fois, ou quand on approche du bouton.
+  //    Il passe après tout ce que la page affiche. Le décodage viendra avec le moteur audio
   const chargee = new Promise(ok => { if (document.readyState === 'complete') ok(); else addEventListener('load', ok, { once: true }); });
-  for (const [k, url] of Object.entries(SOUND.files)) {
-    raw[k] = chargee.then(() => fetch(url))
-      .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
-      .catch(() => { console.warn('Son : fichier introuvable', url); return null; });
-  }
+  const telecharger = k => (raw[k] ??= chargee.then(() => fetch(SOUND.files[k], { priority: 'low' }))
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .catch(() => { console.warn('Son : fichier introuvable', SOUND.files[k]); return null; }));
+  if (document.querySelector('.pl-gate')) telecharger('whoosh');      // sur l'accueil, il doit être prêt pour le clic d'entrée
 
   // Décodage ; avec rate, on décode à une fréquence plus basse pour économiser la mémoire
   async function decode(k, rate = 0) {
-    const data = await raw[k];
+    const data = await telecharger(k);
     if (!data) return null;
     try {
       const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
@@ -118,7 +118,7 @@ const Sound = (() => {
     wind.start();
 
     white = noise(1, false);                     // réserve de bruit blanc pour le souffle de secours
-    hall = echo();
+    setTimeout(() => { hall = echo(); });        // long à calculer, et il ne sert qu'à l'avion : dans un second temps
     musicBus = ac.createGain(); musicBus.gain.value = 0; musicBus.connect(muffle);
     decode('whoosh');
     decode('music', SOUND.music.rate);           // prête à l'avance, elle ne démarre qu'à l'atterrissage (voir tick)
@@ -181,7 +181,7 @@ const Sound = (() => {
     g.gain.exponentialRampToValueAtTime(vol, t + attaque);
     g.gain.exponentialRampToValueAtTime(0.0001, t + duree);
     sortie.connect(g).connect(voie);
-    if (echo) { const e = ac.createGain(); e.gain.value = echo; g.connect(e).connect(hall); }
+    if (echo && hall) { const e = ac.createGain(); e.gain.value = echo; g.connect(e).connect(hall); }
     source.start(t, source.buffer ? Math.random() : undefined); source.stop(t + duree + 0.02);
   }
   function glisser(p, de, vers, { quand = 0, duree, glisse = duree }) {
@@ -335,6 +335,7 @@ const Sound = (() => {
     if (on && !joue()) reprendre(); else setOn(!on);                 // le son attendait un geste : ce clic le lance au lieu de le couper
     if (on && matchMedia('(hover: none)').matches) montrerVolume();
   });
+  for (const geste of ['pointerenter', 'focus']) btn?.addEventListener(geste, () => Object.keys(SOUND.files).forEach(telecharger), { once: true });      // la musique part un peu avant le clic
   const relancer = e => { if (on && !joue() && !e.target.closest?.('.sound-toggle')) reprendre(); };
   for (const geste of ['pointerdown', 'pointerup', 'click', 'keydown']) document.addEventListener(geste, relancer, { capture: true, passive: true });
   curseur.addEventListener('input', () => {

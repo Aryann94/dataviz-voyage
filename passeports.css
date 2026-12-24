@@ -1,6 +1,7 @@
 /* ===== Page passeports.html : le globe et ses deux colonnes. Valeurs communes dans variables.css, base dans quiz.css ===== */
 .passeports { position: relative; height: 100vh; height: 100svh; min-height: 520px; overflow: clip; --colonne: min(21vw, 24rem); --pied: calc(var(--dock-h) + var(--s-8)); }
 .globe { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; outline: none !important; }
+.page-passeports[data-attendre] :is(.passeports > :not(.pass-choix, noscript), .pass-choix > :not(h1)) { visibility: hidden; }      /* la page se prépare : seul son titre se voit, le reste arrive d'un coup, à sa place */
 .globe.sur { cursor: grab; }
 .globe.vise { cursor: pointer; }
 .globe.tient { cursor: grabbing; }
@@ -26,7 +27,7 @@
 /* ----- Le bilan : un ticket. La couleur touche son nom, les nombres s'alignent à droite, le total au-dessus de son détail ----- */
 .bilan { --unite: 42px; display: grid; gap: var(--s-16); margin-top: var(--s-24); isolation: isolate; }
 .parts { display: flex; height: 20px; margin-right: -3px; }
-.part { flex: 0 1 0; min-width: 5px; margin-right: 3px; box-sizing: border-box; background: var(--c); border: 1.5px solid var(--ink); border-radius: 5px; box-shadow: inset 0 -5px 0 color-mix(in srgb, var(--c) 62%, #000); cursor: pointer; transition: flex-grow .5s var(--ease), min-width .5s var(--ease), margin .5s var(--ease), border-width .5s var(--ease); }
+.part { flex: 0 1 0; min-width: 5px; margin-right: 3px; box-sizing: border-box; background: var(--c); border: 1.5px solid var(--ink); border-radius: 5px; box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--c) 58%, #000), inset 0 -6px 0 color-mix(in srgb, var(--c) 78%, #000); cursor: pointer; transition: flex-grow .5s var(--ease), min-width .5s var(--ease), margin .5s var(--ease), border-width .5s var(--ease); }
 .part.vide { min-width: 0; margin-right: 0; border-inline-width: 0; }      /* une part vide se referme sur ses voisines */
 .part:nth-child(2) { margin-right: 10px; }                     /* la même coupure qu'entre les deux groupes */
 .bilan button { position: relative; display: grid; align-items: center; width: 100%; padding: 6px 0; border: 0; background: none; color: inherit; font-family: inherit; text-align: left; cursor: pointer; }
@@ -65,9 +66,9 @@
 .teintes, .bilan-date, .tiroir, .tiroir-socle { display: none; }      /* le téléphone seulement */
 @media (min-width: 761px) and (max-width: 1300px) { .bilan .bilan-ligne, .fiche .regle-statut { font-size: max(.875rem, 1.2vw); } }      /* colonnes étroites : une ligne reste sur une ligne */
 
-/* ----- La petite touche d'un statut : couleur et hauteur du globe ----- */
+/* ----- La petite touche d'un statut : couleur, hauteur et deux tons de la tranche, comme sur le globe (TONS, globe.js) ----- */
 .touche { --e: calc(1px + 9px * var(--h)); --dessus: 14px; position: relative; display: inline-block; flex: none; width: 24px; height: calc(var(--dessus) + var(--e)); }      /* aussi haute que son dessin : elle reste centrée sur son texte */
-.touche::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: var(--dessus); background: var(--c); border: 1.5px solid var(--ink); border-radius: 4px; box-sizing: border-box; translate: 0 calc(-1 * var(--e)); box-shadow: 0 var(--e) 0 0 color-mix(in srgb, var(--c) 62%, #000), 0 var(--e) 0 1px var(--ink); }
+.touche::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: var(--dessus); background: var(--c); border: 1.5px solid var(--ink); border-radius: 4px; box-sizing: border-box; translate: 0 calc(-1 * var(--e)); box-shadow: 0 calc(var(--e) / 2) 0 0 color-mix(in srgb, var(--c) 78%, #000), 0 var(--e) 0 0 color-mix(in srgb, var(--c) 58%, #000), 0 var(--e) 0 1px var(--ink); }
 
 /* ----- La fiche glisse derrière un bord ----- */
 .volets { position: relative; margin-top: var(--s-16); display: grid; overflow: clip; overflow-clip-margin: 6px; pointer-events: none; }
@@ -133,6 +134,7 @@
   .passeports { min-height: 460px; --vu: 94px; --pied: 84px; --champs: calc(12px + 9.2vw + var(--s-8)); }      /* --vu : ce qu'on voit du tiroir fermé. --pied : le menu. --champs : le haut des deux champs, sous le titre */
   .pass-choix { top: 0; left: 0; right: 0; width: auto; }
   .pass-choix h1.relief { left: var(--gutter); top: 12px; bottom: auto; font-size: 10vw; white-space: nowrap; }
+  .pass-choix h1:not(.relief) { margin: 12px var(--gutter); }      /* le titre provisoire, avant que le script le dessine */
   .pass-infos { display: contents; }
   .passeports .cherche { position: absolute; top: var(--champs); width: calc(50vw - var(--gutter) - 4px); --rangs: 5; }      /* cinq lignes : le clavier couvre le bas de l'écran */
   .pass-choix .cherche { left: var(--gutter); }
@@ -165,7 +167,7 @@
 
   .bilan { --unite: 0px; grid-template: auto calc(40px + 3 * 32px) / repeat(2, minmax(0, 1fr)); gap: var(--s-8) var(--s-16); margin: 0; }      /* toujours trois lignes de haut : dans le passé, « Entrée refusée » prend la troisième */
   .parts { grid-column: 1 / -1; height: 14px; }
-  .part { box-shadow: inset 0 -4px 0 color-mix(in srgb, var(--c) 62%, #000); border-radius: 4px; }
+  .part { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--c) 58%, #000), inset 0 -4px 0 color-mix(in srgb, var(--c) 78%, #000); border-radius: 4px; }
   .part.hors { background: var(--statut-inconnu); box-shadow: none; }
   .unite { display: none; }
   .page-quiz .bilan-groupe h2 { font-size: var(--t-s); line-height: 1.12; }

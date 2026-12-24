@@ -6,7 +6,6 @@
 <meta name="description" content="Périple : un quiz de douze choix pour trouver, parmi 41 pays, celui qui te ressemble le plus.">
 <link rel="icon" href="img/favicon-32.svg" type="image/svg+xml">
 <link rel="icon" href="img/favicon-32.png" sizes="32x32" type="image/png">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <title>Quel pays pour toi ? - Périple</title>
 <script type="importmap">
@@ -14,15 +13,44 @@
   "imports": {
     "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js",
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
-    "d3": "https://cdn.jsdelivr.net/npm/d3@7.9.0/+esm"
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.min.js",
+    "d3": "./d3.js"
   }
 }
 </script>
 <link rel="stylesheet" href="variables.css">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="quiz.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lenis@1/dist/lenis.css">
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&display=swap" rel="stylesheet">
+<!-- Tout ce dont la page a besoin pour s'ouvrir, demandé d'un coup. Sinon chaque fichier attend que le précédent soit lu pour être découvert -->
+<link rel="preload" href="fonts/Evori.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="fonts/BricolageGrotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="quiz.js">
+<link rel="modulepreload" href="quiz-moteur.js">
+<link rel="modulepreload" href="quiz-decor.js">
+<link rel="modulepreload" href="quiz-mouvement.js">
+<link rel="modulepreload" href="quiz-courant.js">
+<link rel="modulepreload" href="quiz-roue.js">
+<link rel="modulepreload" href="relief.js">
+<link rel="modulepreload" href="suite.js">
+<link rel="modulepreload" href="courant.js">
+<link rel="modulepreload" href="chauffe.js">
+<link rel="modulepreload" href="ressort.js">
+<link rel="modulepreload" href="d3.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/d3-array@3.2.4/+esm">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/internmap@2.0.3/+esm">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/d3-dsv@3.0.1/+esm">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/d3-fetch@3.0.1/+esm">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/d3-geo@3.1.1/+esm">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/d3-selection@3.0.0/+esm">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/d3-shape@3.2.0/+esm">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/d3-path@3.1.0/+esm">
+<link rel="preload" href="data/scores.csv" as="fetch" crossorigin>
+<link rel="preload" href="data/pays.csv" as="fetch" crossorigin>
+<link rel="preload" href="data/unesco_sites.csv" as="fetch" crossorigin>
+<link rel="preload" href="data/quiz_questions.json" as="fetch" crossorigin>
+<link rel="preload" href="data/quiz_photos.csv" as="fetch" crossorigin>
+<link rel="preload" href="data/photos_pays.csv" as="fetch" crossorigin>
+<link rel="preload" href="img/quiz/terre.json" as="fetch" crossorigin>
 </head>
 <body>
   <!-- Menu commun à toutes les pages : il reste en place pendant les transitions -->
@@ -46,11 +74,11 @@
   </button>
 
   <script src="sound.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15/dist/gsap.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15/dist/ScrollTrigger.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15/dist/SplitText.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15/dist/CustomEase.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/lenis@1/dist/lenis.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js" crossorigin></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollTrigger.min.js" crossorigin></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/SplitText.min.js" crossorigin></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/CustomEase.min.js" crossorigin></script>
+  <script src="https://cdn.jsdelivr.net/npm/lenis@1.3.32/dist/lenis.min.js" crossorigin></script>
   <script src="buttons.js"></script>
   <script src="menu.js"></script>
   <script src="navigation.js"></script>

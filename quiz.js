@@ -602,7 +602,7 @@ function resultat(reponses, enchaine = false) {
       }
     }
   }
-  const bilan = h('p', { class: 'bilan', 'aria-live': 'polite' });
+  const bilan = h('p', { class: 'etsi-bilan', 'aria-live': 'polite' });
   const reinit = h('button', { class: 'lien', type: 'button', text: 'Revenir à mes réponses', onclick: () => {
     e.facteurs = CRITERES.map(() => 1);
     curseurs.forEach(c => c.remettre());
@@ -709,9 +709,10 @@ function ouvrirDepuisAdresse() {
 }
 
 try {
+  const enChemin = creerCourant(page, () => roue);      // la carte graphique prépare son dessin pendant que les données arrivent
   await charger();
   decor = creerDecor(page, D.terre);
-  courant = creerCourant(page, () => roue);
+  courant = await enChemin;
   if (courant) page.querySelector('.decor').after(courant.canvas);
   page.append(avancee.element);
   decor.nommer(new Map(D.pays.map(p => [p.iso3, p.nom])));

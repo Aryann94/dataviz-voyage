@@ -15,6 +15,9 @@ const Pages = (() => {
   const ELAN   = 0.12;                  // la nouvelle page arrive 12 % trop grande, puis se pose
   const SOUFFLE = 0.15;                 // le fichier whoosh commence par un blanc : on le saute pour que son pic tombe sur le geste
   const ATTENTE_MAX = 4000;             // ms : au-delà, on ouvre même si la page n'a pas fini de se préparer
+  // Les autres pages se préparent pendant qu'on regarde celle-ci. En ms : le calme qu'il faut après un geste, après l'ouverture d'une page et devant l'entrée ;
+  // ce qu'on accepte d'attendre, en tout, que les gestes s'arrêtent ; le calcul d'affilée, en douce puis quand on attend la page.
+  const AVANCE = { geste: 500, page: 2500, entree: 1500, patience: 6000, douce: 8, pressee: 12 };
   const AVEC_PAYS = ['passeports.html', 'budget.html'];      // les pages qui savent s'ouvrir sur un pays (?pays=JPN)
 
   const racine = document.documentElement;
@@ -24,7 +27,7 @@ const Pages = (() => {
   const dossier = new URL('.', location.href).pathname;
 
   const pages = new Map();              // fichier → élément .page
-  const textes = new Map();             // fichier → promesse du HTML
+  const documents = new Map();          // fichier → promesse du document lu
   const scripts = new Set([...document.scripts].filter(s => s.src).map(s => s.src));
   let actuelle = document.querySelector('.page');
   let occupe = false;
@@ -119,13 +122,70 @@ const Pages = (() => {
     return c(0, 1, (bas + haut) / 2);
   }
 
+  // ----- D'avance -----
+  // La première ouverture d'une page demande de tout lire, de tout calculer et de tout dessiner une première fois : 1 à 5 secondes.
+  // Ce travail est fait avant qu'on la demande, par petits bouts, quand rien ne bouge. Au clic, elle est prête.
+  let attendue = null;                  // la page dont le lien est survolé ou cliqué : elle passe devant, sans ménagement
+  let libre = 0, seuil = 0, patience = AVANCE.patience;      // libre : l'heure à partir de laquelle on ne gêne plus. seuil : la même, devant l'entrée de l'accueil
+  const retarder = ms => { libre = Math.max(libre, performance.now() + ms); };
+  const geste = () => { retarder(AVANCE.geste); if (seuil) seuil = 1; };      // devant l'entrée, un geste ne retarde rien : il dit que quelqu'un est là
+  for (const t of ['pointermove', 'pointerdown', 'wheel', 'touchmove', 'scroll', 'keydown']) addEventListener(t, geste, { passive: true, capture: true });
+  const entree = () => document.querySelector('.pl-gate.is-open');      // l'accueil attend qu'on entre : seuls les nuages bougent, c'est le meilleur moment, une fois les boutons arrivés
+  const enScene = () => occupe || document.hidden || 'attendre' in actuelle.dataset || (racine.classList.contains('is-arriving') && !entree());      // une page s'ouvre, l'astronaute tombe
+  async function creux(nom) {
+    while (nom !== attendue && pages.get(nom) !== actuelle) {
+      if (entree()) { if (performance.now() > (seuil ||= performance.now() + AVANCE.entree)) return; }
+      else if (enScene()) retarder(AVANCE.page);
+      else if (performance.now() > libre || patience <= 0) return;
+      else patience -= 50;
+      await pause(50);
+    }
+  }
+  // Une page qui se prépare appelle souffler() entre deux morceaux de calcul : elle rend la main à celle qu'on regarde.
+  // souffler(true) : à coup sûr, même après un calcul court. La carte graphique a parfois plus à faire que le processeur
+  function souffleur(page) {
+    const nom = [...pages].find(([, p]) => p === page)?.[0];
+    let debut = performance.now();
+    return async force => {
+      const presse = nom === attendue || page === actuelle;
+      if (performance.now() - debut < (presse ? AVANCE.pressee : force ? 0 : AVANCE.douce)) return;
+      if (presse) await (window.scheduler?.yield?.() ?? pause(0));
+      else { await creux(nom); await new Promise(r => requestAnimationFrame(() => setTimeout(r))); }      // juste après une image : la suivante a le temps d'arriver
+      debut = performance.now();
+    };
+  }
+  async function devancer() {
+    if (navigator.connection?.saveData) return;        // économiseur de données : rien n'est chargé sans être demandé
+    while (enScene()) await pause(50);                 // la page affichée d'abord
+    retarder(AVANCE.page);
+    await creux();
+    const autres = PAGES.filter(n => n !== 'index.html' && !pages.has(n));
+    autres.forEach(n => apporter(n).catch(() => {}));
+    for (const nom of autres) {
+      try { await creux(nom); await prete(await monter(nom)); } catch (e) {}      // réseau coupé : elle se préparera au clic
+    }
+  }
+
   // ----- Chargement d'une page -----
   function lire(nom) {
-    if (!textes.has(nom)) {
-      textes.set(nom, fetch(nom).then(r => { if (!r.ok) throw new Error(`${nom} : ${r.status}`); return r.text(); })
-        .catch(e => { textes.delete(nom); throw e; }));
+    if (!documents.has(nom)) {
+      documents.set(nom, fetch(nom).then(r => { if (!r.ok) throw new Error(`${nom} : ${r.status}`); return r.text(); }).then(texte => {
+        const doc = new DOMParser().parseFromString(texte, 'text/html'), base = doc.createElement('base');
+        base.href = new URL('.', location.href).href; doc.head.prepend(base);
+        return doc;
+      }).catch(e => { documents.delete(nom); throw e; }));
     }
-    return textes.get(nom);
+    return documents.get(nom);
+  }
+  // Les fichiers que la page annonce, demandés tous ensemble. Sinon ils se découvrent l'un après l'autre : le script, ceux qu'il appelle, puis les données
+  const apportes = new Set();
+  async function apporter(nom) {
+    for (const l of (await lire(nom)).querySelectorAll('link[rel="modulepreload"], link[as="fetch"]')) {
+      if (apportes.has(l.href)) continue;
+      apportes.add(l.href);
+      if (l.rel === 'preload') fetch(l.href, { priority: 'low' }).then(r => r.blob()).catch(() => {});
+      else document.head.append(document.importNode(l));
+    }
   }
   function feuille(lien) {
     if ([...document.styleSheets].some(s => s.href === lien.href)) return null;
@@ -137,8 +197,7 @@ const Pages = (() => {
   }
   async function preparer(nom) {
     if (pages.has(nom)) return { page: pages.get(nom), aLancer: [] };
-    const doc = new DOMParser().parseFromString(await lire(nom), 'text/html');
-    const base = doc.createElement('base'); base.href = new URL('.', location.href).href; doc.head.prepend(base);
+    const doc = await lire(nom);
     await Promise.race([Promise.all([...doc.querySelectorAll('link[rel="stylesheet"]')].map(feuille)), pause(ATTENTE_MAX)]);
     const page = document.importNode(doc.querySelector('.page'), true);
     page.hidden = true;
@@ -162,18 +221,20 @@ const Pages = (() => {
   function monter(nom) {
     if (!montees.has(nom)) {
       montees.set(nom, (async () => {
+        if (!pages.has(nom)) apporter(nom).catch(() => {});
         const { page, aLancer } = await preparer(nom);
         if ('vue' in page.dataset) return page;
         if (nom === 'index.html') { page.lancer = () => lancer(aLancer); return page; }
         page.dataset.vue = '1';
         window.Boutons?.activer(page);
+        await creux(nom);
         await lancer(aLancer);
-        for (let i = 0; 'attendre' in page.dataset && i < ATTENTE_MAX / 40; i++) await pause(40);
         return page;
       })().catch(e => { montees.delete(nom); throw e; }));
     }
     return montees.get(nom);
   }
+  const prete = async (page, max = Infinity) => { for (const debut = performance.now(); 'attendre' in page.dataset && performance.now() - debut < max;) await pause(20); return page; };
   function marquer(nom) {
     document.querySelectorAll('.menu a').forEach(a => {
       if (cle(a.href) === nom) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
@@ -196,6 +257,7 @@ const Pages = (() => {
     const nom = cle(url);
     if (occupe || pages.get(nom) === actuelle) return;
     occupe = true;
+    attendue = nom;
     const avant = actuelle, accueil = nom === 'index.html';
     const sens = PAGES.indexOf(nom) >= PAGES.findIndex(n => pages.get(n) === avant) ? 1 : -1;   // la fenêtre penche du côté où on va dans le menu
     avant.inert = true;                                // la page quittée ne répond plus (et ne touche plus à l'adresse)
@@ -209,7 +271,7 @@ const Pages = (() => {
       history.pushState(null, '', url);
     } else if (url !== location.href) history.replaceState(null, '', url);
     try {
-      const page = await monter(nom);
+      const page = await prete(await monter(nom), ATTENTE_MAX);
       // Une page déjà vue se retrouve là où on l'a laissée, comme un onglet. L'accueil repart du haut, et aussi une page à qui le lien demande un pays.
       const y = retour || !(accueil || demande) ? +(page.dataset.y || 0) : 0;
       avant.dataset.y = scrollY;                       // relevé au dernier moment : le défilement doux continue pendant le chargement
@@ -274,6 +336,7 @@ const Pages = (() => {
     voile.style.opacity = 0;
     relief.forEach(([el]) => { el.style.clipPath = ''; });
     occupe = false;
+    attendue = null;
     if (cle(location.href) !== nom) aller(location.href, { historique: false, retour: true });   // « précédent » pendant la transition
   }
 
@@ -293,7 +356,7 @@ const Pages = (() => {
     const r = a.getBoundingClientRect();
     aller(a.href, { origine: [r.left + r.width / 2, r.top + r.height / 2] });
   });
-  const avance = e => { const a = e.target.closest?.('a[href]'); if (interne(a) && !occupe) monter(cle(a.href)).catch(() => {}); };   // au survol, la page se prépare : elle est prête au clic
+  const avance = e => { const a = e.target.closest?.('a[href]'); if (interne(a) && !occupe) monter(attendue = cle(a.href)).catch(() => {}); };   // au survol, la page passe devant les autres
   document.addEventListener('pointerover', avance, { passive: true });
   document.addEventListener('focusin', avance);
   addEventListener('popstate', () => aller(location.href, { historique: false, retour: true }));
@@ -314,6 +377,7 @@ const Pages = (() => {
   if (cle(location.href) !== 'index.html') window.Menu?.plier(1800);
   if (cle(location.href) !== 'index.html') window.Sound?.set(0, 0, 1);
   if (new URLSearchParams(location.search).has('fps')) import('./fps.js');      // le compteur d'images, pour vérifier qu'une page ne bloque pas
-  return { aller, auDebut, designer, get occupe() { return occupe; } };
+  devancer();
+  return { aller, auDebut, designer, souffleur, get occupe() { return occupe; } };
 })();
 window.Pages = Pages;

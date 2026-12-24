@@ -7,6 +7,7 @@
 //   Budget     : la trace passe derrière les tickets (budget.js)
 // Deux canvas ne partagent pas leurs images : chaque page calcule donc sa propre eau, et seulement quand on la voit.
 // Méthode : Jos Stam, « Stable Fluids » (1999), avec l'ordre des étapes de WebGL-Fluid-Simulation, de Pavel Dobryakov.
+import { laisserFinir } from './chauffe.js';
 import { borner, calme } from './ressort.js';
 
 // ----- Réglages : les distances sont en hauteurs d'écran -----
@@ -83,7 +84,10 @@ const lisser = (gl, mip) => { for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, mip 
 
 // ----- Les outils : un programme, ses réglages, une image envoyée à la carte graphique -----
 export function creerOutils(gl) {
+  const compile = gl.getExtension('KHR_parallel_shader_compile');
   return {
+    // Les programmes sont-ils prêts ? Demander leur résultat plus tôt arrêterait la page jusque-là
+    patienter: async liste => { for (let i = 0; compile && i < 200 && !liste.every(({ p }) => gl.getProgramParameter(p, compile.COMPLETION_STATUS_KHR)); i++) await new Promise(r => setTimeout(r, 15)); },
     programme(sommets, points) {
       const p = gl.createProgram();
       for (const [type, texte] of [[gl.VERTEX_SHADER, sommets], [gl.FRAGMENT_SHADER, points]]) { const s = gl.createShader(type); gl.shaderSource(s, texte); gl.compileShader(s); gl.attachShader(p, s); }
@@ -121,7 +125,7 @@ export function creerOutils(gl) {
 // Rend null quand la carte graphique ne sait pas faire. Après avancer(), une page dessinée par three.js appelle resetState().
 export function creerEau(gl, { trace: largeur = R.trace } = {}) {
   if (calme || !gl?.texStorage2D || !(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'))) return null;
-  const { programme, verifier, regler } = creerOutils(gl), compile = gl.getExtension('KHR_parallel_shader_compile');
+  const { programme, verifier, regler, patienter } = creerOutils(gl), compile = gl.getExtension('KHR_parallel_shader_compile');
   const P = { pousser: programme(PARTOUT, POUSSER), tourner: programme(PARTOUT, TOURNER), tasser: programme(PARTOUT, TASSER), presser: programme(PARTOUT, PRESSER), redresser: programme(PARTOUT, REDRESSER), teindre: programme(PARTOUT, TEINDRE) };
   let T = null, etat = 'attend', rame = null, pose = 0, dernier = 0;
 
@@ -193,6 +197,18 @@ export function creerEau(gl, { trace: largeur = R.trace } = {}) {
 
   return {
     prete,
+    // Tout ce qui est long la première fois, fait avant qu'on regarde : les programmes, puis un passage à blanc. Sinon la page s'arrête au premier mouvement de la souris
+    // apres : appelé dès que l'eau a rendu la carte graphique (three.js y reprend ses réglages à zéro)
+    async chauffer(apres) {
+      await patienter(Object.values(P));
+      if (dernier || !prete()) return;                                  // déjà en route
+      couler(1 / 60, { left: 0, top: 0, width: 16, height: 9 }, largeur);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      this.teindre([0, 0, 0], [0, 0]);
+      this.vider();
+      apres?.();
+      await laisserFinir(gl);
+    },
     // Rend true tant que l'eau bouge : la page n'a rien à redessiner le reste du temps. large : la largeur de la trace, si elle change en route
     avancer(dt, boite, large = largeur) {
       const ms = performance.now();
@@ -226,6 +242,7 @@ export function creerTrace({ classe = 'trace', teinte, tons = TONS.jour } = {}) 
   const gl = canvas.getContext('webgl2', { alpha: true, antialias: false, depth: false, stencil: false }), eau = creerEau(gl);
   if (!eau) return null;
   let vide = true, coupe = false;
+  eau.chauffer();
   canvas.addEventListener('webglcontextlost', () => { coupe = true; canvas.remove(); });
   return {
     canvas,
