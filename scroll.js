@@ -28,8 +28,10 @@ const Scroll = (() => {
   gsap.ticker.lagSmoothing(0);
   smoothScroll();
 
+  // La plongée dure ce que la scène, collée à l'écran, laisse défiler. La hauteur de la fenêtre n'y entre pas : sur téléphone, elle change avec la barre du navigateur.
+  const piste = document.querySelector('.hero-track'), course = () => piste.offsetHeight - piste.querySelector('.hero').offsetHeight;
   const track = ScrollTrigger.create({
-    trigger: '.hero-track', start: 'top top', end: 'bottom bottom',
+    trigger: piste, start: 'top top', end: () => `+=${course()}`,
     onUpdate: self => { state.zoom = self.progress; },
   });
 
@@ -47,7 +49,7 @@ const Scroll = (() => {
     lenis?.destroy(); lenis = null;
     track.disable(false);
   };
-  state.placer = y => { state.zoom = Math.min(1, y / Math.max(1, document.querySelector('.hero-track').offsetHeight - innerHeight)); };   // avant d'être affiché
+  state.placer = y => { state.zoom = Math.min(1, y / Math.max(1, course())); };   // avant d'être affiché
   state.reprendre = y => {
     active = true;
     track.enable(false);

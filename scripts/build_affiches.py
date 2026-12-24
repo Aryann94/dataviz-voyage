@@ -40,8 +40,14 @@ IMAGES = RACINE / "img" / "photos"
 TAILLES = {"pays": ((420, 560), (480, 640)), "duel": ((960, 640), (1600, 1067)), "large": ((960, None), (1600, None))}     # taille du calcul, taille écrite. None : la hauteur suit la photo
 COULEURS = 12
 QUALITE = 66
-# Quelques photos demandent des formes plus simples, ou plus fines. rayon : la taille du pinceau. lisse : celle des aplats
-REGLAGES = {}
+# Quatre cartes montrent un morceau de leur photo : entière, elle a trop de détails pour une si petite image.
+# cadre : centre (x, y) et hauteur du morceau, en parts de la photo. rayon : la taille du pinceau. lisse : celle des aplats. mini : le plus petit trait gardé
+REGLAGES = {
+    "GHA": {"cadre": (.455, .58, .62)},                                                    # la pirogue du milieu
+    "HRV": {"cadre": (.33, .56, .66)},                                                     # la tour du port
+    "ESP": {"cadre": (.70, .40, .36), "rayon": 6, "lisse": 1.9, "mini": 140},              # l'Alcázar
+    "ZAF": {"cadre": (.72, .37, .70), "rayon": 6, "lisse": 1.9, "mini": 140},              # le nuage sur la montagne, sans le lampadaire
+}
 
 LUM = np.array([0.299, 0.587, 0.114])
 M1 = np.array([[.4122214708, .5363325363, .0514459929], [.2119034982, .6806995451, .1073969566], [.0883024619, .2817188376, .6299787005]])
@@ -175,9 +181,14 @@ def une(travail):
     calcul, taille = TAILLES[genre]
     with Image.open(IMAGES / f"{nom}-2560.avif") as i:
         calcul, taille = ((l, h or round(l * i.height / i.width)) for l, h in (calcul, taille))
-        photo = ImageOps.fit(i.convert("RGB"), calcul, Image.Resampling.LANCZOS, centering=(centre, .5))
+        photo, reglages = i.convert("RGB"), dict(REGLAGES.get(nom, {})) if genre == "pays" else {}
+        if cadre := reglages.pop("cadre", None):
+            x, y, haut = cadre[0] * i.width, cadre[1] * i.height, cadre[2] * i.height / 2
+            large = haut * calcul[0] / calcul[1]
+            photo = photo.crop([round(v) for v in (x - large, y - haut, x + large, y + haut)])
+        photo = ImageOps.fit(photo, calcul, Image.Resampling.LANCZOS, centering=(centre, .5))
     sortie = IMAGES / f"{nom}-affiche{'-large' if genre == 'large' else ''}.avif"
-    affiche(photo, taille, **REGLAGES.get(nom, {})).save(sortie, quality=QUALITE, speed=4)
+    affiche(photo, taille, **reglages).save(sortie, quality=QUALITE, speed=4)
     return sortie.stat().st_size
 
 

@@ -703,7 +703,11 @@ export async function init({ onProgress = () => {} } = {}) {
   // ----- État -----
   let viewW = 1, viewH = 1, size = 1;
   let fallStart = null, ramp = 1, onArrive = null;
-  let running = false, onScreen = true, raf = 0, last = 0, travel = 0, clock = 0;
+  let running = false, onScreen = true, partie = false, raf = 0, last = 0, travel = 0, clock = 0;
+  // partie : on quitte l'accueil. La scène dessine encore pendant la transition, mais le son est déjà à la page suivante.
+  // Sans ça, quand on part du casque, la musique y restait étouffée.
+  canvas.closest('.page').addEventListener('page:sortie', () => { partie = true; });
+  canvas.closest('.page').addEventListener('page:entree', () => { partie = false; });
   const SC = window.Scroll || { zoom: 0 };          // avance du défilement (scroll.js)
   let zs = 0;                                        // avance lissée
   const U = lines.material.uniforms;
@@ -875,7 +879,7 @@ export async function init({ onProgress = () => {} } = {}) {
     }
     L.uZoom.value = ZOOM.land * dk;
     L.uFade.value = span(ZOOM.fade, z);                                // le paysage s'efface en douceur
-    window.Sound?.set(U.uSpeed.value, dk, g);                          // le son suit la scène : vitesse du vent, plongée, arrivée
+    if (!partie) window.Sound?.set(U.uSpeed.value, dk, g);             // le son suit la scène : vitesse du vent, plongée, arrivée
   }
 
   function fit(draw = true) {

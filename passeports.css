@@ -56,11 +56,14 @@
 .passe .volte > span:first-child { translate: 0 -110%; }
 .passe .volte > span + span { translate: none; }
 /* La source, au bord de l'écran : utile, mais jamais lue en premier */
-.source { position: absolute; z-index: 1; left: var(--gutter); bottom: 39px; font-size: var(--t-xs); line-height: 18px; color: var(--soft); }      /* sa dernière ligne est centrée sur le bouton son : 24 px du bord, 48 px de haut */
+.source { position: absolute; z-index: 1; left: var(--gutter); bottom: 39px; max-width: var(--source, none); font-size: var(--t-xs); line-height: 18px; color: var(--soft); text-wrap: pretty; }      /* sa dernière ligne est centrée sur le bouton son : 24 px du bord, 48 px de haut. --source : elle s'arrête avant les années (passeports.js) */
+@media (max-height: 800px) { .source { bottom: 12px; } }      /* écran bas : elle peut prendre trois lignes sans toucher le bilan */
 .bilan-groupe:nth-of-type(4) { margin-top: calc(-1 * var(--s-16)); }          /* « Entrée refusée » suit la liste au-dessus */
 .source > span { display: block; }
 @media (min-width: 761px) { .passe .source { max-width: calc(var(--colonne) + 40px); } }      /* dans le passé, l'axe des années est à la même hauteur */
 @media (min-width: 761px) and (max-width: 1200px) { .source { max-width: var(--colonne) !important; } }
+.teintes, .bilan-date, .tiroir, .tiroir-socle { display: none; }      /* le téléphone seulement */
+@media (min-width: 761px) and (max-width: 1300px) { .bilan .bilan-ligne, .fiche .regle-statut { font-size: max(.875rem, 1.2vw); } }      /* colonnes étroites : une ligne reste sur une ligne */
 
 /* ----- La petite touche d'un statut : couleur et hauteur du globe ----- */
 .touche { --e: calc(1px + 9px * var(--h)); --dessus: 14px; position: relative; display: inline-block; flex: none; width: 24px; height: calc(var(--dessus) + var(--e)); }      /* aussi haute que son dessin : elle reste centrée sur son texte */
@@ -78,15 +81,14 @@
 .regle-statut { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; column-gap: 10px; padding-block: 10px; font-size: var(--t-m); line-height: var(--lh-sous); border-top: 1px solid var(--sand); }
 .regle-statut strong { font-weight: 500; }
 .regle-statut > span { font-weight: 700; }
-.fiche-actions { display: flex; flex-wrap: wrap; gap: var(--s-8); }
-@media (min-width: 761px) { .fiche .fiche-budget { display: none; } }
+.fiche-prendre { justify-self: start; }
+@media (min-width: 761px) { .fiche :is(.fiche-budget, .fiche-source) { display: none; } }
 
 /* ----- Les noms du départ et de l'arrivée, sur le globe. Ils grandissent depuis leur point ----- */
-.globe-nom { position: absolute; z-index: 1; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
-.globe-nom > span { position: absolute; left: 0; translate: -50% 0; padding: 5px 10px 6px; font-size: var(--t-s); font-weight: 700; line-height: 1; white-space: nowrap; color: var(--cream); background: var(--ink); border-radius: 6px; scale: 0; transition: scale .22s var(--ease); }
-.globe-nom.vu > span { scale: 1; transition: scale .45s var(--ressort); }
-.globe-nom[data-cote="bas"] > span { top: 22px; transform-origin: 50% -22px; }
-.globe-nom[data-cote="haut"] > span { bottom: 22px; transform-origin: 50% calc(100% + 22px); }
+.globe-nom { --air: 22px; position: absolute; z-index: 1; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.globe-nom > span { position: absolute; left: 0; top: var(--air); translate: -50% 0; transform-origin: 50% calc(-1 * var(--air)); padding: 5px 10px 6px; font-size: var(--t-s); font-weight: 700; line-height: 1; white-space: nowrap; color: var(--cream); background: var(--ink); border-radius: 6px; scale: 0; transition: scale .22s var(--ease); }
+.globe-nom.vu > span { scale: 1; transition: scale .45s var(--ressort), translate .4s var(--ease); }
+.globe-nom[data-cote="haut"] > span { translate: -50% calc(-100% - 2 * var(--air)); transform-origin: 50% calc(100% + var(--air)); }
 
 /* ----- La frise : l'arceau du globe, qui devient la courbe. Tout est placé par frise.js ----- */
 .frise { position: absolute; inset: 0; z-index: 1; pointer-events: none; user-select: none; }
@@ -124,47 +126,90 @@
 .zoom .btn { width: 40px; height: 40px; }
 .zoom .btn:disabled { color: var(--sand); cursor: default; }
 .zoom svg { width: 16px; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.zoom-barre { transform-origin: 8px 8px; transition: scale .4s var(--ease); }
 
+/* ----- Téléphone : le globe prend la place. Les deux champs passent au-dessus, et les colonnes tiennent dans un tiroir en bas (tiroir.js) ----- */
 @media (max-width: 760px) {
-  .passeports { min-height: 640px; --colonne: calc(50% - var(--gutter) - 6px); }      /* plus bas, le globe et la courbe se chevaucheraient : la page défile */
-  .pass-choix { top: var(--s-16); left: var(--gutter); right: var(--gutter); bottom: var(--pied); width: auto; display: flex; flex-direction: column; }
-  .pass-choix h1.relief { position: static; font-size: min(10vw, 8svh); }
-  .pass-choix .cherche { width: calc(50% - 6px); margin-top: var(--s-8); }
+  .passeports { min-height: 460px; --vu: 94px; --pied: 84px; --champs: calc(12px + 9.2vw + var(--s-8)); }      /* --vu : ce qu'on voit du tiroir fermé. --pied : le menu. --champs : le haut des deux champs, sous le titre */
+  .pass-choix { top: 0; left: 0; right: 0; width: auto; }
+  .pass-choix h1.relief { left: var(--gutter); top: 12px; bottom: auto; font-size: 10vw; white-space: nowrap; }
   .pass-infos { display: contents; }
-  .pass-infos .cherche { position: absolute; z-index: 3; right: var(--gutter); top: calc(var(--s-16) + min(10vw, 8svh) * .92 + var(--s-8)); width: var(--colonne); }
+  .passeports .cherche { position: absolute; top: var(--champs); width: calc(50vw - var(--gutter) - 4px); --rangs: 5; }      /* cinq lignes : le clavier couvre le bas de l'écran */
+  .pass-choix .cherche { left: var(--gutter); }
+  .pass-infos .cherche { z-index: 2; right: var(--gutter); }
   .passeports .cherche.ouverte { z-index: 4; }
-  .passeports .cherche input { padding-inline: 11px 28px; }
-  .passeports .cherche-champ svg { right: 9px; }
-  .passeports .cherche-tiroir { width: calc(200% + 12px); right: auto; }                  /* les deux champs se partagent la ligne, la liste la prend entière */
+  .passeports .cherche label { position: absolute; z-index: 2; left: 13px; top: 9px; margin: 0; clip-path: none; font-size: .75rem; font-weight: 600; line-height: 1; color: var(--soft); pointer-events: none; }      /* chaque champ porte son nom, dedans */
+  .passeports .cherche input { padding: 23px 30px 15px 12px; }
+  .passeports .cherche input::placeholder { font-size: min(.9375rem, 3.8vw); }
+  .passeports .cherche-champ svg { right: 11px; }
+  .passeports .cherche-tiroir { width: calc(200% + 8px); right: auto; }                   /* la liste prend toute la largeur */
   .pass-infos .cherche-tiroir { left: auto; right: 0; }
-  .long { display: none; } .court { display: inline; }
-  .pass-choix .cherche label { clip-path: none; }             /* deux champs côte à côte : chacun garde son nom */
-  .touche { --dessus: 11px; width: 20px; }
-  .source { bottom: var(--pied); }
-  .bilan { --unite: 0px; --rang: 29px; margin: auto 0 var(--s-24); grid-template: auto calc(36px + 3 * var(--rang)) / 1fr 1fr; gap: 2px var(--s-16); pointer-events: auto; }      /* toujours trois lignes de haut : la frise est posée dessus */
-  .parts { grid-column: 1 / -1; height: 16px; }
+
+  .zoom { left: auto; right: var(--gutter); top: calc(var(--champs) + 70px); }
+  .zoom .btn { width: 44px; height: 44px; }
+  .zoom .btn + .btn { display: none; }                        /* une seule touche : + puis -. Deux doigts font le reste */
+  .recule .zoom-barre { scale: 1 0; }
+  .frise-touche { width: 54px; }
+  .globe-nom { --air: 17px; }
+
+  .tiroir { display: block; position: absolute; z-index: 3; left: 0; right: 0; top: calc(100% - var(--pied) - var(--vu)); height: 100%; box-sizing: border-box; background: var(--key); border-top: var(--stroke) solid var(--ink); border-radius: 18px 18px 0 0; touch-action: none; user-select: none; }
+  .tiroir, .zoom { -webkit-tap-highlight-color: transparent; }      /* ils bougent déjà quand on les touche */
+  .tiroir-socle { display: block; position: absolute; z-index: 4; inset: auto 0 0; height: var(--pied); background: var(--key); }
+  .tiroir-poignee { position: absolute; z-index: 1; inset: -10px 0 auto; height: 36px; padding: 0; border: 0; background: none; cursor: pointer; }
+  .tiroir-poignee i { position: absolute; left: 50%; top: 18px; width: 15px; height: 3px; border-radius: 2px; background: var(--ink); }
+  .tiroir-poignee i:first-child { margin-left: -14px; transform-origin: 100% 50%; }
+  .tiroir-poignee i:last-child { margin-left: -1px; transform-origin: 0 50%; }
+  .tiroir-rail { display: flex; align-items: flex-start; }
+  .tiroir-case { position: relative; flex: 0 0 100%; box-sizing: border-box; padding: 24px var(--gutter) 14px; }
+  .tiroir.ferme :is(.bilan .pli, .source, .regle ~ .regle, .fiche-prendre, .fiche-source) { visibility: hidden; }
+
+  .bilan { --unite: 0px; grid-template: auto calc(40px + 3 * 32px) / repeat(2, minmax(0, 1fr)); gap: var(--s-8) var(--s-16); margin: 0; }      /* toujours trois lignes de haut : dans le passé, « Entrée refusée » prend la troisième */
+  .parts { grid-column: 1 / -1; height: 14px; }
+  .part { box-shadow: inset 0 -4px 0 color-mix(in srgb, var(--c) 62%, #000); border-radius: 4px; }
+  .part.hors { background: var(--statut-inconnu); box-shadow: none; }
   .unite { display: none; }
+  .page-quiz .bilan-groupe h2 { font-size: var(--t-s); line-height: 1.12; }
+  .bilan .bilan-total { grid-template-columns: auto 1fr auto; column-gap: var(--s-8); height: 40px; padding-block: 0; }
+  .bilan-total > span:nth-child(2) { max-width: 6.9em; }      /* « Tu pars / directement », « Tu demandes / avant » : deux lignes de chaque côté */
   .total { font-size: 1.75rem; }
-  .page-quiz .bilan-groupe h2 { font-size: var(--t-s); }
-  .bilan .bilan-total { grid-template-columns: 1fr auto; }
-  .bilan .bilan-ligne { grid-template-columns: 20px 1fr auto; column-gap: 8px; height: var(--rang); padding-block: 0; font-size: var(--t-s); white-space: nowrap; }
+  .teintes { display: grid; gap: 2px; }
+  .teintes i { width: 11px; height: 11px; box-sizing: border-box; background: var(--c); border: 1.5px solid var(--ink); border-radius: 3px; }
+  .passe .teintes :is(.eta, .visa_requis) { display: none; }
+  .long { display: none; } .court { display: inline; }
+  .touche { --dessus: 11px; width: 20px; }
+  .bilan .bilan-ligne { grid-template-columns: 20px 1fr auto; column-gap: var(--s-8); height: 32px; padding-block: 0; font-size: var(--t-s); white-space: nowrap; }
   .bilan-groupe:nth-of-type(2) { grid-area: 2 / 1; } .bilan-groupe:nth-of-type(3) { grid-area: 2 / 2; }
   .bilan-groupe:nth-of-type(4) { grid-area: 2 / 1; align-self: end; margin: 0; }         /* « Entrée refusée » tient sous la première colonne */
-  .volets { position: absolute; z-index: 3; left: var(--gutter); right: var(--gutter); bottom: var(--pied); margin: 0; }
-  .fiche { box-shadow: 0 0 0 4px var(--cream); padding: var(--s-16); background: var(--key); border: 1px solid var(--key-edge); border-radius: var(--r-m); box-sizing: border-box; gap: var(--s-16); }
-  .volet { align-self: end; }
-  .fiche-actions { flex-wrap: nowrap; gap: 6px; }
-  .fiche-actions .btn { flex: 1 1 auto; padding-inline: 8px; font-size: min(var(--t-s), 3.4vw); white-space: nowrap; }      /* les deux sur une ligne : la fiche laisse sa place au globe */
-  .fiche-actions .fleche { display: none; }
-  .zoom { display: none; }                                    /* deux doigts suffisent */
-  .frise-touche { width: 54px; }
+  .bilan-date { display: block; position: absolute; right: var(--gutter); top: 6px; font-size: var(--t-xs); font-weight: 700; line-height: 1; }
+
+  .source { position: static; max-width: none; margin: var(--s-16) 0 0; }
+  .volets { margin: 0; }
+  .fiche { grid-template-columns: 1fr auto; gap: var(--s-16) 12px; }
+  .fiche > :first-child { align-self: center; min-height: 58px; align-content: center; }      /* la réponse, seule visible tiroir fermé */
+  .fiche > p:first-child { display: grid; font-size: .875rem; line-height: 1.3; }
+  .fiche > :not(:first-child, .fiche-budget) { grid-column: 1 / -1; }
+  .page-quiz .fiche h2 { display: block; padding: 0; overflow: hidden; font-size: var(--t-xs); font-weight: 600; line-height: 1.25; color: var(--soft); white-space: nowrap; text-overflow: ellipsis; }
+  .regle-fleche { margin-inline: 5px; }
+  .regle-statut { grid-template-columns: 20px 1fr; gap: 0 var(--s-8); padding: 5px 0 0; border: 0; font-size: var(--t-s); line-height: 1.2; }
+  .regle-statut strong { font-size: 1.125rem; font-weight: 800; line-height: 1.12; text-wrap: balance; }
+  .regle-statut > span { grid-column: 2; font-weight: 500; }
+  .regle ~ .regle { padding-top: 12px; border-top: 1px solid var(--sand); }
+  .fiche-budget { grid-area: 1 / 2; align-self: center; box-sizing: border-box; width: 7.6em; height: 58px; padding: 4px 8px 12px; line-height: 1.15; text-align: center; }
+  .fiche-budget:active { padding: 6px 8px 10px; }
+  .fiche-budget .fleche { display: none; }
+  .fiche-prendre { justify-self: stretch; }
+  .fiche-source { font-size: var(--t-xs); line-height: 18px; color: var(--soft); }
+  .fiche-source > span { display: block; }
 }
-@media (max-width: 760px) and (max-height: 720px) {           /* la hauteur d'un téléphone avec les barres du navigateur */
-  .passeports { --pied: calc(var(--dock-h) - 6px); }
-  .bilan { --rang: 26px; }
-  .fiche { gap: var(--s-8); padding: 12px var(--s-16); }
-  .page-quiz .fiche h2 { padding-bottom: 6px; }
-  .regle-statut { padding-block: 7px; }
+@media (max-width: 760px) and (min-height: 461px) {           /* la page est l'écran, ni plus ni moins : rien n'y défile, quelle que soit la barre du navigateur */
+  .page-passeports { position: fixed; inset: 0; min-height: 0; }
+  .page-passeports .passeports { height: 100%; }
+  html:has(.page-passeports:not([hidden], [inert])) { overscroll-behavior: none; }
 }
-@media (max-width: 380px) { .bilan { column-gap: 12px; } .bilan .bilan-ligne { column-gap: 6px; font-size: .875rem; } .regle-statut { column-gap: 8px; font-size: var(--t-s); } .frise-an { font-size: .75rem; } }
+@media (max-width: 760px) and (max-height: 600px) {           /* écran très bas : le titre laisse sa place au globe */
+  .passeports { --champs: 12px; }
+  .pass-choix h1.relief { clip-path: inset(50%); }
+}
+@media (max-width: 340px) { .teintes { display: none; } .bilan .bilan-total { column-gap: 2px; } }
+@media (max-width: 380px) { .bilan { column-gap: 12px; } .bilan .bilan-ligne { column-gap: 6px; font-size: min(.875rem, 3.9vw); } .total { font-size: 1.5rem; } .frise-an { font-size: .75rem; } }
 @media (prefers-reduced-motion: reduce) { .globe-nom > span, .total-bande, .total-cran { transition: none !important; } }

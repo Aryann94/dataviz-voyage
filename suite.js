@@ -7,7 +7,7 @@ const ROULE = { duration: 320, easing: 'cubic-bezier(.16, 1, .3, 1)' };      // 
 
 const VERS = {
   passeports: { page: 'passeports.html', texte: 'Faut-il un visa\u00A0?' },
-  budget:     { page: 'budget.html',     texte: 'Combien ça coûte\u00A0?' },
+  budget:     { page: 'budget.html',     texte: 'Combien ça\u00A0coûte\u00A0?' },
 };
 const PASSEPORT = 'FRA';                                          // le passeport de départ : pour la France, pas de visa à regarder, on va droit au budget
 

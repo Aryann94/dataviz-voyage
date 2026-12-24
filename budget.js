@@ -153,6 +153,7 @@ async function demarrer() {
     return vue.hauteur * (1 - 0.4 * Math.exp(-(Math.log10(max) - 2.16) / 1.47)) / max;
   }
   function imprimer(iso3) {
+    if (absent) { absent = null; texter(); }                                                  // un pays est choisi : le mot sur celui qui manque s'en va
     if (iso3 === etat.pays) return;
     etat.pays = iso3;
     noterPays(page, iso3);
@@ -173,11 +174,12 @@ async function demarrer() {
   }
 
   // ----- Les textes -----
-  let annonce = 0;
+  let annonce = 0, absent = null;                                                             // absent : le pays demandé, quand il n'a pas de prix
   function texter() {
     const t = choisi(), B = etat.budget, n = B === null ? 40 : assez(), reste = B - total(t), k = etat.poste;
     imprimante.remplir({
       nom: t.nom, parJour: `${euros(jour(t))} par jour par personne, moyenne du pays`, duree: voyage(), chambre: `Chambre double à ${euros(2 * parJour(t, 0))} la nuit, payée à deux`,
+      note: absent && `${absent} : pas de prix. Choisis un autre pays.`,
       details: POSTES.map((_, i) => `${euros(parJour(t, i))} ${POSTES[i].par}`), choix: etat.niveaux,
       budget: B === null ? null : [[reste < 0 ? 'Il manque' : 'Reste pour l’avion', euros(Math.abs(reste))], tient(t) ? `Assez pour ${jours(tient(t))} avec ${euros(B)}.` : 'Pas assez pour une seule journée.'],
     });
@@ -198,7 +200,7 @@ async function demarrer() {
     mur.decrire(); pile.decrire();
 
     clearTimeout(annonce);                                                                    // lu une fois le geste fini
-    if (prete) annonce = setTimeout(() => ecrire($('.budget-dit'), `${t.nom}, ${voyage()} : ${euros(total(t))} sans le billet d’avion.${B === null ? '' : ` ${reste < 0 ? 'Il manque' : 'Il reste'} ${euros(Math.abs(reste))}.`}`), 700);
+    if (prete) annonce = setTimeout(() => ecrire($('.budget-dit'), `${absent ? `Pas de prix pour ce pays : ${absent}. ` : ''}${t.nom}, ${voyage()} : ${euros(total(t))} sans le billet d’avion.${B === null ? '' : ` ${reste < 0 ? 'Il manque' : 'Il reste'} ${euros(Math.abs(reste))}.`}`), 700);
   }
   function sourcer() {
     const { date_releve: date, usd_pour_un_eur: taux } = releve[0], lien = (href, t) => `<a href="${href}" target="_blank" rel="noopener">${t}</a>`;
@@ -257,9 +259,10 @@ async function demarrer() {
     ecrire(nbJours, jours(Math.round(debut === null || chauffe ? etat.jours : vus.jours.v)));
     if (vif || coule) requestAnimationFrame(dessiner); else eveille = false;
   }
-  function demander() {                                                                       // le pays choisi sur une autre page. Sans prix (l'Argentine), le ticket en place reste et l'adresse le dit
+  function demander() {                                                                       // le pays choisi sur une autre page. Sans prix (l'Argentine), le ticket en place reste, et une note dessus dit pourquoi
     const iso3 = paysDemande();
-    if (tickets.some(t => t.iso3 === iso3)) imprimer(iso3); else if (iso3) noterPays(page, etat.pays);
+    if (!iso3 || iso3 === etat.pays) return;
+    if (tickets.some(t => t.iso3 === iso3)) imprimer(iso3); else { absent = noms.get(iso3) ?? null; noterPays(page, etat.pays); texter(); }
   }
   function lancer() { if (!eveille && !page.hidden) { eveille = true; avant = performance.now(); requestAnimationFrame(dessiner); } }
   function reveiller() { aDessiner = true; lancer(); }

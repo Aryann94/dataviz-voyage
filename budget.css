@@ -62,6 +62,7 @@
 .ticket-tete { box-sizing: border-box; height: 94px; padding: 20px 18px 0; }
 .page-budget .ticket-tete h2 { font: 800 1.5rem/1.15 var(--font-text); letter-spacing: -.01em; white-space: nowrap; }
 .ticket-tete p, .ticket-duree { font-size: var(--t-xs); font-weight: 500; line-height: 1.35; color: var(--soft); }
+.ticket-tete .note { width: max-content; margin: 1px 0 0 -7px; padding: 0 7px 1px; font-weight: 700; color: var(--ink); background: var(--dawn); border-radius: 4px; }
 .ticket-ligne { position: absolute; left: 18px; right: var(--droite); top: 0; height: var(--rang); margin-top: calc(var(--rang) / -2); display: grid; grid-template-columns: 98px auto 1fr; align-items: center; column-gap: 28px; line-height: 1; }      /* le nom a une largeur fixe : les touches restent alignées d'une ligne à l'autre */
 .ticket-ligne p { display: grid; gap: 4px; font-size: 1rem; font-weight: 700; }
 .ticket-ligne p span { display: flex; align-items: center; gap: 6px; }
@@ -179,7 +180,7 @@
   .budget { display: grid; grid-template-columns: var(--ticket) minmax(0, 1fr); align-items: start; column-gap: 34px; padding: calc(var(--menu-h) - 8px) var(--gutter) var(--s-64); }
   .budget > :is(h1, .machine, .budget-source, .budget-panne) { grid-column: 1 / -1; }
   .budget h1.relief { font-size: 3rem; }
-  .machine { grid-template-columns: 1fr auto; gap: var(--s-8) var(--s-32); margin-top: var(--s-16); padding: 14px 16px 26px; }
+  .machine { grid-template-columns: 1fr auto; gap: var(--s-8) var(--s-32); margin: var(--s-16) -14px 0; padding: 14px 16px 26px; }      /* elle dépasse le ticket de chaque côté, comme sur grand écran : on voit qu'il en sort */
   .machine-gens { grid-area: 1 / 2; }
   .machine .cherche { max-width: 24rem; }
   .ticket-zone { position: sticky; top: 92px; margin-top: -6px; clip-path: inset(0 -80px -400px); }
@@ -211,9 +212,9 @@
 
 /* ===== Téléphone ===== */
 @media (max-width: 760px) {
-  .budget { --ticket: calc(100vw - 2 * var(--gutter)); display: block; padding: var(--s-16) var(--gutter) calc(var(--dock-h) + var(--s-16)); }
+  .budget { --depasse: 6px; display: block; padding: var(--s-16) var(--gutter) calc(var(--dock-h) + var(--s-16)); }      /* --depasse : ce que la machine a de plus que le ticket, de chaque côté */
   .budget h1.relief { font-size: min(10vw, 8svh); }
-  .machine { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; margin-top: 10px; padding: 10px 10px 24px; }
+  .machine { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; margin: 10px calc(-1 * var(--depasse)) 0; padding: 10px 10px 24px; }
   .machine-jours, .machine-niveaux { grid-column: 1 / -1; }
   .machine-gens { gap: 6px; }
   .machine-gens button { width: 44px; height: 44px; }
@@ -223,8 +224,9 @@
   .machine-niveaux .pastille span { height: 52px; padding-inline: 2px; font-size: min(var(--t-s), 3.4vw); }
   .machine .cherche input { padding-inline: 11px 28px; }
   .machine .cherche-champ svg { right: 9px; }
-  .machine .cherche-tiroir { right: auto; width: calc(100vw - 2 * var(--gutter) - 24px); }
-  .ticket-zone { position: relative; top: auto; }
+  .machine .cherche-tiroir { right: auto; width: calc(100vw - 2 * var(--gutter) + 2 * var(--depasse) - 24px); }
+  .ticket-zone { position: relative; top: auto; margin-inline: 8.5px 2.5px; }      /* l'épaisseur encre du papier (EPAIS dans ticket.js) dépasse de ça à gauche et à droite : avec elle, le ticket est centré sous la machine */
+  .ticket-tete p { font-size: min(var(--t-xs), 3.4vw); }      /* une seule ligne chacun, même à 360 px : la barre de couleur est juste dessous */
   .euros button { width: clamp(26px, calc((100vw - 280px) / 3), 36px); height: 44px; }      /* ce que le nom et le montant laissent */
   .comparer { margin-top: 60px; }
   .page-budget .comparer h2 { font-size: 1.3125rem; }

@@ -1,8 +1,10 @@
 // ===== Page Passeports : à gauche ton passeport et ce qu'il ouvre, au centre le globe et sa frise, à droite la destination et ses règles =====
+// Au téléphone, le globe prend la place : les deux champs passent au-dessus, et ce qui était dans les colonnes tient dans un tiroir en bas.
 import { creerGlobe } from './globe.js';
 import { creerFrise } from './frise.js';
 import { creerRecherche } from './recherche.js';
 import { creerRelief } from './relief.js';
+import { creerTiroir } from './tiroir.js';
 import { creerLien, noterPays, paysDemande, proposer, sansPrix, versBudget } from './suite.js';
 
 // ----- Réglages -----
@@ -29,12 +31,13 @@ const COVID = { nom: 'Entrée refusée (Covid)', court: 'Refus (Covid)' };
 // vitre : au premier cran, puis au plus près. Sous 0,5, le filtre ne s'entend pas : cette musique a peu d'aigus.
 const BAGUE = { crans: 10, force: 0.6, vitre: [0.5, 0.95] };
 const ENVOL = 1500;                                             // ms : le monde prend ses couleurs, puis l'avion part vers le pays venu du quiz
+const LOUPE = 2;                                                // téléphone : la touche + avance de deux crans d'un coup, le globe prend tout l'écran
 const etroit = W => W <= 760;                                   // le même seuil que dans passeports.css
 // Où sont le globe et sa frise, en px, pour une zone de W par H. ouverture : 0 quand un arceau tient le globe,
 // 1 quand le globe a reculé pour laisser la courbe se dérouler dessous. Ce que la page laisse libre : haut, sous les champs ;
 // fond, ce que la frise ne doit pas dépasser ; cote, à gauche du centre.
 function cadrage(W, H, ouverture, { haut, fond, cote }) {
-  const tel = etroit(W), x = W / 2, ecart = tel ? 26 : 30, large = tel ? W * 0.43 : Math.min(W * 0.27, cote), borner = (a, b, v) => Math.min(b, Math.max(a, v));
+  const tel = etroit(W), x = W / 2, ecart = tel ? 26 : 30, large = tel ? W * 0.46 : Math.min(W * 0.27, cote), borner = (a, b, v) => Math.min(b, Math.max(a, v));
   const loger = (place, part) => { const r = borner(40, large, place / part), vide = (place - part * r) / 2; return [r, haut + r + vide, vide]; };      // part : hauteur prise par le globe et son épaisseur, en rayons
   const [r0, y0] = loger(fond - haut - ecart - 30, 2.03);
   // De chaque côté : 46° sur téléphone, jusqu'à 72° si le globe est si petit que les années se toucheraient. 62° sur ordinateur, moins si 2019 devait toucher la colonne de gauche.
@@ -45,7 +48,7 @@ function cadrage(W, H, ouverture, { haut, fond, cote }) {
   const [r1, y1, vide] = loger(bas - 52 - etendue - haut, 2.07);               // 52 px : 34 sous la courbe pour la touche, 18 au-dessus pour les valeurs, qui ne touchent le globe pour aucun des 199 passeports
   const axe = bas - Math.max(0, vide - 10), sommet = axe - 34 - etendue;       // s'il reste de la place, la courbe s'écarte un peu du globe
   const r = r0 + (r1 - r0) * ouverture, y = y0 + (y1 - y0) * ouverture;
-  return { x, y, r, angle, arc: { x: x - 0.015 * r, y: y + 0.03 * r, r: r + ecart }, gauche: x - demi, droite: x + demi, haut: sommet - 12, milieu: sommet + etendue / 2, hauteur: etendue, axe };
+  return { x, y, r, ouvre: tel, angle, arc: { x: x - 0.015 * r, y: y + 0.03 * r, r: r + ecart }, gauche: x - demi, droite: x + demi, haut: sommet - 12, milieu: sommet + etendue / 2, hauteur: etendue, axe };
 }
 
 const racine = document.getElementById('passeports');
@@ -99,7 +102,7 @@ async function demarrer() {
   const titre = racine.querySelector('h1');
   titre.replaceWith(creerRelief('h1', titre.textContent));
   const canvas = racine.querySelector('.globe'), gauche = racine.querySelector('.pass-choix'), droite = racine.querySelector('.pass-infos');
-  const etiquette = racine.querySelector('.decor-nom'), dit = racine.querySelector('.pass-dit'), tel = () => etroit(racine.clientWidth);
+  const etiquette = racine.querySelector('.decor-nom'), dit = racine.querySelector('.pass-dit'), petit = matchMedia('(max-width: 760px)'), tel = () => petit.matches;
   let durees = null, chiffres = null, verifies = new Map();                       // chargés après le globe : ils ne servent qu'à la fiche
   try {
     const [monde, visas, courbe] = await Promise.all([lire('img/globe/monde.json'), lire('data/visas_historique.json'), lire('data/visas_courbe.json')]);
@@ -123,9 +126,8 @@ async function demarrer() {
     const phrase = (de, vers) => { const j = duree(de, vers); return nommer(de, vers) + (j ? `, ${j} jours maximum` : ''); };
 
     let frise = null;
-    let cote = Infinity, tete = 148;                               // ordinateur : du centre à la colonne de gauche. Téléphone : le bas des deux champs
-    const sol = { v: 0 };                                          // téléphone : le haut de ce qu'il y a sous la frise, le bilan ou la fiche
-    const cadre = (ouverture, W = racine.clientWidth, H = racine.clientHeight) => cadrage(W, H, ouverture, etroit(W) ? { haut: tete, fond: sol.v || H - 290 } : { haut: H * 0.11, fond: H - 14, cote });
+    let cote = Infinity, tete = 130, sol = 0;                      // ordinateur : du centre à la colonne de gauche. Téléphone : le bas des deux champs, et le haut du tiroir
+    const cadre = (ouverture, W = racine.clientWidth, H = racine.clientHeight) => cadrage(W, H, ouverture, etroit(W) ? { haut: tete, fond: (sol || H - 176) - 8 } : { haut: H * 0.11, fond: H - 14, cote });
     let entendu = null;                                           // le dernier pays survolé : un seul tic par pays
     let cran = 0, aLaMain = false;
     function ecouterZoom(part) {                                  // part : le chemin du zoom, 0 de loin, 1 au plus près
@@ -140,7 +142,8 @@ async function demarrer() {
     const globe = await creerGlobe(canvas, {
       monde, calme,
       place: (W, H) => cadre(frise?.ouverture ?? 0, W, H),
-      avantImage(dt) { if (frise?.avancer(dt)) { globe.replacer(); caler(); } },
+      gene: () => jugerNoms(),
+      avantImage(dt) { if (frise?.avancer(dt)) { globe.replacer(); caler(); } if (tel()) tiroir.avancer(dt); },
       auSurvol(p, x, y, clavier) {
         etiquette.classList.toggle('vu', !!p);
         if (p !== entendu) window.Sound?.survol?.(!!p);
@@ -152,9 +155,9 @@ async function demarrer() {
         const gx = x + 16 + l < limite ? x + 16 : x - 16 - l;
         etiquette.style.transform = `translate(${gx}px, ${Math.max(8, y - 24 - etiquette.offsetHeight)}px)`;
       },
-      auChoix: p => ouvrirFiche(p),
-      auDessin: part => { placerNoms(); ecouterZoom(part); },
-      auZoom: (z, main = false) => { aLaMain = main; plus.disabled = z >= 5; moins.disabled = z <= 1; },
+      auChoix: p => { if (p || !range) ouvrirFiche(p, { garder: globe.plein > .5 }); },
+      auDessin: (part, plein) => { placerNoms(); ecouterZoom(part); deployer(plein); },
+      auZoom: (z, main = false) => { aLaMain = main; plus.disabled = !tel() && z >= 5; moins.disabled = z <= 1; },
     });
     const noms = globe.noms().sort((a, b) => a.nom.localeCompare(b.nom, 'fr')), nom = iso3 => globe.pays(iso3).nom;
 
@@ -176,33 +179,48 @@ async function demarrer() {
     };
     const plier = (s, plie) => { const { pli } = lignes.get(s); pli.classList.toggle('plie', plie); pli.inert = plie; };
     const totaux = GROUPES.map(([texte, codes]) => ({ texte, codes, compteur: creerTotal(), lu: h('span', { class: 'lu' }) }));
+    const teintes = codes => h('span', { class: 'teintes', 'aria-hidden': 'true' }, codes.filter(s => s !== 'demarche').map(s => h('i', { class: s, style: `--c: var(${STATUTS[s].couleur})` })));      // téléphone, tiroir fermé : les couleurs du groupe, en petit
     const details = [SANS_DEMARCHE.map(s => ligne(s)), [ligne('eta'), ligne('e_visa', ['e_visa', 'demarche'], 'demarche'), ligne('visa_requis')]];
     const refus = h('div', { class: 'bilan-groupe' }, ligne('interdit')), nomRefus = lignes.get('interdit').b.children[1], deuxNoms = [...lignes.get('e_visa').b.querySelector('.volte').children];
     plier('interdit', true);
     const bilan = h('div', { class: 'bilan' },
       h('div', { class: 'parts', 'aria-hidden': 'true' }, [...lignes.values()].map(l => l.part)),      // la même liste en une barre : la part de chaque statut, dans le même ordre et les mêmes couleurs
       totaux.map(({ texte, codes, compteur, lu }, i) => h('div', { class: 'bilan-groupe' },
-        h('h2', {}, h('button', { type: 'button', class: 'bilan-total', 'aria-pressed': 'false', ...filtre(codes) }, h('span', { text: texte }), lu, compteur.element, h('span', { class: 'unite', text: 'pays' }))),
+        h('h2', {}, h('button', { type: 'button', class: 'bilan-total', 'aria-pressed': 'false', ...filtre(codes) }, teintes(codes), h('span', { text: texte }), lu, compteur.element, h('span', { class: 'unite', text: 'pays' }))),
         details[i])),
       refus);
-    gauche.append(champ.element, bilan);
-    const source = h('p', { class: 'source' }), mois = () => moisDe(visas.photos[annee].date);
-    racine.append(source);
-    // Au bord de l'écran, jamais dans la fiche : la date et la source, puis la vérification à la main quand il y en a une
-    function sourcer() {
+    gauche.append(champ.element);
+    const source = h('p', { class: 'source' }), date = h('span', { class: 'bilan-date' }), mois = () => moisDe(visas.photos[annee].date);
+    // La date et la source, puis la vérification à la main quand il y en a une. Au bord de l'écran, jamais dans la fiche ; au téléphone, au fond du tiroir
+    const provenance = () => {
       const v = choisi && annee === derniere && verifies.get(passeport + choisi.iso3);
-      source.replaceChildren(...[v && h('span', {}, `${nom(passeport)} → ${choisi.nom} : vérifié le ${dater(v.date_verification)} sur `, h('a', { href: v.source_url, target: '_blank', rel: 'noopener', text: v.source_url.includes('diplomatie.gouv') ? 'France Diplomatie' : v.source_url.includes('europa.eu') ? 'europa.eu' : 'Passport Index' }), '.'),
-        h('span', { text: `Passport Index, ${mois()}. ${annee === derniere ? 'À vérifier avant de partir.' : 'En pointillé, aucun relevé.'}` })].filter(Boolean));
-    }
+      return [v && h('span', {}, `${nom(passeport)} → ${choisi.nom} : vérifié le ${dater(v.date_verification)} sur `, h('a', { href: v.source_url, target: '_blank', rel: 'noopener', text: v.source_url.includes('diplomatie.gouv') ? 'France Diplomatie' : v.source_url.includes('europa.eu') ? 'europa.eu' : 'Passport Index' }), '.'),
+        h('span', { text: `Passport Index, ${mois()}. ${annee === derniere ? 'À vérifier avant de partir.' : 'En pointillé, aucun relevé.'}` })].filter(Boolean);
+    };
+    const sourcer = () => source.replaceChildren(...provenance());
 
     // ----- Colonne de droite : où tu vas, puis la fiche du pays -----
     const cherche = creerRecherche({
       titre: 'Destination', vide: 'Cherche un pays', options: noms, detail: iso3 => touche(statut(passeport, iso3)),
-      choisir: iso3 => ouvrirFiche(globe.pays(iso3), true),
+      choisir: iso3 => ouvrirFiche(globe.pays(iso3), { approcher: true }),
       effacer: () => { ouvrirFiche(null); canvas.focus({ preventScroll: true, focusVisible: false }); },
     });
     const fiche = h('section', { class: 'fiche volet', 'aria-live': 'polite', hidden: true }), volets = h('div', { class: 'volets' }, fiche);
-    droite.append(cherche.element, volets);
+    droite.append(cherche.element);
+
+    // ----- Où va quoi : dans les colonnes, ou au téléphone dans le tiroir -----
+    const tiroir = creerTiroir(2);
+    let enTiroir = null;
+    racine.append(tiroir.element, tiroir.socle);
+    function distribuer() {
+      if (enTiroir === tel()) return;
+      enTiroir = tel();
+      if (enTiroir) { tiroir.cases[0].append(date, bilan, source); tiroir.cases[1].append(volets); } else { gauche.append(bilan); droite.append(volets); racine.append(source); }
+      tiroir.fermer(); tiroir.montrer(+!!choisi);
+    }
+    // Toucher autre chose que le tiroir le range. Ce toucher-là ne ferme pas en plus la fiche, s'il tombe sur la mer
+    let range = false;
+    racine.addEventListener('pointerdown', ev => { range = false; if (tiroir.ouvert && !tiroir.element.contains(ev.target)) { range = true; tiroir.fermer(); } }, true);
 
     // Qui garde sa couleur : les pays du filtre, sinon le passeport et la destination, sinon tout le monde. Les autres s'aplatissent et passent en papier.
     function eclairer() {
@@ -212,27 +230,56 @@ async function demarrer() {
     function isoler(codes) {
       isole = codes;
       bilan.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(!!codes && b.codes === codes)));
+      lignes.forEach(({ part, codes: siens }) => part.classList.toggle('hors', !!codes && !siens.some(s => codes.includes(s))));      // téléphone : la barre dit quel filtre est mis, même tiroir fermé
       eclairer();
     }
-    // Le nom des deux pays reliés, écrit à côté d'eux sur le globe
+    // Le nom des deux pays reliés, écrit à côté d'eux sur le globe. Les deux s'écartent du fil : au-dessus pour le pays du haut, en dessous pour l'autre
     const noms2 = ['depart', 'arrivee'].map(c => { const e = h('span', { class: `globe-nom globe-nom--${c}`, 'aria-hidden': 'true' }, h('span')); canvas.after(e); return e; });
+    let dessous = false;                                          // le nom du départ est sous son pays
+    const air = () => (tel() ? 17 : 22);                          // px : entre un pays et son nom, --air dans passeports.css
+    const remonte = () => deploye * Math.max(0, champ.element.offsetTop - 12);      // téléphone, en gros plan : de combien les champs sont montés
     function placerNoms() {
-      const ou = choisi && choisi.iso3 !== passeport ? globe.ancres() : null;
+      const ou = choisi && choisi.iso3 !== passeport ? globe.ancres() : null, points = [ou?.depart, ou?.arrivee], W = racine.clientWidth;
+      const d = points[0] && points[1] ? points[0][1] - points[1][1] : 0;
+      const nouveau = points[1] && !noms2[1].firstChild.textContent;      // la destination prend son nom : les côtés se choisissent là. Ensuite, presque à la même hauteur, ils n'en changent pas
+      if (nouveau || Math.abs(d) > 24) dessous = d > 0;            // départ caché derrière la Terre : d vaut 0, l'avion arrive par le haut et le nom va dessous
+      const [toit, plancher] = tel() ? [tete - 8 - remonte(), sol] : [-Infinity, Infinity];
       noms2.forEach((e, i) => {
-        const p = ou && (i ? ou.arrivee : ou.depart);
-        e.classList.toggle('vu', !!p);
-        if (!p) return;
+        const p = points[i], vu = e.classList.contains('vu');
+        if (!p || p[0] < -9 || p[0] > W + 9) return e.classList.remove('vu');
         const texte = i ? choisi.nom : nom(passeport);
         if (e.firstChild.textContent !== texte) {                 // autre pays : l'étiquette se range, puis ressort au bon endroit
           if (e.firstChild.textContent && e.pays) { e.pays = null; clearTimeout(e.attente); e.attente = setTimeout(() => { e.firstChild.textContent = ''; placerNoms(); }, calme ? 0 : 180); }
-          if (e.firstChild.textContent) { e.classList.remove('vu'); return; }
-          e.firstChild.textContent = texte; e.pays = texte;
+          if (e.firstChild.textContent) return e.classList.remove('vu');
+          e.firstChild.textContent = texte; e.pays = texte; e.demi = e.firstChild.offsetWidth / 2 + 8; e.haut = e.firstChild.offsetHeight;
         }
-        // Les deux noms s'écartent du fil : au-dessus pour le pays du haut, en dessous pour l'autre
-        const autre = i ? ou.depart : ou.arrivee, d = autre ? p[1] - autre[1] : i ? 1 : -1;
-        if (Math.abs(d) > 24 || e.dataset.cote === undefined) e.dataset.cote = d > 0 ? 'bas' : 'haut';
+        const bas = dessous !== !!i, y = p[1] + (bas ? air() : -air() - e.haut), marge = vu ? -2 : 3;
+        if (e.dataset.cote !== (bas ? 'bas' : 'haut')) { e.dataset.cote = bas ? 'bas' : 'haut'; if (!vu) e.firstChild.offsetWidth; }      // visible, il glisse de l'autre côté. Rangé, il y est tout de suite
+        e.classList.toggle('vu', y > toit + marge && y + e.haut < plancher - marge);      // plus de place sous les champs : il rentre dans son pays au lieu d'être coupé
+        e.firstChild.style.left = `${Math.max(0, e.demi - p[0]) - Math.max(0, p[0] + e.demi - W)}px`;      // un nom ne sort jamais de l'écran
         e.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)`;
       });
+    }
+    // Pour choisir la vue : si les deux pays étaient à ces endroits de l'écran, de combien de px leurs noms toucheraient les champs, une touche, la frise ou l'autre nom ?
+    const plume = document.createElement('canvas').getContext('2d');
+    function jugerNoms() {
+      const police = getComputedStyle(noms2[0].firstChild), haut = parseFloat(police.fontSize) + 11, W = racine.clientWidth, place = cadre(frise.ouverture), { arc } = place, courbe = frise.ouverture > .5;
+      const ici = racine.getBoundingClientRect(), toit = tel() ? tete - 5 : 56, ecart = air();      // 56 : sous les points du menu
+      plume.font = police.font;
+      const demis = [nom(passeport), choisi.nom].map(t => plume.measureText(t).width / 2 + 10);
+      const prises = [[zoom, remonte()], ...[...frise.element.querySelectorAll('.frise-touche, .frise-an')].map(e => [e, deploye * (place.y - sol)])].map(([e, dy]) => { const r = e.getBoundingClientRect(); return [r.left - ici.left, r.top - ici.top + dy, r.right - ici.left, r.bottom - ici.top + dy]; });
+      if (courbe) prises.push([place.gauche - 12, place.haut, place.droite + 12, place.axe]);
+      else prises.push(...frise.etat.arrets.map(([x, y]) => [x - 9, y - 9, x + 9, y + 9]));      // l'arceau, année par année
+      const boite = (i, [x, y], bas) => { const g = Math.min(W - demis[i] - 8, Math.max(demis[i] + 8, x)), t = y + (bas ? ecart : -ecart - haut); return [g - demis[i], t, g + demis[i], t + haut]; };
+      const croise = (m, n) => Math.max(0, 5 + Math.min(Math.min(m[2], n[2]) - Math.max(m[0], n[0]), Math.min(m[3], n[3]) - Math.max(m[1], n[1])));      // 5 px d'air
+      const surArceau = m => (courbe ? 0 : Math.max(0, ...[m[0], m[2]].map(x => (Math.abs(Math.atan2(x - arc.x, m[3] - arc.y)) < place.angle ? Math.hypot(x - arc.x, m[3] - arc.y) - arc.r + 10 : 0))));
+      return (depart, arrivee) => {
+        const d = depart && arrivee ? depart[1] - arrivee[1] : 0;
+        return Math.max(...(Math.abs(d) > 24 ? [d > 0] : [false, true]).map(bas => {
+          const noms = [depart && boite(0, depart, bas), arrivee && boite(1, arrivee, !bas)].filter(Boolean);
+          return noms.reduce((t, m) => t + surArceau(m) + Math.max(0, toit - m[1]) + prises.reduce((s, n) => s + croise(m, n), 0), noms.length > 1 ? croise(...noms) : 0);
+        }));
+      };
     }
 
     // ----- La fiche : les règles dans les deux sens -----
@@ -242,28 +289,25 @@ async function demarrer() {
       h('p', { class: 'regle-statut' }, touche(statut(de, vers)), h('strong', { text: nommer(de, vers) }), annee !== derniere ? h('span', { text: `en ${mois()}` }) : duree(de, vers) && h('span', { text: `${duree(de, vers)} jours maximum` })));
     // Le lien vers le budget reste là pour tous les pays. 40 ont un prix ; pour les autres, il le dit et mène à la liste.
     const offreBudget = () => (!choisi || !chiffres ? null : chiffres.has(choisi.iso3) ? versBudget(choisi.iso3, choisi.nom) : sansPrix(chiffres.size));
-    const lienBudget = () => { const o = offreBudget(); return o && creerLien(o, 'btn--petit fiche-budget'); };      // téléphone : le bouton flottant couvrirait la fiche, il est dedans
+    const lienBudget = () => { const o = offreBudget(); return o && creerLien(o, 'btn--petit fiche-budget'); };      // téléphone : le bouton flottant couvrirait le tiroir, il est dedans
     function remplir() {
-      const p = choisi;
+      const p = choisi, prends = () => { prendre(p.iso3); canvas.focus({ preventScroll: true, focusVisible: false }); };
+      const [reponse, ...reste] = !p.iso3 ? [h('p', { text: 'Ce territoire n’a pas son propre passeport, et Passport Index ne donne pas ses règles d’entrée.' })]
+        : p.iso3 === passeport ? [h('p', { text: 'C’est le passeport que tu as choisi. Choisis un autre pays pour voir ses règles.' })]
+          : [regle(passeport, p.iso3), regle(p.iso3, passeport), h('button', { class: 'btn btn--petit fiche-prendre', type: 'button', 'data-magnetic': 0.06, onclick: prends }, 'Prendre ce passeport')];
       fiche.setAttribute('aria-label', p.nom);
-      fiche.replaceChildren(...(!p.iso3
-        ? [h('p', { text: 'Ce territoire n’a pas son propre passeport, et Passport Index ne donne pas ses règles d’entrée.' }), h('div', { class: 'fiche-actions' }, lienBudget())]
-        : p.iso3 === passeport ? [h('p', { text: 'C’est le passeport que tu as choisi. Choisis un autre pays pour voir ses règles.' }), h('div', { class: 'fiche-actions' }, lienBudget())]
-          : [regle(passeport, p.iso3), regle(p.iso3, passeport),
-            h('div', { class: 'fiche-actions' },
-              h('button', { class: 'btn btn--petit', type: 'button', 'data-magnetic': 0.06, onclick: () => { prendre(p.iso3); canvas.focus({ preventScroll: true, focusVisible: false }); } }, 'Prendre ce passeport'),
-              lienBudget())]));
+      fiche.replaceChildren(...[reponse, lienBudget(), ...reste, h('p', { class: 'fiche-source' }, provenance())].filter(Boolean));
     }
-    // La fiche glisse derrière un bord, à l'arrivée comme au départ
+    // La fiche glisse derrière un bord, à l'arrivée comme au départ. Au téléphone, elle prend la place du bilan : le rail du tiroir glisse
     let bascule = null;
     const suivre = () => proposer(page, offreBudget());
-    function ouvrirFiche(p, approcher = false) {
+    function ouvrirFiche(p, { approcher = false, garder = false } = {}) {
       if (p === choisi) return;
       const avant = choisi;
       choisi = p;
       etiquette.classList.remove('vu');
       globe.choisir(p);
-      const vol = globe.relier(passeport, p && p.iso3 !== passeport ? p : null, { approcher });
+      const vol = globe.relier(passeport, p && p.iso3 !== passeport ? p : null, { approcher, garder });
       if (p && p.iso3 !== passeport) window.Sound?.avion?.(vol, Math.sign((p.centre[0] - globe.pays(passeport).centre[0] + 540) % 360 - 180));
       else window.Sound?.avion?.(0);                               // le retour est silencieux
       cherche.poser(p?.iso3 ?? null, p && !p.iso3 ? p.nom : '');
@@ -273,16 +317,15 @@ async function demarrer() {
       sourcer();
       noterPays(page, p?.iso3);
       suivre();
-      page.classList.toggle('a-fiche', !!p);
       bascule?.progress(1); bascule = null;
-      const [duration, ease] = p ? [0.75, 'expo.out'] : [0.55, 'power3.inOut'];
-      fiche.hidden = calme && !p;
-      asseoir({ duration, ease });                                  // téléphone : la fiche pousse la frise et le globe
+      tiroir.fermer();
+      if (p) fiche.hidden = false;
+      if (tel()) tiroir.montrer(+!!p, () => { fiche.hidden = !choisi; }); else if (calme) fiche.hidden = !p;
       if (calme) return;
-      if (avant && p) { gsap.fromTo([...fiche.children], { '--vol': 105 }, { '--vol': 0, duration: 0.7, stagger: 0.05, ease: 'expo.out', clearProps: '--vol' }); return; }
-      bascule = gsap.fromTo(fiche, { '--glisse': p ? 100 : 0 }, { '--glisse': p ? 0 : 100, duration, ease, onComplete: () => { fiche.hidden = !p; } });
+      if (avant && p) gsap.fromTo([...fiche.children].filter(e => !e.matches('.fiche-budget')), { '--vol': 105 }, { '--vol': 0, duration: 0.7, stagger: 0.05, ease: 'expo.out', clearProps: '--vol' });
+      else if (!tel()) bascule = gsap.fromTo(fiche, { '--glisse': p ? 100 : 0 }, { '--glisse': p ? 0 : 100, duration: p ? 0.75 : 0.55, ease: p ? 'expo.out' : 'power3.inOut', clearProps: '--glisse', onComplete: () => { fiche.hidden = !choisi; } });
     }
-    addEventListener('keydown', ev => { if (ev.key === 'Escape' && choisi && !page.hidden && !page.inert) ouvrirFiche(null); });
+    addEventListener('keydown', ev => { if (ev.key === 'Escape' && !page.hidden && !page.inert) { if (tiroir.ouvert) tiroir.fermer(); else if (choisi) ouvrirFiche(null); } });
 
     // ----- Changer de passeport ou d'année : la vague part, et chaque chiffre change quand elle atteint le pays -----
     let montree = null;                                           // ce que montre le globe : [passeport, année]
@@ -308,6 +351,7 @@ async function demarrer() {
       if (n.interdit) nomRefus.replaceChildren(...intitule(visas.codes.every(c => statut(iso3, c) !== 'interdit' || covid(iso3, c)) ? COVID : STATUTS.interdit));
       plier('interdit', !n.interdit);
       const quand = passe ? `, ${mois()}` : '';
+      date.textContent = passe ? mois() : '';
       dit.textContent = `${nom(iso3)}${quand} : ${fin} pays où tu pars directement, dont ${n.sans_visa} sans visa.`;
       frise.dire(`${mois()}, ${fin} pays où tu pars directement`);
       sourcer();
@@ -348,23 +392,35 @@ async function demarrer() {
     });
     racine.querySelector('.zoom').after(frise.element);
 
-    // ----- Zoom : deux touches posées au coin du globe -----
-    const [plus, moins] = racine.querySelectorAll('.zoom button');
-    plus.addEventListener('click', () => globe.zoomer(1));
+    // ----- Zoom : deux touches posées au coin du globe. Au téléphone une seule : elle s'approche, puis elle ramène au globe entier -----
+    const zoom = racine.querySelector('.zoom'), [plus, moins] = zoom.querySelectorAll('button');
+    plus.addEventListener('click', () => { if (!tel()) globe.zoomer(1); else if (globe.plein > .5) globe.reculer(); else globe.zoomer(LOUPE); });
     moins.addEventListener('click', () => globe.zoomer(-1));
     moins.disabled = true;
+    // Téléphone, en gros plan : la Terre va d'un bord à l'autre. Le titre sort par le haut, la frise descend derrière le tiroir
+    let deploye = 0;
+    function deployer(plein) {
+      if (plein === deploye) return;
+      deploye = plein;
+      const { y } = cadre(frise.ouverture), monte = plein ? `translateY(${(-plein * Math.max(0, champ.element.offsetTop - 12)).toFixed(1)}px)` : '';
+      for (const e of [gauche, cherche.element, zoom]) e.style.transform = monte;
+      frise.element.style.transform = plein ? `translateY(${(plein * (sol - y)).toFixed(1)}px)` : '';
+      frise.element.style.visibility = plein === 1 ? 'hidden' : '';      // derrière le tiroir : plus rien à y toucher
+      if (plein > .5 !== plus.classList.contains('recule')) { plus.classList.toggle('recule'); plus.setAttribute('aria-label', plein > .5 ? 'Revoir le globe entier' : 'Zoomer'); }
+    }
     const suivent = racine.querySelectorAll('.zoom, .globe-viseur');
     function caler() { const { x, y, r } = cadre(frise.ouverture); suivent.forEach(e => { for (const [c, v] of [['x', x], ['y', y], ['r', r]]) e.style.setProperty(`--globe-${c}`, `${v.toFixed(1)}px`); }); }
-    // La frise s'appuie sur ce qu'elle a dessous. Sur téléphone, c'est le bilan, puis la fiche quand elle s'ouvre : il n'y a plus la place de dérouler la courbe.
-    function asseoir(mouvement) {
+    // La place du globe et de sa frise, quand la fenêtre change
+    function asseoir() {
       if (!racine.clientWidth) return;
-      if (mouvement && !tel()) return;
-      const v = tel() ? (choisi ? volets.offsetTop : gauche.offsetTop + bilan.offsetTop) - 10 : 0, suivre = () => { frise.placer(!mouvement); globe.replacer(); caler(); };
+      distribuer();
       cote = racine.clientWidth / 2 - gauche.offsetLeft - Math.max(gauche.offsetWidth, bilan.scrollWidth) - 14;
-      tete = gauche.offsetTop + champ.element.offsetTop + champ.element.offsetHeight + 12;
-      frise.replier(tel() && !!choisi);
-      window.gsap?.killTweensOf(sol);
-      if (mouvement && !calme) gsap.to(sol, { v, ...mouvement, onUpdate: suivre }); else { sol.v = v; suivre(); }
+      tete = gauche.offsetTop + champ.element.offsetTop + champ.element.offsetHeight + 16;
+      sol = tel() ? tiroir.element.offsetTop : 0;
+      frise.placer(); globe.replacer(); caler();
+      if (tel()) return;
+      const bas = racine.clientHeight - parseFloat(getComputedStyle(source).bottom);      // la source tient sur trois lignes au plus : elle s'arrête avant les années qui passent à cette hauteur
+      racine.style.setProperty('--source', `${Math.max(gauche.offsetWidth, frise.bord(bas - 54, bas) - 16 - gauche.offsetLeft).toFixed(0)}px`);
     }
     new ResizeObserver(() => asseoir()).observe(racine);
     document.fonts.ready.then(() => asseoir());

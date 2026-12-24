@@ -113,8 +113,10 @@ export function creerImprimante({ zone, postes, niveaux, tons, euros, changerNiv
     cadrer(place, doigt, dessous = 0) { fixe = place; libre = dessous + 26; rang = LIGNE[+doigt]; if (place === null) zone.style.height = ''; vu = ''; },
 
     // Les textes. voyage : { nom, parJour, duree, details: [prix d'une journée], choix: [niveau], budget: null ou [ligne, phrase] }
-    remplir({ nom, parJour, chambre, duree, details, choix, budget }) {
-      ecrire(T.nom, nom); ecrire(T.chambre, chambre); ecrire(T.parJour, parJour); ecrire(T.duree, duree);
+    // note : ce qu'il faut dire en premier, à la place de la chambre
+    remplir({ nom, parJour, chambre, note, duree, details, choix, budget }) {
+      ecrire(T.nom, nom); ecrire(T.chambre, note || chambre); ecrire(T.parJour, parJour); ecrire(T.duree, duree);
+      T.chambre.classList.toggle('note', !!note);
       T.lignes.forEach(({ detail, niveaux: n }, k) => {
         ecrire(detail, details[k]);
         n.forEach((b, i) => { b.classList.toggle('plein', i <= choix[k]); b.setAttribute('aria-pressed', String(i === choix[k])); });

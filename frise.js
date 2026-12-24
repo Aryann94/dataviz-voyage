@@ -38,7 +38,7 @@ export function creerFrise({ dates, trous, photos }, { nom, cadre, calme, choisi
   const ressort = (v, fin) => ({ v, but: v, vitesse: 0, fin, attente: 0 });
   const touche = ressort(1, 4e-4), ouverture = ressort(0, 8e-4), milieu = ressort(0, .02), decales = annees.map(() => ressort(0, .02));
   const corde = temps.map(() => ressort(0, .02));        // écart au milieu de la courbe, en pays
-  let liste = null, choix = dernier, tenu = null, replie = false, aTracer = true, G = null, vise = null, tailles = null;
+  let liste = null, choix = dernier, tenu = null, aTracer = true, G = null, vise = null, tailles = null;
   function avancerUn(s, { raideur, frein }, dt) {
     if (s.v === s.but && !s.vitesse) return false;
     if (s.attente > 0) { s.attente -= dt; return true; }
@@ -78,10 +78,10 @@ export function creerFrise({ dates, trous, photos }, { nom, cadre, calme, choisi
     let i = 1; while (i < temps.length - 1 && temps[i] < u) i++;
     return mele(corde[i - 1].v, corde[i].v, (u - temps[i - 1]) / (temps[i] - temps[i - 1]));
   }
-  const surArc = (u, marge = false) => {   // marge : l'année, écartée du rail selon la place que prend le mot dans cette direction
-    const a = (u * 2 - 1) * G.angle, s = Math.sin(a), c = Math.cos(a);
-    const r = G.arc.r + (marge ? RAIL[0] / 2 + MARGE + tailles.an[0] * Math.abs(s) + tailles.an[1] * c : 0);
-    return [G.arc.x + r * s, G.arc.y + r * c];
+  const surArc = (u, marge = false, g = G) => {   // marge : l'année, écartée du rail selon la place que prend le mot dans cette direction
+    const a = (u * 2 - 1) * g.angle, s = Math.sin(a), c = Math.cos(a);
+    const r = g.arc.r + (marge ? RAIL[0] / 2 + MARGE + tailles.an[0] * Math.abs(s) + tailles.an[1] * c : 0);
+    return [g.arc.x + r * s, g.arc.y + r * c];
   };
   const surAxe = u => mele(G.gauche, G.droite, u);
   const hauteur = v => G.milieu - v * G.hauteur / ECHELLE;
@@ -167,7 +167,7 @@ export function creerFrise({ dates, trous, photos }, { nom, cadre, calme, choisi
       bouge = avancerUn(milieu, DEROULE, dt / 4) || bouge;
       for (const p of corde) bouge = avancerUn(p, CORDE, dt / 4) || bouge;
     }
-    ouverture.but = replie ? 0 : 1 - doux(veille, 1, touche.v);           // tout le chemin se fait entre 2026 et 2025, au rythme de la main
+    ouverture.but = 1 - doux(veille, 1, touche.v);           // tout le chemin se fait entre 2026 et 2025, au rythme de la main
     if (calme) { bouge ||= ouverture.v !== ouverture.but; ouverture.v = ouverture.but; } else for (let i = 0; i < 4; i++) bouge = avancerUn(ouverture, DEROULE, dt / 4) || bouge;
     if (!bouge) return false;
     aTracer = false;
@@ -247,7 +247,11 @@ export function creerFrise({ dates, trous, photos }, { nom, cadre, calme, choisi
       if (sec) { milieu.v = m; milieu.vitesse = 0; }
       ranger();
     },
-    replier(oui) { if (replie !== oui) { replie = oui; aTracer = true; } },      // vrai : la frise reste un arceau, même dans le passé
+    // Où commence, à gauche, la première année de l'arceau écrite entre ces deux hauteurs : ce qu'on écrit à côté s'arrête avant
+    bord(haut, bas) {
+      const arceau = cadre(0), [l, h] = tailles.an;
+      return Math.min(...arrets.map(u => surArc(u, true, arceau)).filter(([, y]) => y + h > haut && y - h < bas).map(([x]) => x - l));
+    },
     dire(texte) { saisie.setAttribute('aria-valuetext', texte); },
     get ouverture() { return ouverture.v; },
     get etat() { return { annee: annees[choix], ouverture: ouverture.v, touche: entre(surArc(touche.v), surAxe(touche.v), G.axe), point: ou(touche.v), arrets: arrets.map(u => ou(u)), repos: !tenu && touche.v === touche.but && ouverture.v === ouverture.but }; },

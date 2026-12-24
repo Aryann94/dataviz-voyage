@@ -15,8 +15,9 @@ const TRANCHE  = 9;                    // ms de calcul d'affilée au chargement,
 const VUE      = 24;                   // ouverture de la caméra, en degrés
 const DPR_MAX  = 2;
 const VAGUE    = { vitesse: 2.3, duree: 2.7 };   // le changement de passeport : radians par seconde, et secondes jusqu'au repos
-const ZOOM     = { max: 5, cran: 1.6, douceur: 9, seul: 3.4 };   // un cran : une touche ou un bouton. seul : quand le globe s'approche de lui-même, au rythme de sa rotation
+const ZOOM     = { max: 5, maxTel: 8, cran: 1.6, douceur: 9, loin: 5.5, doigts: 24, seul: 3.4 };   // un cran : une touche ou un bouton. loin : plusieurs crans d'un coup, moins vite. doigts : la Terre colle aux deux doigts. seul : quand le globe s'approche de lui-même, au rythme de sa rotation
 const HUBLOT   = 1.045;                // en gros plan, la Terre est vue dans un hublot à peine plus grand qu'elle au repos
+const OUVERT   = [1.02, 1.3];          // téléphone : le hublot s'ouvre jusqu'aux bords de l'écran entre ces deux zooms, comptés depuis celui que la page a choisi
 const LEVEE    = { survol: 0.3, choix: 0.45, vitesse: 13 };   // la touche survolée ou choisie dépasse des autres
 const ETEINT   = { part: 0.92, vitesse: 9, onde: 4 };   // un pays mis de côté : part de papier dans sa couleur, et l'extinction part du passeport (radians par seconde)
 const FROTTE   = 2.4;                  // freinage quand on lâche le globe
@@ -163,8 +164,11 @@ const EAU = `
 `;
 const programme = (uniforms, sommet, pixel, options = {}) => new THREE.ShaderMaterial({ uniforms, vertexShader: COMMUN + (sommet.includes('modelViewMatrix') ? onduler(sommet) : sommet), fragmentShader: COMMUN + (pixel.includes('teinte(') ? TEINTE : '') + (pixel.includes('surEau(') || pixel.includes('trace()') ? EAU : '') + pixel, ...options });
 
-// place(W, H) : centre et rayon du globe. avantImage(dt) : appelé à chaque image, avant le dessin ; la page y déplace ce qui bouge avec le globe.
-export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol, auChoix, auZoom, auDessin, avantImage }) {
+// place(W, H) : centre et rayon du globe ; ouvre : au téléphone, le gros plan prend tout l'écran au lieu de rester dans le hublot.
+// avantImage(dt) : appelé à chaque image, avant le dessin ; la page y déplace ce qui bouge avec le globe.
+// auDessin(part, plein) : après chaque dessin. part : le chemin du zoom, 0 de loin, 1 au plus près. plein : 1 quand le hublot est ouvert en entier.
+// gene() : rend (depart, arrivee) => px, de combien les noms des deux pays toucheraient autre chose s'ils étaient écrits à ces deux points [x, y].
+export async function creerGlobe(canvas, { monde, place, gene, calme = false, auSurvol, auChoix, auZoom, auDessin, avantImage }) {
   const pays = lireMonde(monde);
   let pastilles = 0;
   pays.forEach(p => { if (p.pastille) p.rang = pastilles++; });
@@ -224,7 +228,7 @@ export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol
       float face = dot(normalize(vN), normalize(-vVue)), lisse = fwidth(face);      // proche de 0 : la surface se dérobe, c'est le bord du globe
       gl_FragColor = vec4(mix(c, uEncre, max(front, 1. - smoothstep(uBord - lisse, uBord, face))), 1.);
     }`, { side: THREE.DoubleSide }));
-  const plein = `uniform vec3 uEncre; void main() { gl_FragColor = vec4(uEncre, 1.); }`;
+  const aplat = `uniform vec3 uEncre; void main() { gl_FragColor = vec4(uEncre, 1.); }`;
   // La tranche garde la couleur du pays, assombrie. Son orientation se lit sur l'écran : on ne voit que des tranches tournées vers nous.
   poser(THREE.Mesh, tranche, programme(U, HAUTEUR + `
     attribute float haut; varying vec3 vP, vVue; varying float vX;
@@ -270,7 +274,7 @@ export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol
       vec3 mer = mix(mix(uOmbre, uMer, l), uLigne * mix(.86, 1., l), max(trait(a), trait(b)) * (1. - smoothstep(1.2, 1.4, abs(la))));
       gl_FragColor = vec4(mix(mer, uEncre, trace()), 1.);
     }`));
-  poser(THREE.Mesh, boule, programme(U, `void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position * 1.007, 1.); }`, plein, { side: THREE.BackSide }));
+  poser(THREE.Mesh, boule, programme(U, `void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position * 1.007, 1.); }`, aplat, { side: THREE.BackSide }));
 
   // L'épaisseur du globe : la même extrusion encre que les lettres des titres, vers la gauche et vers le bas.
   // Dessinée deux fois : derrière la Terre, et devant autour du hublot, qui cache ce qui dépasse en gros plan.
@@ -283,7 +287,7 @@ export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol
         float px = .5 / uDpr, bloc = length(p - o * clamp(dot(p, o) / dot(o, o), 0., 1.)) - uRayons.x;
         float encre = 1. - smoothstep(-px, px, bloc);
         ${devant ? `float d = length(p) - uRayons.y;
-        encre = max(encre, 1. - smoothstep(-px, px, d - uRayons.z));
+        encre = max(encre, (1. - smoothstep(-px, px, d - uRayons.z)) * min(1., uRayons.z / (2. * px)));      // le bord n'est tracé que s'il a une épaisseur, sinon il laisse un cercle pâle
         gl_FragColor = vec4(mix(uCreme, uEncre, max(encre, trace())), smoothstep(-px, px, d + uRayons.z * .5));` : `encre = max(encre, trace()); gl_FragColor = vec4(uEncre * encre, encre);`}
       }`, { depthTest: false, depthWrite: false, transparent: devant, blending: devant ? THREE.NormalBlending : THREE.NoBlending }));
     m.renderOrder = devant ? 10 : -10; m.frustumCulled = false;
@@ -297,9 +301,9 @@ export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol
   const vol = creerVol({ terre, U, onduler, soleil: SOLEIL, frontiere: FRONTIERE, calme, encre, clair: encre.clone().lerp(new THREE.Vector3(1, 1, 1), .16), lisere: new THREE.Vector3(...teinte('--cream')) });
 
   // ----- Cadre : la page dit où est le globe (centre et rayon en px), la caméra s'y place -----
-  const etat = { lon: 0, lat: 20, zoom: 1 };
+  const etat = { lon: 0, lat: 20, zoom: 1, base: 1 };      // base : le zoom choisi par la page. Au téléphone, s'approcher davantage à la main ouvre le hublot
   let aDessiner = true;
-  let W = 0, H = 0, X = 0, Y = 0, R = 1, D = 5;
+  let W = 0, H = 0, X = 0, Y = 0, R = 1, D = 5, ouvre = false, trou = 1, plein = 0;      // trou : rayon du hublot (px)
   const doux = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
   function mesurer(w = canvas.clientWidth, h = canvas.clientHeight) {
     if (!w || !h) return false;
@@ -313,7 +317,7 @@ export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol
     return true;
   }
   function situer() {                    // le globe change de place ou de taille dans la page
-    ({ x: X, y: Y, r: R } = place(W, H));
+    ({ x: X, y: Y, r: R, ouvre = false } = place(W, H));
     U.uCentre.value.set(X, H - Y);
     cadrer();
   }
@@ -324,10 +328,12 @@ export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol
     U.uBord.value = Math.sqrt(2 * TRAIT[2] / r);        // orientation de la surface à cette distance du bord
     U.uRelief.value = RELIEF / z ** 0.62;                // de près, une touche aussi haute cacherait ses voisines
     U.uPastille.value = z ** -0.8;
-    const trou = R * (1.14 + (HUBLOT - 1.14) * doux(1, 1.12, z));
-    U.uRayons.value.set(Math.min(r * 1.007, trou), trou, TRAIT[2] * doux(1.05, 1.12, z), R);
+    const pose = R * (1.14 + (HUBLOT - 1.14) * doux(1, 1.12, z)), bords = 1.1 * Math.hypot(Math.max(X, W - X), Math.max(Y, H - Y));
+    plein = ouvre ? doux(...OUVERT, z / etat.base) : 0;
+    trou = pose + (bords - pose) * plein;
+    U.uRayons.value.set(Math.min(r * 1.007, trou), trou, TRAIT[2] * doux(0, 0.05, r / trou - 1), R);      // le bord s'épaissit quand la Terre dépasse
     hublot.visible = z > 1.001;
-    camera.aspect = W / H; camera.near = Math.max(0.03, D - 1.3); camera.far = D + 1.2; camera.position.z = D;
+    camera.aspect = W / H; camera.near = Math.max(0.03, D - 1.45); camera.far = D + 1.2; camera.position.z = D;      // 1.45 : au-dessus du point le plus haut du vol, sinon le fil est coupé au milieu
     camera.setViewOffset(W, H, W / 2 - X, H / 2 - Y, W, H);
     aDessiner = true;
   }
@@ -347,7 +353,7 @@ export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol
   const dansAnneau = (r, x, y) => { let d = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) d = !d; return d; };
   const contient = (p, x, y) => p.morceaux.some(m => { const [a, b, c, d] = m.boite; return x >= a && x <= b && y >= c && y <= d && m.reduce((v, r) => v !== dansAnneau(r, x, y), false); });
   function sous(x, y, marge = 2) {         // marge : px ajoutés autour des pastilles, plus pour un doigt
-    if (Math.hypot(x - X, y - Y) > R * Math.min(etat.zoom * 1.05, HUBLOT)) return null;
+    if (Math.hypot(x - X, y - Y) > Math.min(R * etat.zoom * 1.05, trou)) return null;
     const haut = 1 + U.uRelief.value, ici = surface(x, y, haut) || surface(x, y);
     if (!ici) return null;
     let proche = null, min = PASTILLE * U.uPastille.value + marge / (R * etat.zoom) / RAD;
@@ -361,9 +367,10 @@ export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol
   }
 
   // ----- Image : dessinée seulement quand quelque chose a changé -----
-  
-  let elan = [0, 0], prise = null, dernier = 0, vague = null, suite = null, tour = null, boucle = 0;
-  let clavier = false, butZoom = 1, ancre = null, garde = null, extinction = 0, reveil = false, approche = 0, recule = 0, douceur = ZOOM.douceur;      // recule : le zoom à retrouver après une approche automatique
+  let elan = [0, 0], prise = null, dernier = 0, vague = null, suite = null, tour = null, cap = null, boucle = 0;      // cap : la vue où mène le tour en cours
+  let clavier = false, butZoom = 1, butBase = 1, ancre = null, garde = null, extinction = 0, reveil = false, approche = 0, recule = 0, douceur = ZOOM.douceur;      // recule : le zoom à retrouver après une approche automatique
+  const zoomMax = () => (ouvre ? ZOOM.maxTel : ZOOM.max);
+  let pince = null;                      // deux doigts sur la Terre : leur écart et le zoom au départ, et le lieu qu'ils tiennent
   const butSurvol = [0, 0], butChoix = [0, 0];       // la touche visée monte pendant que la précédente redescend
   function dessiner() {
     terre.rotation.set(etat.lat * RAD, -etat.lon * RAD, 0);
@@ -389,22 +396,26 @@ export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol
     if (!aDessiner && !vague && !tour) return;
     aDessiner = false;
     dessiner();
-    auDessin?.(Math.log(etat.zoom) / Math.log(ZOOM.max));      // le chemin du zoom : 0 de loin, 1 au plus près
+    auDessin?.(Math.log(etat.zoom) / Math.log(zoomMax()), plein);
     if (clavier) { const p = sous(X, Y, 8); survoler(p); auSurvol?.(p, X, Y, true); }      // aux flèches, le pays au centre est annoncé comme sous la souris
   }
   // Tout ce qui rejoint doucement sa valeur : zoom, touches levées, statut mis à part
   function approcher(dt) {
     const vers = (v, but, vitesse, fin = 0.002) => { if (v === but) return but; aDessiner = true; const n = calme ? but : v + (but - v) * (1 - Math.exp(-dt * vitesse)); return Math.abs(n - but) < fin ? but : n; };
-    if (etat.zoom !== butZoom) {
-      etat.zoom = vers(etat.zoom, butZoom, douceur, 0.001 * butZoom);
+    if (etat.zoom !== butZoom || etat.base !== butBase) {
+      // Pendant un vol, la Terre tourne d'abord et le zoom suit : sinon les deux pays sortent du hublot et y reviennent
+      const suivi = tour && douceur === ZOOM.seul ? Math.max(1, 0.3 / Math.sin(Math.min(90, ecart([etat.lon, etat.lat], cap)) * RAD)) : Infinity;
+      etat.base = vers(etat.base, Math.min(butBase, suivi), douceur, 0.001 * butBase);
+      etat.zoom = vers(etat.zoom, Math.min(butZoom, suivi), douceur, 0.001 * butZoom);
       cadrer();
-      if (ancre) {                       // le point visé reste sous la souris ou entre les doigts
-        for (let i = 0; i < 3; i++) { const l = surface(ancre.x, ancre.y); if (l) tourner((ancre.lon - l[0] + 540) % 360 - 180, ancre.lat - l[1]); }
-      }
-    }
+      tenir();
+    } else if (pince) tenir();
     U.uSurvol.value.forEach((v, i) => { v.y = vers(v.y, butSurvol[i], LEVEE.vitesse); });
     U.uChoisi.value.forEach((v, i) => { v.y = vers(v.y, butChoix[i], LEVEE.vitesse * 0.7); });
     eteindre(dt);
+  }
+  function tenir() {                     // le point visé reste sous la souris ou entre les doigts
+    for (let i = 0; ancre && i < 3; i++) { const l = surface(ancre.x, ancre.y); if (l) tourner((ancre.lon - l[0] + 540) % 360 - 180, ancre.lat - l[1]); }
   }
   // garde(pays) dit qui reste allumé. Le pays survolé se rallume toujours : on voit sa couleur en passant dessus.
   function eteindre(dt) {
@@ -422,12 +433,12 @@ export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol
       if (p.pastille) valeurs[(2 * LARGE + pays.length + p.rang) * 4 + 2] = eteints[i];
     });
   }
-  function zoomer(facteur, x = X, y = Y) {
-    const z = Math.max(1, Math.min(ZOOM.max, butZoom * facteur));
-    clearTimeout(approche); recule = 0; douceur = ZOOM.douceur;
-    if (z === butZoom) return;
-    butZoom = z;
-    const l = surface(x, y);
+  function zoomer(facteur, x = X, y = Y, lieu) {      // lieu : ce que tiennent deux doigts, [lon, lat]. Il les suit même quand leur écart ne change pas
+    const z = Math.max(1, Math.min(zoomMax(), butZoom * facteur));
+    clearTimeout(approche); recule = 0; douceur = pince ? ZOOM.doigts : facteur > ZOOM.cran * 1.01 ? ZOOM.loin : ZOOM.douceur;
+    if (z === butZoom && !pince) return;
+    butZoom = z; butBase = Math.min(butBase, z);
+    const l = pince ? lieu : surface(x, y);
     ancre = l && { x, y, lon: l[0], lat: l[1] };
     if (tour) { tour.kill(); tour = null; }
     elan = [0, 0]; aDessiner = true;
@@ -455,25 +466,27 @@ export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol
   // ----- Souris et doigts : on attrape la Terre, on l'approche, on choisit un pays -----
   const degres = px => px / (R * etat.zoom) / RAD * 0.9;
   const ou = ev => { const b = canvas.getBoundingClientRect(); return [ev.clientX - b.left, ev.clientY - b.top]; };
-  const surTerre = (x, y) => Math.hypot(x - X, y - Y) < R * Math.min(etat.zoom * 1.02, HUBLOT);
+  const surTerre = (x, y, marge = 0) => Math.hypot(x - X, y - Y) < Math.min(R * etat.zoom * 1.02, trou) + marge;
   const doigts = new Map();
-  let pince = 0;
-  const ecartDoigts = () => { const [a, b] = [...doigts.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }; };
-  canvas.addEventListener('pointerdown', ev => {
-    const [x, y] = ou(ev);
-    if (ev.button || !surTerre(x, y)) return;
-    if (ev.pointerType === 'mouse') ev.preventDefault();
+  const ecartDoigts = () => { const [a, b] = [...doigts.values()]; return { d: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }; };
+  function saisir(ev) {
+    const [x, y] = ou(ev), doigt = ev.pointerType === 'touch';
+    if (ev.button || doigts.size > 1 || (!doigts.size && !surTerre(x, y, doigt ? 20 : 0))) return;
+    if (!doigt) ev.preventDefault();
     canvas.focus({ preventScroll: true, focusVisible: false });
     tour?.kill(); tour = null; elan = [0, 0]; ancre = null; clearTimeout(approche);
     canvas.setPointerCapture(ev.pointerId);
     doigts.set(ev.pointerId, [x, y]);
-    if (doigts.size === 2) { pince = ecartDoigts().d; prise = null; return; }
+    if (doigts.size === 2) { const e = ecartDoigts(); pince = { d: e.d, zoom: butZoom, lieu: surface(e.x, e.y) }; prise = null; return; }
     prise = { x, y, t: ev.timeStamp, debut: [x, y, ev.timeStamp], bouge: false };
-  });
+  }
+  canvas.addEventListener('pointerdown', saisir);
+  // Le deuxième doigt compte où qu'il se pose. Sur la frise, il aurait changé d'année
+  canvas.parentElement.addEventListener('pointerdown', ev => { if (doigts.size && ev.pointerType === 'touch' && ev.target !== canvas) { ev.stopPropagation(); saisir(ev); } }, true);
   canvas.addEventListener('pointermove', ev => {
     const [x, y] = ou(ev);
     if (doigts.has(ev.pointerId)) doigts.set(ev.pointerId, [x, y]);
-    if (doigts.size === 2) { const e = ecartDoigts(); zoomer(e.d / pince, e.x, e.y); pince = e.d; return; }
+    if (pince) { const e = ecartDoigts(); zoomer(pince.zoom * e.d / pince.d / butZoom, e.x, e.y, pince.lieu); return; }
     if (!prise) {
       if (ev.pointerType === 'touch') return;
       clavier = false;
@@ -486,14 +499,21 @@ export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol
       if (Math.hypot(x - prise.debut[0], y - prise.debut[1]) < (ev.pointerType === 'touch' ? 9 : 4)) return;
       prise.bouge = true; canvas.classList.add('tient'); survoler(null); auSurvol?.(null);
     }
+    ancre = null;
     const dx = -degres(x - prise.x), dy = degres(y - prise.y), dt = Math.max(1, ev.timeStamp - prise.t) / 1000;
     tourner(dx, dy);
     elan = [0.6 * elan[0] + 0.4 * dx / dt, 0.6 * elan[1] + 0.4 * dy / dt];
     Object.assign(prise, { x, y, t: ev.timeStamp });
   });
   const lacher = ev => {
-    doigts.delete(ev.pointerId);
-    if (!prise) return;
+    if (!doigts.delete(ev.pointerId)) return;
+    if (pince) {                         // un des deux doigts se lève : l'autre garde la Terre
+      const [x, y] = [...doigts.values()][0];
+      pince = null; prise = { x, y, t: ev.timeStamp, debut: [x, y, -1e9], bouge: true };
+      const k = butZoom / butBase;       // le hublot ne reste pas à moitié ouvert : il finit son geste, ou revient
+      if (ouvre && k > 1 && k < OUVERT[1]) { const point = ancre; zoomer((k < 1.12 ? 1 : OUVERT[1]) / k); ancre = point; }
+      return;
+    }
     const { bouge, debut } = prise;
     if (calme || ev.timeStamp - prise.t > 80) elan = [0, 0];      // la main s'est arrêtée avant de lâcher : le globe aussi
     prise = null;
@@ -532,7 +552,57 @@ export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol
     const but = { lat: Math.max(-LAT_MAX, Math.min(LAT_MAX, lat)), lon: etat.lon + ((lon - etat.lon) % 360 + 540) % 360 - 180 };   // par le chemin le plus court
     tour?.kill(); tour = null; elan = [0, 0];
     if (calme || !duree) { Object.assign(etat, but); aDessiner = true; return; }
+    cap = [but.lon, but.lat];
     tour = gsap.to(etat, { ...but, duration: duree, ease: 'power3.inOut', onComplete: () => { tour = null; aDessiner = true; } });
+  }
+  // Les deux pays que relie l'avion, et comment les montrer ensemble
+  let relies = null;
+  function approcherSeul(z) {              // sans la main : le hublot reste, ou revient, à sa place
+    if (z === butZoom && z === butBase) return;
+    ancre = null; douceur = ZOOM.seul; butZoom = butBase = z; aDessiner = true;
+    auZoom?.(z);
+  }
+  // Où tomberait un point de la Terre si la vue était tournée vers [lon, lat] et grossie z fois : [x, y] en px, ou null derrière la Terre ou hors du hublot
+  const penche = new THREE.Euler(), essai = new THREE.Vector3();
+  function tombe(v, lon, lat, z) {
+    const k = H / 2 / Math.tan(VUE / 2 * RAD), d = 1 / Math.sin(Math.atan(R * z / k));      // les mêmes comptes que cadrer()
+    essai.copy(v).applyEuler(penche.set(lat * RAD, -lon * RAD, 0));
+    const x = k * essai.x / (d - essai.z), y = -k * essai.y / (d - essai.z);
+    return essai.z < 1.02 / d || (z > 1.05 && Math.hypot(x, y) > R) ? null : [X + x, Y + y];
+  }
+  const auCentre = ([x, y]) => Math.hypot(x - X, y - Y) - .86 * R;      // px : négatif quand un pays est bien dans le hublot, pas sur son bord
+  // La vue la plus proche de celle-là où les deux noms ont leur place. On cherche autour, par pas de 4 degrés, plus fins en gros plan
+  function degager(lon, lat, points, juge) {
+    const pas = 4 / butZoom, vus = points(lon, lat, butZoom).map(Boolean);
+    let vue = [lon, lat], moins = Infinity;
+    for (let i = -9; i <= 9; i++) for (let j = -9; j <= 9; j++) {
+      const [x, y] = [lon + i * pas, lat + j * pas], deux = points(x, y, butZoom);
+      if (Math.abs(y) > LAT_MAX || deux.some((p, n) => !p === vus[n])) continue;      // un pays qu'on voyait ne disparaît pas
+      const bord = butZoom > 1.05 ? deux.reduce((s, p) => s + (p ? Math.max(0, auCentre(p)) : 0), 0) : 0;
+      const note = 10 * (juge(...deux) + bord) + pas * Math.hypot(i, j);
+      if (note < moins) { moins = note; vue = [x, y]; }
+    }
+    return vue;
+  }
+  function cadrerDeux({ a, b, vers }, { approcher: pres = false, precis = false, entier = false, duree = 0 } = {}) {      // entier : on revient du gros plan
+    const w = a.angleTo(b), petit = pres && vers.pastille && w > .25;
+    const voisins = Math.min(4, 110 / (w * R));                    // deux pays trop proches à l'écran : on s'approche pour les écarter
+    const large = 52 * RAD / etat.zoom, avant = ouvre ? butBase : butZoom;
+    const boule = a.clone().multiplyScalar(Math.max(1, vol.ancres().depart.length())), juge = gene?.(), points = (...vue) => [tombe(boule, ...vue), tombe(b, ...vue)];      // boule : le départ, posé un peu au-dessus du sol
+    const ici = points(etat.lon, etat.lat, etat.zoom);
+    if (!entier && voisins <= etat.zoom && !petit && !precis && ici.every(p => p && auCentre(p) < 0) && !juge?.(...ici)) return;
+    if (voisins > 1.05) { recule = entier ? 1 : recule || avant; approcherSeul(Math.max(voisins, recule)); } else if (entier || (etat.zoom > 1.001 && w > large)) { approcherSeul(1); recule = 0; }
+    // Au milieu des deux, mais jamais à plus de 50 degrés de la destination
+    const k = precis || petit ? 1 : w < 1e-4 ? 1 : 1 - Math.min(w / 2, 50 * RAD) / w, m = a.clone().multiplyScalar(Math.sin((1 - k) * w)).addScaledVector(b, Math.sin(k * w));
+    if (m.lengthSq() < 1e-9) m.copy(b);
+    m.normalize();
+    let vue = [Math.atan2(m.x, m.z) / RAD, Math.asin(m.y) / RAD];
+    if (!precis && !petit) {
+      vue[1] = Math.max(-40, vue[1] - (16 + .15 * vue[1]) * Math.min(1, w) / butZoom);      // vu d'un peu plus au sud : le vol se dessine en courbe
+      if (juge) vue = degager(...vue, points, juge);
+    }
+    regarder(...vue, Math.max(1.1, duree));
+    if (petit) approche = setTimeout(() => { recule ||= butZoom; approcherSeul(Math.max(butZoom, 3.2)); }, calme ? 0 : duree * 600);
   }
   function montrer(iso3, aspect, { anime = true, avance } = {}) {      // avance(iso3 => la vague est-elle passée ?) : appelé à chaque image
     if (vague) {                         // une vague est en route : elle finit plus vite, puis la suivante part
@@ -555,27 +625,18 @@ export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol
     montrer, viser,
     replacer() { if (W) situer(); },       // place() répond autre chose qu'avant
     zoomer: sens => zoomer(ZOOM.cran ** sens),
+    // Du gros plan au globe entier. Si l'avion relie deux pays, on les retrouve tous les deux
+    reculer() { if (relies) cadrerDeux(relies, { entier: true }); else approcherSeul(1); },
     // L'avion va du passeport à la destination (ou rentre, sans destination). La Terre tourne pour montrer les deux pays,
     // sauf si on les voit déjà bien. approcher : depuis la recherche, un pays minuscule est montré de plus près à l'arrivée.
-    // Rend la durée du vol, en secondes.
-    relier(de, vers, { approcher: pres = false, precis = false } = {}) {
+    // garder : au téléphone, le pays touché en gros plan ne fait pas perdre l'endroit où on est. Rend la durée du vol, en secondes.
+    relier(de, vers, { approcher = false, precis = false, garder = false } = {}) {
       clearTimeout(approche);
       const a = new THREE.Vector3(...parIso3.get(de).versCentre), b = vers && new THREE.Vector3(...vers.versCentre);
       const duree = vol.relier(a, b);
       aDessiner = true;
-      const zoom = z => { if (z !== butZoom) { ancre = null; douceur = ZOOM.seul; butZoom = z; auZoom?.(z); aDessiner = true; } };
-      if (!b) { if (recule) { zoom(recule); recule = 0; } return duree; }
-      const face = new THREE.Vector3(...surSphere(etat.lon, etat.lat)), w = a.angleTo(b), petit = pres && vers.pastille && w > .25;
-      const voisins = Math.min(4, 110 / (w * R));                    // deux pays trop proches à l'écran : on s'approche pour les écarter
-      const large = 52 * RAD / etat.zoom;
-      if (voisins <= etat.zoom && !petit && !precis && face.angleTo(a) < large && face.angleTo(b) < large) return duree;
-      if (voisins > 1.05) { recule ||= butZoom; zoom(Math.max(voisins, recule)); } else if (etat.zoom > 1.001 && w > large) { zoom(1); recule = 0; }
-      // Au milieu des deux, mais jamais à plus de 50 degrés de la destination
-      const k = precis || petit ? 1 : w < 1e-4 ? 1 : 1 - Math.min(w / 2, 50 * RAD) / w, m = a.clone().multiplyScalar(Math.sin((1 - k) * w)).addScaledVector(b, Math.sin(k * w));
-      if (m.lengthSq() < 1e-9) m.copy(b);
-      m.normalize();
-      regarder(Math.atan2(m.x, m.z) / RAD, precis || petit ? Math.asin(m.y) / RAD : Math.max(-40, Math.asin(m.y) / RAD * (1 - .15 * Math.min(1, w)) - 16 * Math.min(1, w)), Math.max(1.1, duree));      // vu d'un peu plus au sud : le vol se dessine en courbe
-      if (petit) approche = setTimeout(() => { recule ||= butZoom; zoom(Math.max(butZoom, 3.2)); }, calme ? 0 : duree * 600);
+      relies = b && { a, b, vers };
+      if (!b) { if (recule) { approcherSeul(recule); recule = 0; } } else if (!garder) cadrerDeux(relies, { approcher, precis, duree });
       return duree;
     },
     // Où écrire les noms du départ et de l'arrivée : [x, y] en px, ou null quand le point est derrière la Terre
@@ -586,7 +647,7 @@ export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol
         if (m.z < 1.02 / D) return null;
         m.project(camera);
         const x = (m.x + 1) / 2 * W, y = (1 - m.y) / 2 * H;
-        return etat.zoom > 1.05 && Math.hypot(x - X, y - Y) > R ? null : [x, y];
+        return etat.zoom > 1.05 && Math.hypot(x - X, y - Y) > trou / HUBLOT ? null : [x, y];
       };
       return { depart: ecran(depart), arrivee: ecran(arrivee) };
     },
@@ -600,6 +661,7 @@ export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol
       if (!mesurer()) mesurer(innerWidth, Math.max(innerHeight, 520));      // page encore cachée : la taille qu'elle aura
       dessiner();
     },
-    get etat() { return { lon: etat.lon, lat: etat.lat, zoom: etat.zoom, vague: !!vague, triangles: rendu.info.render.triangles, W, H }; },
+    get plein() { return plein; },
+    get etat() { return { lon: etat.lon, lat: etat.lat, zoom: etat.zoom, base: etat.base, plein, X, Y, R, vague: !!vague, triangles: rendu.info.render.triangles, W, H }; },
   };
 }

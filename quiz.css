@@ -179,16 +179,16 @@
 .pays-actions { display: flex; flex-wrap: wrap; gap: var(--s-8); }
 
 /* La photo est une fenêtre sur une image qui fait déjà la taille de l'écran : elle s'ouvre (--ouvert), puis la page monte dessus (--passe) */
-.pays.anime { --sous: var(--s-32); height: calc(200lvh + 90vh); }
-.anime .pays-fixe { --o: var(--ouvert, 0); --f: calc(1 - var(--o)); --haut: calc(var(--f) * var(--menu-h)); --cote: calc(var(--f) * var(--gutter)); --bas: calc(var(--f) * (var(--pris) + var(--sous) + var(--dock-h) + 100lvh - 100svh)); position: sticky; top: 0; height: 100lvh; box-sizing: border-box; overflow: hidden; }
+.pays.anime { --sous: var(--s-32); height: calc(2 * var(--ecran) + 90vh); }
+.anime .pays-fixe { --o: var(--ouvert, 0); --f: calc(1 - var(--o)); --haut: calc(var(--f) * var(--menu-h)); --cote: calc(var(--f) * var(--gutter)); --bas: calc(var(--f) * (var(--pris) + var(--sous) + var(--dock-h) + var(--ecran) - 100svh)); position: sticky; top: 0; height: var(--ecran); box-sizing: border-box; overflow: hidden; }
 .anime .pays-scene { display: contents; }
 .anime .pays-photo { position: absolute; z-index: 1; top: var(--haut); right: var(--cote); bottom: var(--bas); left: var(--cote); width: auto; height: auto; border: 0; border-radius: calc(var(--f) * var(--r-l)); }
 .anime .pays-photo::after { content: ''; position: absolute; inset: 0; border: calc(var(--f) * var(--stroke)) solid var(--ink); border-radius: inherit; }
-.anime .pays-photo img { position: absolute; top: calc(-1 * var(--haut) - var(--f) * 12lvh - var(--passe, 0) * 14lvh); left: calc(-1 * var(--cote)); width: 100vw; height: 114lvh; max-width: none; }
+.anime .pays-photo img { position: absolute; top: calc(-1 * var(--haut) - var(--f) * 12lvh - var(--passe, 0) * 14lvh); left: calc(-1 * var(--cote)); width: 100vw; height: calc(var(--ecran) + 14lvh); max-width: none; }
 .anime .pays-titre { position: absolute; z-index: 2; left: 0; right: 0; bottom: calc(var(--bas) - var(--f) * .36em + var(--o) * 9vh + var(--passe, 0) * 34vh); margin: 0 auto !important; }
 .anime .tampon { z-index: 2; top: calc(var(--haut) + var(--s-32)); right: calc(var(--cote) + var(--s-32)); }
-.anime .pays-bas { position: absolute; left: var(--gutter); right: var(--gutter); bottom: calc(var(--sous) + var(--dock-h) + 100lvh - 100svh); margin: 0; padding-right: var(--s-64); }
-.pays.anime + .face { margin-top: -100lvh; }
+.anime .pays-bas { position: absolute; left: var(--gutter); right: var(--gutter); bottom: calc(var(--sous) + var(--dock-h) + var(--ecran) - 100svh); margin: 0; padding-right: var(--s-64); }
+.pays.anime + .face { margin-top: calc(-1 * var(--ecran)); }
 /* Les pages crème passent devant la photo et devant la nuit */
 .face, .etsi { position: relative; z-index: 2; background: var(--alt-12); }
 .face { border-radius: var(--panneau) var(--panneau) 0 0; }
@@ -275,8 +275,8 @@
 @property --ouvert { syntax: '<number>'; inherits: true; initial-value: 0; }
 @property --ferme { syntax: '<number>'; inherits: true; initial-value: 0; }
 @property --passe { syntax: '<number>'; inherits: true; initial-value: 0; }
-.saviez { position: relative; z-index: 2; height: calc(100lvh + 110vh); background: var(--alt-12); }
-.visiere { --t-fait: clamp(2.125rem, 1rem + 4.2vw, 7rem); --k: calc(1 - var(--ouvert) + var(--ferme)); position: sticky; top: 0; display: grid; align-content: center; justify-items: start; gap: var(--s-16); height: 100lvh; padding: clamp(96px, 16vh, 160px) clamp(32px, 9vw, 192px) calc(clamp(64px, 12vh, 128px) + var(--dock-h)); box-sizing: border-box; overflow: hidden; color: var(--cream); background: var(--ink); clip-path: inset(calc(var(--k) * 16vh) calc(var(--k) * var(--gutter)) calc(var(--k) * 16vh) round calc(var(--k) * clamp(48px, 13vw, 240px))); }
+.saviez { position: relative; z-index: 2; height: calc(var(--ecran) + 110vh); background: var(--alt-12); }
+.visiere { --t-fait: clamp(2.125rem, 1rem + 4.2vw, 7rem); --k: calc(1 - var(--ouvert) + var(--ferme)); position: sticky; top: 0; display: grid; align-content: center; justify-items: start; gap: var(--s-16); height: var(--ecran); padding: clamp(96px, 16vh, 160px) clamp(32px, 9vw, 192px) calc(clamp(64px, 12vh, 128px) + var(--dock-h)); box-sizing: border-box; overflow: hidden; color: var(--cream); background: var(--ink); clip-path: inset(calc(var(--k) * 16vh) calc(var(--k) * var(--gutter)) calc(var(--k) * 16vh) round calc(var(--k) * clamp(48px, 13vw, 240px))); }
 .visiere::before, .visiere::after { content: ''; position: absolute; right: 8%; top: 14%; width: clamp(64px, 9vw, 160px); height: clamp(24px, 3.2vw, 56px); border-radius: 50%; background: var(--cream); rotate: 38deg; pointer-events: none; }
 .visiere::after { right: 5%; top: calc(14% + clamp(56px, 8vw, 136px)); width: clamp(20px, 2.6vw, 44px); height: clamp(10px, 1.3vw, 22px); }
 .visiere h2 { font-size: var(--t-l); line-height: var(--lh-sous); letter-spacing: var(--ls-sous); }
@@ -328,7 +328,7 @@
 .arrive.rangs .rang-barre i { transition: width 1.3s var(--ease) calc(.2s + var(--d)); }
 
 /* La fin : la page crème se lève sur l'espace */
-.fin { position: relative; display: grid; align-content: start; justify-items: center; gap: var(--s-16); min-height: calc(100lvh + var(--panneau)); margin-top: calc(-1 * var(--panneau)); padding: calc(var(--panneau) + clamp(96px, 13vh, 176px)) var(--gutter) 0; box-sizing: border-box; overflow: hidden; color: var(--cream); --fg: var(--cream); background: var(--alt-0); }
+.fin { position: relative; display: grid; align-content: start; justify-items: center; gap: var(--s-16); min-height: calc(var(--ecran) + var(--panneau)); margin-top: calc(-1 * var(--panneau)); padding: calc(var(--panneau) + clamp(96px, 13vh, 176px)) var(--gutter) 0; box-sizing: border-box; overflow: hidden; color: var(--cream); --fg: var(--cream); background: var(--alt-0); }
 .fin > :not(.decor, .eau) { position: relative; z-index: 1; }
 .fin .relief { text-align: center; font-size: clamp(3.25rem, min(12vw, 22vh), 15rem); }
 .fin-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-16); }
@@ -352,7 +352,7 @@
   .choix > .photo-choix { padding: var(--s-8) var(--s-8) calc(2 * var(--tranche)); border-radius: var(--r-m); }
   .choix:has(> :nth-child(3)) > .photo-choix { grid-template: minmax(0, 1fr) / 46% minmax(0, 1fr); gap: var(--s-8); padding-bottom: calc(2 * var(--tranche) + var(--s-8)); }   /* à trois, l'image passe à gauche : dessous, il ne lui resterait qu'une bande */
   .photo-choix .fenetre { border-radius: 10px; }
-  .photo-choix .choix-texte { min-height: 2em; font-size: var(--t-l); }
+  .photo-choix .choix-texte { min-height: 2em; box-sizing: border-box; padding-block: 7px 3px; font-size: var(--t-l); }      /* sur deux lignes, la phrase ne touche pas l'image */
   .touche-choix { max-height: 11rem; border-radius: var(--r-m); }
   .touche-choix .choix-texte { justify-content: center; padding: var(--s-16) var(--s-24) var(--s-32); font-size: var(--t-xl); }
 

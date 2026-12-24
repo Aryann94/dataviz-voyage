@@ -72,6 +72,7 @@
   --section: clamp(96px, 12vw, 192px);   /* entre deux grandes parties */
   --menu-h:  112px;                      /* place prise par le menu en haut (0 sur téléphone, où il est en bas) */
   --dock-h:  0px;                        /* place prise par le menu en bas (téléphone) */
+  --ecran:   100vh;                      /* hauteur de l'écran, barre du navigateur repliée : elle ne bouge pas quand la barre va et vient. navigation.js la corrige là où 100lvh est faux */
 
   /* ----- Typographie ----- */
   --font-title: 'Evori', 'Bricolage Grotesque', sans-serif;      /* titres en relief */
@@ -117,6 +118,7 @@
   --d-slow: .9s;
 }
 
+@supports (height: 100lvh) { :root { --ecran: 100lvh; } }
 @media (max-width: 760px) {
   :root { --menu-h: 24px; --dock-h: 96px; --gutter: 16px; }
 }

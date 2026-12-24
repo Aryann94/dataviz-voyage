@@ -58,6 +58,25 @@ const Pages = (() => {
   const ici = avecPays(location.href, false);
   if (ici !== location.href) history.replaceState(null, '', ici);
 
+  // ----- La hauteur de l'écran, barre du navigateur repliée (--ecran, dans variables.css) -----
+  // 100lvh la donne partout, sauf dans Brave sur iPhone, trop court de 43 px : une bande de ciel restait sous l'accueil quand on défilait.
+  // Un repère fixe va toujours d'un bord à l'autre de l'écran. Quand il dépasse 100lvh, c'est lui qui a raison.
+  if (matchMedia('(pointer: coarse)').matches) {
+    const repere = document.createElement('div');
+    repere.className = 'repere'; repere.setAttribute('aria-hidden', 'true'); repere.append(document.createElement('i'));
+    document.body.append(repere);
+    let connue = [0, 0];                // largeur de l'écran, et la plus grande hauteur vue à cette largeur
+    try { connue = JSON.parse(sessionStorage.getItem('ecran')) || connue; } catch (e) {}
+    new ResizeObserver(() => {
+      const l = repere.offsetWidth, h = repere.offsetHeight;
+      if (connue[0] !== l || h < connue[1] * 0.8) connue = [l, 0];      // écran tourné, ou partagé avec une autre application
+      connue[1] = Math.max(connue[1], h);
+      if (connue[1] > repere.firstChild.offsetHeight + 1) racine.style.setProperty('--ecran', `${connue[1]}px`);
+      else racine.style.removeProperty('--ecran');
+      try { sessionStorage.setItem('ecran', JSON.stringify(connue)); } catch (e) {}
+    }).observe(repere);
+  }
+
   // ----- Décor de la transition : voile et traits de vitesse sur la page quittée, relief du hublot -----
   const calque = c => {
     const e = document.createElement('div');

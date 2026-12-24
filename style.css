@@ -25,7 +25,7 @@ body::before {                                          /* ciel fixe : marche au
 .is-loading:not(.en-transition) body { overflow: hidden; height: 100vh; }   /* pas de défilement pendant le chargement */
 
 /* ===== Pages et navigation (navigation.js) ===== */
-.page { position: relative; min-height: 100vh; min-height: 100lvh; outline: none; }
+.page { position: relative; min-height: var(--ecran); outline: none; }
 .page[hidden] { display: none; }
 /* Pendant une transition : la page quittée reste en place, la nouvelle s'ouvre par-dessus dans un hublot (navigation.js) */
 .page--entre { position: fixed; inset: 0; z-index: 990; min-height: 0; overflow: hidden; will-change: transform, clip-path; }
@@ -36,6 +36,8 @@ body::before {                                          /* ciel fixe : marche au
 .trans-encre { background: var(--ink); }
 .trans-sable { background: var(--sand); }                    /* la bande d'ombre des lettres du titre */
 .en-transition body { overflow: clip; }
+.repere { position: fixed; inset: 0; z-index: -1; overflow: hidden; visibility: hidden; pointer-events: none; }      /* d'un bord à l'autre de l'écran, et dedans la hauteur que le navigateur annonce : navigation.js les compare */
+.repere i { display: block; height: 100vh; height: 100lvh; }
 
 .menu {
   position: fixed; left: 50%; top: 3vh; z-index: 1100; translate: -50% 0; box-sizing: border-box;
@@ -91,12 +93,11 @@ body::before {                                          /* ciel fixe : marche au
 .hero-track {
   --zoom-scroll: 120lvh;                                /* longueur de la plongée : plus petit = plus court */
   position: relative;
-  height: calc(100vh + var(--zoom-scroll));
-  height: calc(100lvh + var(--zoom-scroll));            /* lvh : ne bouge pas avec la barre d'adresse mobile */
+  height: calc(var(--ecran) + var(--zoom-scroll));
 }
 @media (pointer: coarse) { .hero-track { --zoom-scroll: 80lvh; } }   /* téléphone : plongée plus courte (120lvh sur ordinateur) */
 
-.hero { position: sticky; top: 0; height: 100vh; height: 100lvh; overflow: hidden; }
+.hero { position: sticky; top: 0; height: var(--ecran); overflow: hidden; }
 #scene {
   position: absolute; inset: 0; width: 100%; height: 100%;
   z-index: 2; pointer-events: none;                     /* les clics traversent */
