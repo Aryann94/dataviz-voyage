@@ -384,7 +384,6 @@ const Sound = (() => {
   document.addEventListener('keydown', e => { tenue = e.repeat; }, true);
   document.addEventListener('keyup', () => { tenue = false; }, true);
   document.addEventListener('click', e => { if (!tenue && e.target.closest?.('button')) permis.clic(); });
-  document.addEventListener('change', e => { if (e.target.type === 'radio') permis.clic(); });
 
   // Le son de la dernière visite revient. Sur l'accueil, il attend que les nuages s'ouvrent (gate.js)
   if (voulu) { if (document.querySelector('.pl-gate')) autorise(); else setOn(true); }

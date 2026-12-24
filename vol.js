@@ -37,9 +37,11 @@ const glisse = (a, b, k, sortie = new THREE.Vector3()) => {      // d'un point �
   return w < 1e-4 ? sortie.copy(b) : sortie.copy(a).multiplyScalar(Math.sin((1 - k) * w) / Math.sin(w)).addScaledVector(b, Math.sin(k * w) / Math.sin(w)).normalize();
 };
 
-export function creerVol({ terre, U, soleil, frontiere, calme, encre, clair, lisere }) {
+// onduler : ajoute à un programme l'ondulation de l'eau, la même que pour les pays
+export function creerVol({ terre, U, onduler, soleil, frontiere, calme, encre, clair, lisere }) {
   const v = { a: new THREE.Vector3(0, 0, 1), b: new THREE.Vector3(0, 0, 1), debut: 0, fin: 0, saut: 0, taille: 0, serre: 1 };      // debut, fin : la part du fil déjà mangée, et déjà tracée
-  const F = { uPixel: U.uPixel, uEncre: { value: encre }, uA: { value: v.a }, uB: { value: v.b }, uFil: { value: new THREE.Vector4() }, uSaut: { value: 0 } };      // uFil : début, fin, altitude, sol
+  const EAU = { eauVitesse: U.eauVitesse, uForme: U.uForme };
+  const F = { ...EAU, uPixel: U.uPixel, uEncre: { value: encre }, uA: { value: v.a }, uB: { value: v.b }, uFil: { value: new THREE.Vector4() }, uSaut: { value: 0 } };      // uFil : début, fin, altitude, sol
   const CHEMIN = `
     uniform vec3 uA, uB; uniform vec4 uFil; uniform float uSaut, uPixel;
     vec3 chemin(float t) {
@@ -48,13 +50,13 @@ export function creerVol({ terre, U, soleil, frontiere, calme, encre, clair, lis
       return normalize(p) * (uFil.w + uFil.z * sin(3.14159 * t) + uSaut * t * t * t);
     }`;
   const tube = new THREE.CylinderGeometry(1, 1, 1, 6, TRONCONS, true);
-  const fil = new THREE.Mesh(tube, new THREE.ShaderMaterial({ uniforms: F, side: THREE.DoubleSide, vertexShader: CHEMIN + `
+  const fil = new THREE.Mesh(tube, new THREE.ShaderMaterial({ uniforms: F, side: THREE.DoubleSide, vertexShader: onduler(CHEMIN + `
     varying float vT;
     void main() {
       float t = mix(uFil.x, uFil.y, position.y + .5); vT = t;
       vec3 c = chemin(t), sens = normalize(chemin(t + .004) - chemin(t - .004) + 1e-6), cote = normalize(cross(sens, normalize(c))), haut = cross(cote, sens);
       gl_Position = projectionMatrix * modelViewMatrix * vec4(c + (cote * position.x + haut * position.z) * uPixel * ${FIL[0].toFixed(2)}, 1.);
-    }`, fragmentShader: `
+    }`), fragmentShader: `
     uniform vec3 uEncre, uA, uB; uniform float uPixel; varying float vT;
     void main() {
       float w = acos(clamp(dot(uA, uB), -1., 1.));
@@ -63,11 +65,11 @@ export function creerVol({ terre, U, soleil, frontiere, calme, encre, clair, lis
     }` }));
 
   // L'avion et la boule du départ : deux tons comme l'astronaute, mais encre sur liseré clair. Blancs, ils se perdaient sur le pays du passeport.
-  const P = { uLisere: { value: lisere }, uClair: { value: clair }, uOmbre: { value: encre }, uContour: { value: 0 } };
+  const P = { ...EAU, uLisere: { value: lisere }, uClair: { value: clair }, uOmbre: { value: encre }, uContour: { value: 0 } };
   const jouet = geometrie => {
     const g = new THREE.Group();
-    g.add(new THREE.Mesh(geometrie, new THREE.ShaderMaterial({ uniforms: P, vertexShader: `attribute vec3 lisse; uniform float uContour; void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position + lisse * uContour, 1.); }`, fragmentShader: `uniform vec3 uLisere; void main() { gl_FragColor = vec4(uLisere, 1.); }`, side: THREE.BackSide })));
-    g.add(new THREE.Mesh(geometrie, new THREE.ShaderMaterial({ uniforms: P, vertexShader: `varying vec3 vN; void main() { vN = normalMatrix * normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`, fragmentShader: `
+    g.add(new THREE.Mesh(geometrie, new THREE.ShaderMaterial({ uniforms: P, vertexShader: onduler(`attribute vec3 lisse; uniform float uContour; void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position + lisse * uContour, 1.); }`), fragmentShader: `uniform vec3 uLisere; void main() { gl_FragColor = vec4(uLisere, 1.); }`, side: THREE.BackSide })));
+    g.add(new THREE.Mesh(geometrie, new THREE.ShaderMaterial({ uniforms: P, vertexShader: onduler(`varying vec3 vN; void main() { vN = normalMatrix * normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`), fragmentShader: `
       uniform vec3 uClair, uOmbre; varying vec3 vN;
       void main() { float d = dot(normalize(vN), vec3(${soleil.map(x => (x / Math.hypot(...soleil)).toFixed(4)).join(', ')})); gl_FragColor = vec4(mix(uOmbre, uClair, smoothstep(-.03, .03, d - ${frontiere.toFixed(2)})), 1.); }` })));
     return g;

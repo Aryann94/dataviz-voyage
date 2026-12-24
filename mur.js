@@ -257,7 +257,7 @@ export function creerMur({ canvas, bulle, tickets, couleurs, tons, nomCourt, pri
     sortir(jusqua = Infinity) { papiers.forEach(p => { if (p.rang <= jusqua) p.sortie.but = 1; }); },
     rentrer() { papiers.forEach(p => poser(p.sortie, 0)); },            // tous dans la machine, tout de suite
 
-    // image : { echelle : px pour 1 euro ; facteur : px pour 1 euro par jour ; parts : [part visible de chaque poste] ; limite : px, où passent les ciseaux ; ecrit : les totaux sont affichés ; filets : [px] }
+    // image : { echelle : px pour 1 euro ; facteur : px pour 1 euro par jour ; parts : [part visible de chaque poste] ; limite : px, où passent les ciseaux ; ecrit : les totaux sont affichés ; filets : [px] ; trace : le canvas de l'eau, ou null }
     avancer(dt, image) {
       if (!G) return false;
       const recul = zoom ? image.echelle / zoom : 1;                   // l'échelle change : tout rétrécit ensemble, les ciseaux n'ont rien coupé de plus
@@ -297,6 +297,7 @@ export function creerMur({ canvas, bulle, tickets, couleurs, tons, nomCourt, pri
       }
       g.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
       g.fillStyle = tons.creme; g.fillRect(0, 0, G.W, G.H);
+      if (F.trace) { const r = canvas.getBoundingClientRect(); g.drawImage(F.trace, -r.left, -r.top, F.trace.clientWidth, F.trace.clientHeight); }      // le mur est opaque : il recopie la trace de la souris, qui passe derrière lui
       g.strokeStyle = tons.filet; g.lineWidth = 1;
       for (const s of F.filets) {                                       // un filet part du premier ticket assez long pour l'atteindre
         const x = papiers.reduce((m, p) => (p.entier >= s - 1 ? Math.min(m, p.x.v) : m), G.bout - 10) - G.pas / 2, y = Math.round(TETE + s) + 0.5;

@@ -21,6 +21,7 @@ const Scroll = (() => {
     if (!window.Lenis || reduce || lenis) return;
     lenis = new Lenis({ lerp: LENIS_LERP });
     lenis.on('scroll', ScrollTrigger.update);                 // ScrollTrigger suit la position lissée
+    lenis.on('virtual-scroll', ({ deltaY }) => { if (deltaY) going = false; });   // un geste interrompt le trajet, et Lenis ne prévient alors pas qu'il est fini
     if (!unlocked) lenis.stop();                              // bloqué jusqu'au freinage de l'astronaute
   }
   gsap.ticker.add(time => lenis?.raf(time * 1000));           // une seule horloge pour tout

@@ -552,8 +552,7 @@ if __name__ == "__main__":
         main()
     except urllib.error.HTTPError as erreur:
         if erreur.code in (429, 500, 502, 503, 504):
-            sys.exit(f"Ni Wikidata ni QLever ne répondent (erreur {erreur.code}).\n"
-                     "Envoie ce message à Claude.")
+            sys.exit(f"Ni Wikidata ni QLever ne répondent (erreur {erreur.code}). Réessaie plus tard.")
         raise
     except urllib.error.URLError as erreur:
         if isinstance(erreur.reason, ssl.SSLError):

@@ -381,7 +381,7 @@ async function demarrer() {
       const p = globe.pays(paysDemande());
       if (!p || p === choisi || page.hidden || page.inert) return;
       if (p.iso3 === passeport) prendre(DEPART);
-      if (p.iso3 !== passeport) ouvrirFiche(p);
+      if (p.iso3 !== passeport) ouvrirFiche(p); else noterPays(page, choisi?.iso3);      // la France avec un passeport français : rien à ouvrir
     };
     const ouvrir = () => {
       if (page.hidden) return;

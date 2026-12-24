@@ -43,11 +43,11 @@ DERIVE = "dérivé : suit les licences des données utilisées"
 
 # clé : (libellé, lien, licence, date par défaut, mot à retrouver dans LICENCES.txt)
 SOURCES = {
-    "projet": ("Saisie du projet Périple", "https://github.com/Aryann94/dataviz-voyage",
+    "projet": ("Saisie du projet Périple", "https://github.com/Aryann94/Periple",
                "création du projet", "16/10/2026", ""),
     "projet_ia": ("Texte du projet Périple, rédigé avec l'aide d'une IA",
-                  "https://github.com/Aryann94/dataviz-voyage", "création du projet", "16/10/2026", ""),
-    "calcul": ("Calcul du projet Périple", "https://github.com/Aryann94/dataviz-voyage", DERIVE, "", ""),
+                  "https://github.com/Aryann94/Periple", "création du projet", "16/10/2026", ""),
+    "calcul": ("Calcul du projet Périple", "https://github.com/Aryann94/Periple", DERIVE, "", ""),
     "wikidata": ("Wikidata", "https://www.wikidata.org", CC0, "relevé du 16/10/2026", "Wikidata"),
     "wikidata_monde": ("Wikidata", "https://www.wikidata.org", CC0, "relevé du 17/11/2026", "Wikidata"),
     "wikidata_unesco": ("Wikidata", "https://www.wikidata.org", CC0,

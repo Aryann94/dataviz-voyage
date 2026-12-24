@@ -3,6 +3,7 @@
 // revient à écrire 249 couleurs et hauteurs dans une petite texture : la carte graphique déplace tout le relief.
 import * as THREE from 'three';
 import { creerVol } from './vol.js';
+import { creerEau, ONDE, TRACEE, TONS as APLATS } from './courant.js';
 
 // ----- Réglages -----
 const RELIEF   = 0.034;                // hauteur d'une touche levée, en part du rayon de la Terre
@@ -20,6 +21,7 @@ const LEVEE    = { survol: 0.3, choix: 0.45, vitesse: 13 };   // la touche survo
 const ETEINT   = { part: 0.92, vitesse: 9, onde: 4 };   // un pays mis de côté : part de papier dans sa couleur, et l'extinction part du passeport (radians par seconde)
 const FROTTE   = 2.4;                  // freinage quand on lâche le globe
 const LAT_MAX  = 80;
+const HOULE    = 0.6;                  // part de l'ondulation de la page Pays : un pays doit rester sous la souris qui le vise
 // Le toon de l'astronaute (scene.js) : même soleil, même frontière entre les deux tons. Changer les deux ensemble.
 const SOLEIL   = [2, 3, 6];            // droite, haut, vers nous
 const FRONTIERE = 0.12;                // SHADE_AT de scene.js (0,56), ramené entre -1 et 1
@@ -149,7 +151,17 @@ const TEINTE = `
     return mix(c, uMer * .97, fiche(place, 2).z * ${ETEINT.part});
   }
 `;
-const programme = (uniforms, sommet, pixel, options = {}) => new THREE.ShaderMaterial({ uniforms, vertexShader: COMMUN + sommet, fragmentShader: COMMUN + (pixel.includes('teinte(') ? TEINTE : '') + pixel, ...options });
+// L'eau remuée par la souris (courant.js) : elle fait onduler tout ce qui est posé sur la Terre, et laisse sa trace sur la mer et autour, jamais sur un pays
+export const onduler = sommet => `${ONDE} uniform float uForme;      // uForme : largeur de l'écran sur sa hauteur
+  ${sommet.replace('void main()', 'void placer()')}
+  void main() { placer(); vec2 q = gl_Position.xy / gl_Position.w; gl_Position.xy += onde(vec2(.5 + .5 * q.x, .5 - .5 * q.y)) * vec2(2. / uForme, -2.) * ${HOULE.toFixed(2)} * gl_Position.w; }`;
+const EAU = `
+  ${TRACEE}
+  uniform vec2 uEcran; uniform float uDpr;
+  vec2 surEau() { vec2 p = gl_FragCoord.xy / uDpr / uEcran; return vec2(p.x, 1. - p.y); }
+  float trace() { return dot(tracee(surEau()), vec2(${APLATS.jour.map(v => v.toFixed(2)).join(', ')})); }
+`;
+const programme = (uniforms, sommet, pixel, options = {}) => new THREE.ShaderMaterial({ uniforms, vertexShader: COMMUN + (sommet.includes('modelViewMatrix') ? onduler(sommet) : sommet), fragmentShader: COMMUN + (pixel.includes('teinte(') ? TEINTE : '') + (pixel.includes('surEau(') || pixel.includes('trace()') ? EAU : '') + pixel, ...options });
 
 // place(W, H) : centre et rayon du globe. avantImage(dt) : appelé à chaque image, avant le dessin ; la page y déplace ce qui bouge avec le globe.
 export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol, auChoix, auZoom, auDessin, avantImage }) {
@@ -160,6 +172,7 @@ export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol
   const parIso3 = new Map(pays.filter(p => p.iso3).map(p => [p.iso3, p]));
 
   const rendu = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  let eau = creerEau(rendu.getContext());              // null en mouvement réduit, ou si la carte graphique ne sait pas faire
   const style = getComputedStyle(document.documentElement);
   const teinte = nom => rvb(style.getPropertyValue(nom).trim());
   const encre = new THREE.Vector3(...teinte('--ink'));
@@ -172,7 +185,7 @@ export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol
     uEncre: { value: encre }, uCreme: { value: new THREE.Vector3(...teinte('--cream')) },
     uSurvol: { value: [new THREE.Vector2(-9, 0), new THREE.Vector2(-9, 0)] }, uChoisi: { value: [new THREE.Vector2(-9, 0), new THREE.Vector2(-9, 0)] }, uPastille: { value: 1 },
     uCentre: { value: new THREE.Vector2() }, uRayons: { value: new THREE.Vector4() }, uDpr: { value: 1 }, uMer: { value: new THREE.Vector3(...teinte('--globe-papier')) }, uOmbre: { value: new THREE.Vector3(...teinte('--globe-papier-ombre')) },
-    uLigne: { value: new THREE.Vector3(...teinte('--globe-ligne')) }, uEcran: { value: new THREE.Vector2(1, 1) }, uBord: { value: 0.1 }, uPixel: { value: 0.004 },
+    uLigne: { value: new THREE.Vector3(...teinte('--globe-ligne')) }, uEcran: { value: new THREE.Vector2(1, 1) }, uForme: { value: 1 }, eauVitesse: { value: new THREE.ExternalTexture() }, eauTrace: { value: new THREE.ExternalTexture() }, uBord: { value: 0.1 }, uPixel: { value: 0.004 },
   };
   const eteints = new Float32Array(pays.length), parRang = pays.flatMap((p, i) => (p.pastille ? [i] : []));
   let hauteurs = [];                     // hauteur de chaque pays, pour savoir ce qu'on touche
@@ -246,7 +259,7 @@ export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol
   poser(THREE.Mesh, boule, programme(U, `
     varying vec3 vP, vN;
     void main() { vP = position; vN = normalize(normalMatrix * position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position * .9985, 1.); }`, `
-    uniform vec3 uMer, uOmbre, uLigne; uniform float uFin; varying vec3 vP, vN;
+    uniform vec3 uMer, uOmbre, uLigne, uEncre; varying vec3 vP, vN;
     float trait(float f) { float w = length(vec2(dFdx(f), dFdy(f))); return (1. - smoothstep(w * .45, w * 1.25, abs(fract(f) - .5))) * (1. - smoothstep(.22, .4, w)); }
     void main() {
       vec3 p = normalize(vP); float la = asin(p.y), lo = atan(p.x, p.z), t = age(p);
@@ -254,7 +267,8 @@ export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol
       float a = la * 27. + 1.15 * sin(lo * 9.) + .7 * sin(lo * 4. + la * 6.) + onde;
       float b = la * 27. - 1.15 * sin(lo * 9.) + .7 * sin(lo * 4. - la * 6. + 2.) + onde;
       float l = jour(dot(normalize(vN), SOLEIL));
-      gl_FragColor = vec4(mix(mix(uOmbre, uMer, l), uLigne * mix(.86, 1., l), max(trait(a), trait(b)) * (1. - smoothstep(1.2, 1.4, abs(la)))), 1.);
+      vec3 mer = mix(mix(uOmbre, uMer, l), uLigne * mix(.86, 1., l), max(trait(a), trait(b)) * (1. - smoothstep(1.2, 1.4, abs(la))));
+      gl_FragColor = vec4(mix(mer, uEncre, trace()), 1.);
     }`));
   poser(THREE.Mesh, boule, programme(U, `void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position * 1.007, 1.); }`, plein, { side: THREE.BackSide }));
 
@@ -263,14 +277,14 @@ export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol
   // uRayons : extrusion, hublot, épaisseur du bord, décalage (px)
   const plan = new THREE.PlaneGeometry(2, 2), cadre = devant => {
     const m = new THREE.Mesh(plan, programme(U, `void main() { gl_Position = vec4(position.xy, 0., 1.); }`, `
-      uniform vec3 uEncre, uCreme; uniform vec2 uCentre; uniform vec4 uRayons; uniform float uDpr;
+      ${ONDE} uniform vec3 uEncre, uCreme; uniform vec2 uCentre; uniform vec4 uRayons;
       void main() {
-        vec2 p = gl_FragCoord.xy / uDpr - uCentre, o = vec2(-.03, -.06) * uRayons.w;
+        vec2 p = gl_FragCoord.xy / uDpr - uCentre - onde(surEau()) * vec2(uEcran.y, -uEcran.y) * ${HOULE.toFixed(2)}, o = vec2(-.03, -.06) * uRayons.w;
         float px = .5 / uDpr, bloc = length(p - o * clamp(dot(p, o) / dot(o, o), 0., 1.)) - uRayons.x;
         float encre = 1. - smoothstep(-px, px, bloc);
         ${devant ? `float d = length(p) - uRayons.y;
         encre = max(encre, 1. - smoothstep(-px, px, d - uRayons.z));
-        gl_FragColor = vec4(mix(uCreme, uEncre, encre), smoothstep(-px, px, d + uRayons.z * .5));` : `gl_FragColor = vec4(uEncre * encre, encre);`}
+        gl_FragColor = vec4(mix(uCreme, uEncre, max(encre, trace())), smoothstep(-px, px, d + uRayons.z * .5));` : `encre = max(encre, trace()); gl_FragColor = vec4(uEncre * encre, encre);`}
       }`, { depthTest: false, depthWrite: false, transparent: devant, blending: devant ? THREE.NormalBlending : THREE.NoBlending }));
     m.renderOrder = devant ? 10 : -10; m.frustumCulled = false;
     scene.add(m);
@@ -280,7 +294,7 @@ export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol
   const hublot = cadre(true);
 
   // L'avion est encre, jamais de la couleur d'un statut : elle se lirait comme une donnée
-  const vol = creerVol({ terre, U, soleil: SOLEIL, frontiere: FRONTIERE, calme, encre, clair: encre.clone().lerp(new THREE.Vector3(1, 1, 1), .16), lisere: new THREE.Vector3(...teinte('--cream')) });
+  const vol = creerVol({ terre, U, onduler, soleil: SOLEIL, frontiere: FRONTIERE, calme, encre, clair: encre.clone().lerp(new THREE.Vector3(1, 1, 1), .16), lisere: new THREE.Vector3(...teinte('--cream')) });
 
   // ----- Cadre : la page dit où est le globe (centre et rayon en px), la caméra s'y place -----
   const etat = { lon: 0, lat: 20, zoom: 1 };
@@ -294,7 +308,7 @@ export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol
     const dpr = Math.min(devicePixelRatio || 1, DPR_MAX);
     rendu.setPixelRatio(dpr);
     rendu.setSize(W, H, false);
-    U.uEcran.value.set(W, H); U.uDpr.value = dpr;
+    U.uEcran.value.set(W, H); U.uForme.value = W / H; U.uDpr.value = dpr;
     situer();
     return true;
   }
@@ -367,6 +381,11 @@ export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol
     }
     approcher(dt);
     if (vol.avancer(dt, R * etat.zoom)) aDessiner = true;
+    if (eau?.avancer(dt, canvas.getBoundingClientRect())) {      // elle dessine avec le même contexte que three.js, qui doit ensuite tout reprendre à zéro
+      rendu.resetState();
+      U.eauVitesse.value.sourceTexture = eau.vitesse; U.eauTrace.value.sourceTexture = eau.trace;
+      aDessiner = true;
+    }
     if (!aDessiner && !vague && !tour) return;
     aDessiner = false;
     dessiner();
@@ -428,6 +447,10 @@ export async function creerGlobe(canvas, { monde, place, calme = false, auSurvol
     cancelAnimationFrame(boucle); boucle = 0;
     if (liste.at(-1).isIntersecting) { aDessiner = true; boucle = requestAnimationFrame(image); }
   }).observe(canvas);
+
+  // La carte graphique a lâché : three.js refait ses images tout seul, l'eau repart de zéro
+  canvas.addEventListener('webglcontextlost', () => { eau = U.eauVitesse.value.sourceTexture = U.eauTrace.value.sourceTexture = null; });
+  canvas.addEventListener('webglcontextrestored', () => { eau = creerEau(rendu.getContext()); aDessiner = true; });
 
   // ----- Souris et doigts : on attrape la Terre, on l'approche, on choisit un pays -----
   const degres = px => px / (R * etat.zoom) / RAD * 0.9;

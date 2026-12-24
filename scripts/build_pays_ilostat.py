@@ -146,7 +146,7 @@ def lire_lignes(texte):
     attendues = {"ref_area", "sex", "time", "obs_value"}
     if not attendues.issubset(colonnes):
         sys.exit(f"Colonnes inattendues : {sorted(colonnes)}\n"
-                 f"Attendues au minimum : {sorted(attendues)}. Envoie ce message à Claude.")
+                 f"Attendues au minimum : {sorted(attendues)}. L'API a dû changer.")
     return list(lecteur)
 
 
@@ -285,8 +285,7 @@ Solution : télécharge le fichier à la main.
 """
 
 AIDE_RESEAU = f"""
-Le téléchargement a échoué. Envoie ce message complet à Claude.
-En attendant, tu peux tester l'API dans ton navigateur :
+Le téléchargement a échoué. Pour voir si l'API répond, ouvre-la dans ton navigateur :
   {URL_API}/__docs__/
 """
 

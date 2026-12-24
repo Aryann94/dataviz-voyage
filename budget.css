@@ -7,6 +7,7 @@
 .budget-panne { padding: var(--s-32) 0; }
 .en-panne-budget :is(.machine, .ticket-zone, .comparer) { display: none; }
 .budget-source { font-size: var(--t-xs); line-height: 1.4; color: var(--soft); text-wrap: pretty; }
+.trace { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; pointer-events: none; }      /* la trace de la souris dans l'eau, derrière la page (courant.js) */
 
 /* ----- La machine : une grande touche. Sa tranche encre est la fente d'où sort le papier ----- */
 .machine-pays, .machine-niveaux { min-height: 42px; }                   /* leur place est déjà là avant que le script les remplisse */
@@ -24,15 +25,14 @@
 .machine-gens button:disabled { color: var(--sand); background: var(--key-white); cursor: default; }
 .machine-niveaux { display: flex; gap: 6px; }
 
-/* Une touche à choix unique : les niveaux de la machine, et ce que le mur compare */
-.pastille { position: relative; display: grid; cursor: pointer; }
-.pastille input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+/* Une touche à choix unique : les niveaux de la machine, et ce que le mur compare. Tab s'arrête sur chacune */
+.pastille { display: grid; padding: 0; background: none; border: 0; border-radius: var(--r-s); cursor: pointer; }
 .pastille span { display: flex; align-items: center; justify-content: center; gap: 6px; height: 42px; box-sizing: border-box; padding: 0 12px 7px; font: 700 var(--t-s)/1 var(--font-text); white-space: nowrap; color: var(--key-edge); background: var(--key-white); border: 1px solid var(--key-edge); border-radius: var(--r-s); box-shadow: var(--relief); }
 .machine-niveaux .pastille span { display: grid; align-content: center; justify-items: center; gap: 3px; height: 48px; }      /* le style, puis ce qu'il coûte dans le pays choisi */
 .machine-niveaux small { font-size: var(--t-xs); font-weight: 600; }
 .pastille:hover span { background: var(--sand-light); }
-.pastille input:checked + span { background: var(--dawn); box-shadow: var(--relief-low); padding-bottom: 3px; }
-.pastille input:focus-visible + span { outline: var(--stroke) solid var(--ink); outline-offset: 3px; }
+.pastille[aria-pressed="true"] span { background: var(--dawn); box-shadow: var(--relief-low); padding-bottom: 3px; }
+.page-budget .pastille:focus-visible { outline-offset: 3px; }
 :is(.pastille, .ticket-ligne) i { flex: none; width: 13px; height: 13px; box-sizing: border-box; background: var(--c); border: 1.5px solid var(--ink); border-radius: 3px; }
 
 .rail { appearance: none; width: 100%; height: 44px; margin: 0; background: none; cursor: pointer; }
@@ -68,14 +68,13 @@
 .ticket-ligne small { font-size: var(--t-xs); font-weight: 500; color: var(--soft); white-space: nowrap; }
 .ticket-ligne > b { font-size: 1rem; font-weight: 800; text-align: right; }
 .euros { display: flex; background: var(--key-white); border: 1px solid var(--key-edge); border-radius: 7px; box-shadow: inset 0 -2px 0 var(--key-edge), inset 0 -5px 0 var(--key-shade); }
-.euros label { position: relative; display: grid; place-items: center; width: 24px; height: 31px; padding-bottom: 5px; box-sizing: border-box; font-size: .9375rem; font-weight: 800; color: var(--pale); cursor: pointer; }
-.euros label.plein { color: var(--ink); }
+.euros button { display: grid; place-items: center; width: 24px; height: 31px; padding: 0 0 5px; box-sizing: border-box; font: 800 .9375rem/1 var(--font-text); color: var(--pale); background: none; border: 0; border-radius: 6px; cursor: pointer; }
+.euros button.plein { color: var(--ink); }
 @media (hover: hover) {                                                                  /* survolé : on voit d'avance le niveau qu'un clic donnerait */
-  .euros:hover label { color: var(--pale); }
-  .euros label:hover, .euros label:has(~ label:hover) { color: var(--ink); }
+  .euros:hover button { color: var(--pale); }
+  .euros button:hover, .euros button:has(~ button:hover) { color: var(--ink); }
 }
-.euros input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-.euros:has(input:focus-visible) { outline: var(--stroke) solid var(--ink); outline-offset: 2px; }
+.page-budget .euros button:focus-visible { outline-offset: 0; }
 .ticket-pied { padding: 20px var(--droite) 30px 18px; }
 .ticket-total { display: flex; justify-content: space-between; align-items: center; font-size: var(--t-l); font-weight: 800; line-height: 1; }
 .ticket-duree { display: block; margin-top: 3px; }
@@ -155,7 +154,7 @@
   .mur, .mur canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .mur canvas.vise { cursor: pointer; }
   .comparer-texte { position: absolute; z-index: 1; left: 10px; bottom: var(--bas); max-width: 31rem; pointer-events: none; }
-  .comparer-postes { pointer-events: auto; }
+  :is(.page-budget .comparer h2, .comparer-aide span, .comparer-postes) { pointer-events: auto; }      /* autour du texte, la souris passe au mur. Dessus, elle le sélectionne */
   .page-budget .comparer h2 { width: max-content; max-width: 19em; font-size: clamp(1.625rem, 1.6vw, 2.5rem); }
   .budget-source { position: absolute; z-index: 1; left: var(--gutter); bottom: 39px; font-size: var(--t-xs); line-height: 18px; }      /* au même endroit que sur la page Passeports */
   @media (max-height: 800px) { .budget-source { bottom: 12px; } }
@@ -186,7 +185,7 @@
   .ticket-zone { position: sticky; top: 92px; margin-top: -6px; clip-path: inset(0 -80px -400px); }
   .ticket { --rang: 48px; }
   .ticket-ligne { column-gap: 14px; }
-  .euros label { width: 26px; height: 40px; }
+  .euros button { width: 26px; height: 40px; }
   .comparer { margin-top: var(--s-32); }
   .comparer-dit { min-height: 111px; }                      /* la place est gardée : l'échelle ne bouge pas pendant qu'on tire les ciseaux */
   .echelle { margin-top: var(--s-16); }
@@ -226,7 +225,7 @@
   .machine .cherche-champ svg { right: 9px; }
   .machine .cherche-tiroir { right: auto; width: calc(100vw - 2 * var(--gutter) - 24px); }
   .ticket-zone { position: relative; top: auto; }
-  .euros label { width: clamp(26px, calc((100vw - 280px) / 3), 36px); height: 44px; }      /* ce que le nom et le montant laissent */
+  .euros button { width: clamp(26px, calc((100vw - 280px) / 3), 36px); height: 44px; }      /* ce que le nom et le montant laissent */
   .comparer { margin-top: 60px; }
   .page-budget .comparer h2 { font-size: 1.3125rem; }
   .comparer-dit { display: flex; flex-direction: column; justify-content: flex-end; min-height: 121px; }      /* un titre court reste collé à ses touches */

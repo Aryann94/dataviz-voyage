@@ -45,10 +45,11 @@
 .btn:hover .fleche--bas { translate: 0 4px; }
 
 /* ----- Titres en relief : relief.js peint chaque lettre dans son dessin, le texte transparent garde la place ----- */
-.relief { display: flex; flex-wrap: wrap; column-gap: .26em; font: 400 var(--t-3xl)/.92 var(--font-title); text-transform: uppercase; outline: none; isolation: isolate; user-select: none; }
-.mot { display: inline-flex; white-space: nowrap; }
+.relief { font: 400 var(--t-3xl)/.92 var(--font-title); word-spacing: .11em; text-transform: uppercase; outline: none; isolation: isolate; cursor: text; }      /* .11em en plus de l'espace de la police : .26em entre deux mots */
+.mot { display: inline-block; white-space: nowrap; word-spacing: 0; }
 .lettre { position: relative; display: inline-block; color: transparent; }
-.lettre canvas { position: absolute; max-width: none; pointer-events: none; }
+.lettre canvas { position: absolute; max-width: none; pointer-events: none; user-select: none; }
+.page-quiz .relief ::selection, .page-quiz .relief::selection { color: transparent; background: transparent; }      /* relief.js colore les lettres prises */
 
 /* ----- Mouvement : tout arrive derrière un cache (quiz-mouvement.js) ----- */
 .ligne-mask { padding-block: .16em; margin-block: -.16em; }                /* de la place pour les jambages et les accents */
@@ -76,18 +77,32 @@
 .page-quiz:is([data-ecran="depart"], [data-ecran="question"], [data-ecran="arrivee"]) { overflow: clip; touch-action: pan-y; }
 
 /* ===== 1. Le départ ===== */
-/* Le titre sur une ligne, puis la roue des 41 cartes, coupée par le bas de l'écran */
-.depart { --carte: clamp(168px, 38svh, 460px); position: relative; display: grid; grid-template-rows: auto auto 1fr; justify-items: center; row-gap: var(--s-24); height: 100vh; height: 100svh; min-height: 540px; padding: calc(var(--menu-h) - 16px) var(--gutter) 0; box-sizing: border-box; overflow: clip; text-align: center; }
-.depart-titre { display: grid; justify-items: center; }
-.depart-titre .relief { justify-content: center; font-size: min(10.6vw, 23svh); }
-.depart-titre p { margin-top: var(--s-8); font-size: var(--t-l); }   /* les lettres en relief laissent déjà un vide sous elles */
-.depart-bas { position: relative; z-index: 2; }
-.roue { position: relative; justify-self: stretch; margin-inline: calc(-1 * var(--gutter)); touch-action: pan-y; user-select: none; }
-.carte { position: absolute; left: 50%; top: calc(var(--carte) * .05); width: calc(var(--carte) * .75); height: var(--carte); transform-origin: 50% var(--rayon-roue, 1200px); overflow: hidden; box-sizing: border-box; background: var(--sand); border: var(--stroke) solid var(--ink); border-radius: calc(var(--carte) * .08); cursor: grab; will-change: transform; }
+/* La roue des 41 cartes est posée en bas de l'écran, et ses cartes grandissent avec lui. Le titre, la phrase et le bouton se centrent dans ce qui reste sous le menu */
+.depart { --carte: clamp(168px, 56svh - 120px, 60vw); --sol: 3.5svh; position: relative; display: grid; grid-template-rows: 4fr auto auto 3fr auto; justify-items: center; height: 100vh; height: 100svh; min-height: 540px; padding: calc(3vh + 56px) var(--gutter) 0; box-sizing: border-box; overflow: clip; text-align: center; }      /* 3vh + 56px : le bas du menu ouvert */
+.depart-titre { grid-row: 2; display: grid; justify-items: center; }
+.depart-titre .relief { font-size: min(10.6vw, 23svh); }
+.depart-titre p { margin-top: var(--s-8); font-size: clamp(1.125rem, .4rem + 1.1 * var(--u), 2.25rem); }   /* les lettres en relief laissent déjà un vide sous elles */
+.depart-bas { grid-row: 3; position: relative; z-index: 2; margin-top: clamp(16px, 2.8svh, 40px); }
+.depart-bas .btn { font-size: clamp(1.125rem, .5rem + .9 * var(--u), 2rem); }
+.roue { grid-row: 5; position: relative; justify-self: stretch; height: calc(1.05 * var(--carte) + var(--sol)); margin-inline: calc(-1 * var(--gutter)); touch-action: pan-y; user-select: none; }
+/* Une affiche dans son cadre : la même touche crème à tranche que les boutons, avec une fenêtre sur le dessin et le nom dessous */
+.carte { position: absolute; left: 50%; top: calc(var(--carte) * .05); display: grid; grid-template-rows: minmax(0, 1fr) auto; width: calc(var(--carte) * .75); height: var(--carte); padding: calc(var(--carte) * .032) calc(var(--carte) * .032) 8px; transform-origin: 50% var(--rayon-roue, 1200px); box-sizing: border-box; background: var(--key); border: var(--trait-carte) solid var(--ink); border-radius: calc(var(--carte) * .09); box-shadow: var(--relief); cursor: grab; will-change: transform; }
 .roue.tenue .carte { cursor: grabbing; }
-.carte img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
-.carte::after { content: ''; position: absolute; inset: 55% 0 0; background: linear-gradient(transparent, rgba(13, 13, 51, .82) 80%); pointer-events: none; }
-.carte span { position: absolute; z-index: 1; left: 12px; right: 12px; bottom: 12px; font-size: var(--t-m); font-weight: 700; line-height: 1.15; text-align: left; color: var(--cream); pointer-events: none; }
+.carte img { display: block; width: 100%; height: 100%; min-height: 0; box-sizing: border-box; object-fit: cover; background: var(--sand); border: var(--trait-carte) solid var(--ink); border-radius: calc(var(--carte) * .06); pointer-events: none; }
+.carte span { height: calc(var(--carte) * .125); font: 400 calc(var(--carte) * .07)/calc(var(--carte) * .13) var(--font-title); text-align: center; text-transform: uppercase; white-space: nowrap; color: var(--ink); pointer-events: none; }
+/* Le courant dessine les cartes à leur place (quiz-courant.js) : les vraies restent là pour la souris, le clavier et les lecteurs d'écran */
+.courant { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; pointer-events: none; }
+.pays-fixe > .courant { z-index: 1; }      /* au résultat, il dessine la photo à sa place */
+.avec-courant .anime .pays-photo { background: none; }
+.avec-courant .anime .pays-photo::after { border-color: transparent; }
+.avec-courant .anime .pays-photo img { opacity: 0; }
+/* La trace sur la page du résultat : entre le fond de chaque partie et son texte */
+.eau { position: absolute; inset: 0; z-index: -1; overflow: clip; border-radius: inherit; pointer-events: none; }
+.eau canvas { position: absolute; left: 0; top: 0; }
+.fin > .eau { z-index: 0; }
+.avec-courant .carte, .avec-courant .photo-choix .fenetre { opacity: 0; }
+.avec-courant .photo-choix { background: none; border-color: transparent; box-shadow: none; }
+.avec-courant .photo-choix img { width: 1px; height: 1px; filter: none; transition: none; }      /* gardée pour sa description, sans rien coûter à dessiner */
 
 /* ===== 2. Les questions ===== */
 .question { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: clamp(24px, 5svh, 64px); height: 100vh; height: 100svh; min-height: 520px; padding: calc(var(--menu-h) + 2svh) calc(var(--gutter) + var(--s-96)) clamp(32px, 7svh, 96px); box-sizing: border-box; }
@@ -97,12 +112,14 @@
 .choix-texte { display: flex; align-items: center; gap: var(--s-16); text-align: left; }
 .choix-texte strong { font-weight: 700; line-height: var(--lh-sous); letter-spacing: var(--ls-sous); text-wrap: balance; }
 
-/* Duels de photos : encre et crème, la couleur revient sous la souris */
-.photo-choix { position: relative; overflow: hidden; background: var(--sand); border: var(--stroke) solid var(--ink); border-radius: var(--r-l); transition: flex-grow .7s var(--ease); }
-.photo-choix img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; will-change: transform; transition: filter var(--d-mid) ease, scale .9s var(--ease); }
-/* La réponse est écrite sur la photo, sur un fondu d'encre qui la garde lisible */
-.photo-choix::after { content: ''; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, rgba(13, 13, 51, .82) 78%); pointer-events: none; }
-.photo-choix .choix-texte { position: absolute; z-index: 1; left: var(--s-24); right: var(--s-24); bottom: var(--s-24); font-size: var(--t-xl); color: var(--cream); }
+/* Duels d'affiches : encre et crème, la couleur revient sous la souris */
+.photo-choix { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; background: var(--key); border: var(--trait-carte) solid var(--ink); border-radius: var(--r-l); box-shadow: inset 0 calc(-1 * var(--tranche)) 0 var(--key-edge), inset 0 calc(-2 * var(--tranche)) 0 var(--key-shade); transition: flex-grow .7s var(--ease); }
+.photo-choix .fenetre { position: relative; display: block; min-height: 0; box-sizing: border-box; overflow: hidden; background: var(--sand); border: var(--trait-carte) solid var(--ink); border-radius: calc(var(--r-l) - 12px); }
+.photo-choix { --tranche: 8px; }
+.choix > .photo-choix { padding: 14px 14px calc(2 * var(--tranche)); }
+.photo-choix img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: filter var(--d-mid) ease, scale .9s var(--ease); }
+.photo-choix .choix-texte { justify-content: center; min-height: 2.9em; font-size: var(--t-xl); text-align: center; }
+.photo-choix strong { font-weight: 800; line-height: var(--lh-titre); letter-spacing: var(--ls-titre); }
 @media (hover: hover) and (pointer: fine) {
   .photo-choix img { filter: grayscale(1) sepia(.32) contrast(.92) brightness(1.04); }
   .choix:not(.souris-immobile) .photo-choix:hover img, .photo-choix:is(:focus-visible, .choisi) img { filter: none; scale: 1.05; }
@@ -149,11 +166,11 @@
 
 /* ===== 4. Le résultat ===== */
 /* Version simple (mouvement réduit, écran très bas). La version à scènes suit, avec .anime */
-.pays-fixe { padding: var(--menu-h) var(--gutter) 0; }
+.pays-fixe { position: relative; padding: var(--menu-h) var(--gutter) 0; }
 .pays-scene { position: relative; display: grid; justify-items: center; }
 .pays-photo { grid-area: 1 / 1; width: 100%; height: clamp(320px, 54vh, 860px); overflow: hidden; border: var(--stroke) solid var(--ink); border-radius: var(--r-l); box-sizing: border-box; background: var(--sand); }
 .pays-photo img { display: block; width: 100%; height: 100%; object-fit: cover; transform: scale(var(--zoom, 1)); will-change: transform; }   /* sur sa couche : sinon elle est redessinée à chaque image de l'ouverture */
-.pays-titre { grid-area: 1 / 1; align-self: end; justify-content: center; margin-bottom: -.36em !important; z-index: 1; }
+.pays-titre { grid-area: 1 / 1; align-self: end; text-align: center; margin-bottom: -.36em !important; z-index: 1; }
 .tampon { position: absolute; z-index: 1; right: var(--s-32); top: var(--s-32); display: grid; justify-items: center; padding: var(--s-16) var(--s-24); font-size: var(--t-s); font-weight: 700; line-height: 1.2; rotate: 7deg; color: var(--ink); background: var(--cream); border: var(--stroke) solid var(--ink); border-radius: var(--r-m); outline: var(--stroke) solid var(--ink); outline-offset: -8px; }
 .tampon b { font: 800 var(--t-2xl)/1 var(--font-text); letter-spacing: var(--ls-titre); }
 .pays-bas { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-32) var(--s-96); align-items: start; margin-top: calc(var(--s-96) + 2vw); }
@@ -176,7 +193,7 @@
 .face, .etsi { position: relative; z-index: 2; background: var(--alt-12); }
 .face { border-radius: var(--panneau) var(--panneau) 0 0; }
 .etsi { border-radius: 0 0 var(--panneau) var(--panneau); }
-.page-quiz { --panneau: clamp(40px, 7vw, 128px); }
+.page-quiz { --panneau: clamp(40px, 7vw, 128px); --trait-carte: 3px; }
 
 /* Face à face */
 .face { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--s-48) var(--s-96); align-items: start; padding: var(--section) var(--gutter); scroll-margin-top: calc(-1 * var(--section) + var(--menu-h)); }
@@ -312,25 +329,30 @@
 
 /* La fin : la page crème se lève sur l'espace */
 .fin { position: relative; display: grid; align-content: start; justify-items: center; gap: var(--s-16); min-height: calc(100lvh + var(--panneau)); margin-top: calc(-1 * var(--panneau)); padding: calc(var(--panneau) + clamp(96px, 13vh, 176px)) var(--gutter) 0; box-sizing: border-box; overflow: hidden; color: var(--cream); --fg: var(--cream); background: var(--alt-0); }
-.fin > :not(.decor) { position: relative; z-index: 1; }
-.fin .relief { justify-content: center; font-size: clamp(3.25rem, min(12vw, 22vh), 15rem); }
+.fin > :not(.decor, .eau) { position: relative; z-index: 1; }
+.fin .relief { text-align: center; font-size: clamp(3.25rem, min(12vw, 22vh), 15rem); }
 .fin-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-16); }
 
 /* ===== Téléphone et petites largeurs ===== */
+@media (max-aspect-ratio: 1) { .depart-titre .relief { font-size: 17vw; } }      /* tablette debout : le titre sur deux lignes */
 @media (max-width: 1100px) {
   .face, .etsi { grid-template-columns: minmax(0, 1fr); }
   .face-radar, .console { position: static; }
+  .photo-choix .choix-texte { min-height: 3.6em; font-size: var(--t-l); }
 }
 @media (max-width: 760px) {
-  .depart { --carte: clamp(168px, 34svh, 300px); min-height: 480px; padding-top: var(--s-48); }
-  .depart-titre .relief { font-size: clamp(3.25rem, 19vw, 6rem); }
+  .depart { --carte: clamp(168px, 62svh - 185px, 86vw); --sol: var(--dock-h); min-height: 480px; padding-top: var(--s-24); }
+  .depart-titre .relief { font-size: clamp(3.25rem, 21.5vw, 6rem); }
 
   .question { gap: var(--s-24); min-height: 480px; padding: 84px var(--gutter) calc(var(--dock-h) + var(--s-8)); }
   .question h1 { font-size: clamp(1.5rem, 7.2vw, 2.5rem); }
   .choix, .choix--touches { flex-direction: column; align-self: stretch; height: auto; gap: var(--s-16); }
   :is(.photo-choix, .touche-choix, .console) { --rayon: var(--r-m); }
-  .photo-choix { border-radius: var(--r-m); }
-  .photo-choix .choix-texte { left: var(--s-16); right: var(--s-16); bottom: var(--s-16); font-size: var(--t-l); }
+  .photo-choix { --tranche: 4px; }
+  .choix > .photo-choix { padding: var(--s-8) var(--s-8) calc(2 * var(--tranche)); border-radius: var(--r-m); }
+  .choix:has(> :nth-child(3)) > .photo-choix { grid-template: minmax(0, 1fr) / 46% minmax(0, 1fr); gap: var(--s-8); padding-bottom: calc(2 * var(--tranche) + var(--s-8)); }   /* à trois, l'image passe à gauche : dessous, il ne lui resterait qu'une bande */
+  .photo-choix .fenetre { border-radius: 10px; }
+  .photo-choix .choix-texte { min-height: 2em; font-size: var(--t-l); }
   .touche-choix { max-height: 11rem; border-radius: var(--r-m); }
   .touche-choix .choix-texte { justify-content: center; padding: var(--s-16) var(--s-24) var(--s-32); font-size: var(--t-xl); }
 

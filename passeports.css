@@ -109,7 +109,7 @@
 .frise-an:hover { color: var(--ink); }
 .frise-nombre { padding: 0 2px; font-size: var(--t-xs); font-weight: 600; color: var(--soft); background: var(--cream); }      /* le fond coupe la tige ou le trait qui passerait derrière */
 .frise-nombre.actuel { font-size: var(--t-s); font-weight: 800; color: var(--ink); }
-.frise > .frise-titre { overflow: clip; line-height: 1.2; font-size: var(--t-s); font-weight: 800; }
+.frise > .frise-titre { overflow: clip; line-height: 1.2; font-size: var(--t-s); font-weight: 800; pointer-events: auto; user-select: text; }
 .frise-titre > span { display: block; }
 @media (max-width: 1200px), (max-height: 640px) { .frise > .frise-titre { font-size: var(--t-xs); line-height: 1.1; } .frise-titre span { display: block; } .frise-an { font-size: var(--t-xs); } }      /* petit écran : en deux lignes, à côté du globe */
 .frise-touche { position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 66px; height: 40px; padding-bottom: 8px; box-sizing: border-box; color: var(--key-edge); background: var(--key); border: var(--stroke) solid var(--key-edge); border-radius: var(--r-s); box-shadow: var(--relief); font: 800 var(--t-m)/1 var(--font-text); font-variant-numeric: tabular-nums; pointer-events: auto; cursor: grab; touch-action: none; }

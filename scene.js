@@ -1,6 +1,7 @@
 // ===== Scène 3D : la chute de l'astronaute, puis la plongée au défilement =====
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { creerEau, TRACEE, TONS } from './courant.js';
 
 // ===== Réglages : cadrage (x en largeurs d'écran, y et taille en hauteurs ; y : 0 = centre, 0.5 = bord haut) =====
 const MODEL_URL = 'models/astronaute.glb';
@@ -118,12 +119,11 @@ const TITLE = {
   delay: 0.4, duration: 1.3, stagger: 0.08,   // arrivée lettre par lettre, en secondes
 };
 
-// ===== Réglages : la révélation au curseur =====
-const MASK_SIZE     = 256;
-const REVEAL_RADIUS = 0.13;
-const REVEAL_DECAY  = 0.975;
-const REVEAL_FADE   = 0.002;
-const REVEAL_EDGE   = [0.18, 0.5];
+// ===== Réglages : la révélation au curseur (l'eau elle-même se règle dans courant.js) =====
+const REVEAL = {
+  size:  0.065,                     // largeur de la trace, en hauteurs d'écran
+  tones: [0.72, 0.28],              // part de vraies couleurs dans chacun de ses deux aplats : presque tout au bord, tout au milieu
+};
 
 // ===== Réglages : la plongée au défilement (fractions de la course, de 0 à 1) =====
 const ZOOM = {
@@ -166,21 +166,21 @@ const raw = hex => new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace); 
 const DUO = {
   uShadow: { value: raw(DUO_SHADOW) }, uMidCol: { value: raw(DUO_MIDTONE) }, uLight: { value: raw(DUO_LIGHT) },
   uDuo: { value: DUO_MIX }, uContrast: { value: DUO_CONTRAST }, uMid: { value: DUO_MID },
-  uMask: { value: null }, uScreen: { value: new THREE.Vector2(1, 1) }, uEdge: { value: new THREE.Vector2(...REVEAL_EDGE) }, uReveal: { value: 1 },
+  eauTrace: { value: new THREE.ExternalTexture() }, uScreen: { value: new THREE.Vector2(1, 1) },
 };
 const DUO_GLSL = `
-  uniform vec3 uShadow, uMidCol, uLight; uniform float uDuo, uContrast, uMid, uReveal;
-  uniform sampler2D uMask; uniform vec2 uScreen, uEdge;
+  uniform vec3 uShadow, uMidCol, uLight; uniform float uDuo, uContrast, uMid;
+  uniform vec2 uScreen;
+  ${TRACEE}
   vec3 duotone(vec3 c) {
     float l = dot(c, vec3(0.299, 0.587, 0.114));
     float t = clamp((l - uMid) * uContrast + 0.5, 0.0, 1.0);
     return t < 0.5 ? mix(uShadow, uMidCol, t * 2.0) : mix(uMidCol, uLight, t * 2.0 - 1.0);
   }
+  // Les deux aplats que le curseur laisse sous ce pixel
+  vec2 water() { vec2 p = gl_FragCoord.xy / uScreen; return tracee(vec2(p.x, 1.0 - p.y)); }
   // Part de duotone sous ce pixel : 1 = duotone, 0 = vraies couleurs là où le curseur est passé
-  float hidden() {
-    float m = texture2D(uMask, gl_FragCoord.xy / uScreen).r;
-    return uDuo * (1.0 - smoothstep(uEdge.x, uEdge.y, m) * uReveal);
-  }
+  float hidden() { return uDuo * (1.0 - dot(water(), vec2(${REVEAL.tones.map(v => v.toFixed(2))}))); }
 `;
 // Ajoute le duotone (et la révélation au curseur) à un matériau standard de three
 function duoPatch(shader) {
@@ -188,58 +188,11 @@ function duoPatch(shader) {
   shader.fragmentShader = DUO_GLSL + shader.fragmentShader.replace('#include <colorspace_fragment>',
     '#include <colorspace_fragment>\n gl_FragColor.rgb = mix(gl_FragColor.rgb, duotone(gl_FragColor.rgb), hidden());');
 }
-
-// ----- Masque du curseur : une petite texture où la souris « peint », qui s'étale puis sèche -----
-function makeMask(renderer) {
-  const make = () => new THREE.WebGLRenderTarget(MASK_SIZE, MASK_SIZE, { depthBuffer: false });
-  let a = make(), b = make();
-  [a, b].forEach(t => { renderer.setRenderTarget(t); renderer.clear(); });
-  renderer.setRenderTarget(null);
-  const mat = new THREE.ShaderMaterial({
-    depthTest: false, depthWrite: false,
-    uniforms: {
-      uPrev: { value: null }, uSeg: { value: new THREE.Vector4() }, uAsp: { value: 1 },
-      uOn: { value: 0 }, uTime: { value: 0 }, uPx: { value: 1 / MASK_SIZE },
-      uCfg: { value: new THREE.Vector3(REVEAL_RADIUS, REVEAL_DECAY, REVEAL_FADE) },
-    },
-    vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
-    fragmentShader: `
-      uniform sampler2D uPrev; uniform vec4 uSeg; uniform vec3 uCfg;
-      uniform float uAsp, uOn, uTime, uPx;
-      varying vec2 vUv;
-      void main() {
-        vec2 flow = vec2(sin(vUv.y * 11.0 + uTime * 0.9), cos(vUv.x * 11.0 - uTime * 0.7)) * 0.0012;
-        vec2 q = vUv - flow;
-        float m = texture2D(uPrev, q).r * 0.6
-          + (texture2D(uPrev, q + vec2(uPx, 0.0)).r + texture2D(uPrev, q - vec2(uPx, 0.0)).r
-           + texture2D(uPrev, q + vec2(0.0, uPx)).r + texture2D(uPrev, q - vec2(0.0, uPx)).r) * 0.1;
-        m = max(m * uCfg.y - uCfg.z, 0.0);
-        vec2 pa = vUv - uSeg.xy, ba = uSeg.zw - uSeg.xy;
-        pa.x *= uAsp; ba.x *= uAsp;
-        float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.000001), 0.0, 1.0);
-        float d = length(pa - ba * h);
-        m = max(m, uOn * (1.0 - smoothstep(0.0, uCfg.x, d)));
-        gl_FragColor = vec4(m, m, m, 1.0);
-      }`,
-  });
-  const scn = new THREE.Scene(), cam = new THREE.Camera();
-  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
-  quad.frustumCulled = false;
-  scn.add(quad);
-  DUO.uMask.value = a.texture;
-  return {
-    clear() { [a, b].forEach(t => { renderer.setRenderTarget(t); renderer.clear(); }); renderer.setRenderTarget(null); },
-    step(time, x0, y0, x1, y1, on, aspect) {
-      const u = mat.uniforms;
-      u.uPrev.value = a.texture; u.uSeg.value.set(x0, y0, x1, y1);
-      u.uOn.value = on; u.uTime.value = time; u.uAsp.value = aspect;
-      renderer.setRenderTarget(b);
-      renderer.render(scn, cam);
-      renderer.setRenderTarget(null);
-      [a, b] = [b, a];
-      DUO.uMask.value = a.texture;
-    },
-  };
+// Le verre noir de la visière n'a pas de couleurs à montrer : la trace y passe en crème, comme la nuit sur la page Pays
+function visorPatch(shader) {
+  Object.assign(shader.uniforms, DUO);
+  shader.fragmentShader = DUO_GLSL + shader.fragmentShader.replace('#include <colorspace_fragment>',
+    `#include <colorspace_fragment>\n gl_FragColor.rgb = mix(duotone(gl_FragColor.rgb), uLight, dot(water(), vec2(${TONS.nuit.map(v => v.toFixed(2))})));`);
 }
 
 // ----- Visière : verre noir à reflets nets (une « matcap » : tout l'éclairage tient dans une petite image) -----
@@ -290,7 +243,7 @@ function toonify(root) {
   root.traverse(o => {
     if (!o.isMesh) return;
     o.material = Array.isArray(o.material) ? o.material.map(convert) : convert(o.material);
-    [].concat(o.material).forEach(m => { m.onBeforeCompile = duoPatch; });
+    [].concat(o.material).forEach(m => { m.onBeforeCompile = m === visor ? visorPatch : duoPatch; });
   });
   if (!foundVisor) console.warn('Visière : matériau introuvable. Matériaux du modèle :', [...names]);
 }
@@ -532,6 +485,8 @@ async function makeLand(renderer, onLayer) {
         return texture2D(t, p) * inside.x * inside.y;
       }
       void main() {
+        float ink = dot(water(), vec2(${TONS.jour.map(v => v.toFixed(2))}));
+        if (uFade > 0.999) { gl_FragColor = vec4(uShadow, 1.0) * ink; return; }      // le paysage s'est effacé : il ne reste que la trace, sur le ciel crème
         vec4 c = plan(uT3, uOff[3], uDep.w);
         vec4 n = plan(uT2, uOff[2], uDep.z); c = n + c * (1.0 - n.a);
         n = plan(uT1, uOff[1], uDep.y);      c = n + c * (1.0 - n.a);
@@ -547,7 +502,8 @@ async function makeLand(renderer, onLayer) {
         float vig  = (1.0 - smoothstep(0.0, uVig.x, edge)) * uVig.y;
         col = mix(col, uHazeCol, max(haze, vig));
 
-        gl_FragColor = vec4(col * a, a) * (1.0 - uFade);   // fondu vers le fond crème
+        col = mix(col, uShadow, ink * max(haze, vig));     // là où la brume cache les couleurs, la trace passe en encre pâle, comme le jour sur la page Pays
+        gl_FragColor = mix(vec4(col * a, a) * (1.0 - uFade), vec4(uShadow, 1.0), ink * uFade);   // fondu vers le fond crème
       }`,
   });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
@@ -699,7 +655,7 @@ export async function init({ onProgress = () => {} } = {}) {
   const still  = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: !TOUCH });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, MAX_DPR));
-  const mask = makeMask(renderer);
+  let water = still ? null : creerEau(renderer.getContext(), { trace: REVEAL.size });      // null : pas de révélation
 
   const scene  = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 50);
@@ -757,21 +713,13 @@ export async function init({ onProgress = () => {} } = {}) {
   const _g = new THREE.Quaternion(), _ge = new THREE.Euler();
   let lastShift = '';
   let tx = 0, ty = 0, px = 0, py = 0;
-  let mx = -9, my = -9, pmx = -9, pmy = -9;
-  let awake = 0, moved = false;
   let fx = 0, fy = 0;   // part de la parallaxe due à la souris ou au doigt (-1..1)
   let gx = 0, gy = 0;   // part due à l'inclinaison du téléphone (-1..1)
 
-  // Position de la souris ou du doigt : parallaxe et pinceau du révélé
+  // Position de la souris ou du doigt, pour la parallaxe. L'eau suit la souris toute seule (courant.js)
   const aim = (cx, cy) => {
-    if (!canvas.clientWidth) return;               // accueil caché par une autre page : la position serait infinie et remplirait tout le masque
     fx = cx / innerWidth * 2 - 1;
     fy = 1 - cy / innerHeight * 2;
-    const r = canvas.getBoundingClientRect();
-    mx = (cx - r.left) / r.width;
-    my = 1 - (cy - r.top) / r.height;
-    if (awake <= 0) { pmx = mx; pmy = my; }
-    awake = 3; moved = true;
   };
 
   // Souris et stylet
@@ -783,7 +731,6 @@ export async function init({ onProgress = () => {} } = {}) {
   addEventListener('touchstart', e => {
     const t = e.touches[0]; if (!t) return;
     aim(t.clientX, t.clientY);
-    pmx = mx; pmy = my;                            // nouveau toucher : on ne le relie pas au trait précédent
   }, { passive: true });
   addEventListener('touchmove', e => {
     const t = e.touches[0]; if (t) aim(t.clientX, t.clientY);
@@ -835,7 +782,6 @@ export async function init({ onProgress = () => {} } = {}) {
     const ck = span(ZOOM.calm, z);                                     // calme
     const fk = span(ZOOM.face, z);                                     // il nous regarde
     const dk = ease5(clamp01((z - ZOOM.dolly[0]) / (ZOOM.dolly[1] - ZOOM.dolly[0])));   // plongée
-    DUO.uReveal.value = 1 - dk;                                        // le révélé s'efface pendant la plongée : visière nette pour lire
 
     // Vitesse du ciel
     const speed = still || fallStart === null ? 0
@@ -877,11 +823,10 @@ export async function init({ onProgress = () => {} } = {}) {
       if (b.straight && fk > 0) b.bone.quaternion.slerp(b.bind, fk);
     }
 
-    // Masque du curseur
-    if (awake > 0 && dt > 0) {
-      awake -= dt;
-      mask.step(ms / 1000, pmx, pmy, mx, my, moved ? 1 : 0, camera.aspect);
-      pmx = mx; pmy = my; moved = false;
+    // L'eau : elle dessine avec le même contexte que three.js, qui doit ensuite tout reprendre à zéro
+    if (dt > 0 && water?.avancer(dt, canvas.getBoundingClientRect())) {
+      renderer.resetState();
+      DUO.eauTrace.value.sourceTexture = water.trace;
     }
 
     // Ciel et titre
@@ -930,7 +875,6 @@ export async function init({ onProgress = () => {} } = {}) {
     }
     L.uZoom.value = ZOOM.land * dk;
     L.uFade.value = span(ZOOM.fade, z);                                // le paysage s'efface en douceur
-    land.mesh.visible = L.uFade.value < 0.999;                         // entièrement effacé : plus dessiné
     window.Sound?.set(U.uSpeed.value, dk, g);                          // le son suit la scène : vitesse du vent, plongée, arrivée
   }
 
@@ -980,11 +924,16 @@ export async function init({ onProgress = () => {} } = {}) {
   render();
   onProgress(1);
 
-  new IntersectionObserver(([e]) => {
-    if (e.isIntersecting && !onScreen) { mask.clear(); awake = 0; }     // retour sur l'accueil : on repart sans trace du curseur
+  // Tous les états reçus, dans l'ordre : une machine chargée en livre deux d'un coup (caché, puis visible).
+  // Lire seulement le premier laissait la scène arrêtée sur une image, et le défilement n'y changeait plus rien.
+  new IntersectionObserver(etats => etats.forEach(e => {
+    if (e.isIntersecting && !onScreen && water) { water.vider(); renderer.resetState(); }     // retour sur l'accueil : on repart sans trace du curseur
     onScreen = e.isIntersecting; sync();
-  }).observe(canvas);
+  })).observe(canvas);
   new ResizeObserver(() => fit()).observe(canvas);
+  // La carte graphique a lâché : three.js refait ses images tout seul, l'eau repart de zéro
+  canvas.addEventListener('webglcontextlost', () => { water = null; DUO.eauTrace.value.sourceTexture = null; });
+  canvas.addEventListener('webglcontextrestored', () => { if (!still) water = creerEau(renderer.getContext(), { trace: REVEAL.size }); });
 
   return {
     fall({ delay = 0, onArrive: signal } = {}) {

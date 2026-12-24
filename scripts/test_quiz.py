@@ -50,7 +50,7 @@ MAX_DUELS_VILLES_NATURE = 2
 # Les images d'une situation (un plat de rue, un vol court) restent autorisées.
 PROMESSES_INTERDITES = r"\b(langues?|traducteurs?|interprètes?|faune|animal|animaux|safari|sable|gastronomi\w*|sp[ée]cialit[ée]s?|meilleure? (cuisine|table|plage))\b"
 # Style d'écriture du site, contrôlé sur les fichiers qui portent les textes du quiz.
-FICHIERS_STYLE = ["data/quiz_questions.json", "quiz.js", "quiz-decor.js", "quiz-mouvement.js", "quiz-moteur.js", "quiz-roue.js", "destinations.html",
+FICHIERS_STYLE = ["data/quiz_questions.json", "quiz.js", "quiz-decor.js", "quiz-mouvement.js", "quiz-moteur.js", "quiz-roue.js", "quiz-courant.js", "courant.js", "destinations.html",
                  "passeports.html", "budget.html", "navigation.js", "menu.js", "globe.js", "passeports.js", "recherche.js", "frise.js",
                  "budget.js", "ticket.js", "mur.js", "liste.js", "echelle.js", "fps.js", "sound.js", "gate.js", "suite.js"]
 STYLE_INTERDIT = (
@@ -127,6 +127,10 @@ def controler_questions(banque):
     duels = {(q["id"], i) for q in questions if q["type"] == "duel" for i in range(len(q["options"]))}
     if photos != duels:
         erreurs.append(f"photos et duels ne correspondent pas : {sorted(photos ^ duels)}")
+    voulues = [f"{l['image']}-{v}.avif" for l in lire_csv("photos_pays.csv") for v in ("1280", "2560", "affiche", "affiche-large")]
+    voulues += [f"{l['image']}-affiche.avif" for l in lire_csv("quiz_photos.csv")]
+    if absentes := [nom for nom in voulues if not (RACINE / "img" / "photos" / nom).exists()]:
+        erreurs.append(f"images absentes, lancer build_photos.py puis build_affiches.py : {', '.join(absentes)}")
     return erreurs
 
 

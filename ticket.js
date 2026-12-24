@@ -43,12 +43,12 @@ export function creerImprimante({ zone, postes, niveaux, tons, euros, changerNiv
   function creer() {
     const e = document.createElement('div');
     e.className = 'ticket';
-    const groupe = `niveau-${++numero}`;                                             // deux tickets se croisent pendant une impression : chacun garde ses cases
+    numero++;
     e.innerHTML = `<svg class="ticket-papier" aria-hidden="true"></svg>
       <div class="ticket-tete"><h2></h2><p></p><p></p></div>
       <div class="ticket-vue"><svg class="ticket-dessin" aria-hidden="true"></svg>
-      <div class="ticket-postes">${postes.map(({ nom, couleur }, k) => `<div class="ticket-ligne"><p><span><i style="--c:${couleur}"></i>${nom}</span><small></small></p>
-        <span class="euros" role="radiogroup" aria-label="${nom} : niveau">${niveaux.map((n, i) => `<label title="${nom} : ${n.toLowerCase()}"><input type="radio" name="${groupe}-${k}" value="${i}" aria-label="${n}">€</label>`).join('')}</span><b></b></div>`).join('')}</div>
+      <div class="ticket-postes">${postes.map(({ nom, couleur }) => `<div class="ticket-ligne"><p><span><i style="--c:${couleur}"></i>${nom}</span><small></small></p>
+        <span class="euros" role="group" aria-label="${nom} : niveau">${niveaux.map(n => `<button type="button" title="${nom} : ${n.toLowerCase()}" aria-label="${n}">€</button>`).join('')}</span><b></b></div>`).join('')}</div>
       <div class="ticket-pied">
         <p class="ticket-total"><span>Sur place<small class="ticket-duree"></small></span><b></b></p>
         <p class="ticket-vol"><span>Billet d’avion</span><b>non compris</b></p>
@@ -60,7 +60,7 @@ export function creerImprimante({ zone, postes, niveaux, tons, euros, changerNiv
     const t = {
       e, svg, vue: $('.ticket-vue'), nom: $('h2'), parJour: $('.ticket-tete p'), chambre: $('.ticket-tete p:last-child'), postes: $('.ticket-postes'), pied: $('.ticket-pied'), budget: $('.ticket-budget'), tirette: $('.tirette'),
       total: $('.ticket-total b'), duree: $('.ticket-duree'), hauteur: 0,
-      lignes: [...e.querySelectorAll('.ticket-ligne')].map(l => ({ l, detail: l.querySelector('small'), somme: l.querySelector(':scope > b'), niveaux: [...l.querySelectorAll('label')] })),
+      lignes: [...e.querySelectorAll('.ticket-ligne')].map(l => ({ l, detail: l.querySelector('small'), somme: l.querySelector(':scope > b'), niveaux: [...l.querySelectorAll('.euros button')] })),
       bloc: tracer('path', { fill: tons.encre, stroke: tons.encre, 'stroke-width': 5, 'stroke-linejoin': 'round' }),
       blanc: tracer('path', { fill: tons.papier }),
       bandes: tons.bandes.map(c => tracer('path', { fill: c })),
@@ -68,7 +68,7 @@ export function creerImprimante({ zone, postes, niveaux, tons, euros, changerNiv
       parts: postes.map(({ couleur }) => tracer('rect', { y: BARRE[0], height: BARRE[1], fill: couleur, stroke: tons.encre, 'stroke-width': 2 }, dessin)),
       pli: tracer('path', { fill: 'none', stroke: tons.encre, 'stroke-width': 1.5, 'stroke-dasharray': '6 5' }, dessin),
     };
-    t.postes.addEventListener('change', ev => changerNiveau(t.lignes.findIndex(({ l }) => l.contains(ev.target)), +ev.target.value));
+    t.lignes.forEach(({ niveaux: n }, k) => n.forEach((b, i) => b.addEventListener('click', () => changerNiveau(k, i))));
     tirer(t.tirette);
     zone.append(e);
     new ResizeObserver(() => { vu = ''; reveiller(); }).observe(t.pied);              // le bas s'ouvre pour montrer ton budget : le papier s'allonge avec lui
@@ -117,7 +117,7 @@ export function creerImprimante({ zone, postes, niveaux, tons, euros, changerNiv
       ecrire(T.nom, nom); ecrire(T.chambre, chambre); ecrire(T.parJour, parJour); ecrire(T.duree, duree);
       T.lignes.forEach(({ detail, niveaux: n }, k) => {
         ecrire(detail, details[k]);
-        n.forEach((l, i) => { l.classList.toggle('plein', i <= choix[k]); l.firstChild.checked = i === choix[k]; });
+        n.forEach((b, i) => { b.classList.toggle('plein', i <= choix[k]); b.setAttribute('aria-pressed', String(i === choix[k])); });
       });
       T.budget.classList.toggle('ouvert', !!budget);
       if (budget) [...T.budget.firstChild.children].forEach((p, i) => { if (!i) { ecrire(p.firstChild, budget[i][0]); ecrire(p.lastChild, budget[i][1]); } else ecrire(p, budget[i]); });

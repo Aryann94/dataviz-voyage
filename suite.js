@@ -1,8 +1,9 @@
 // ===== La suite : le pays choisi t'accompagne du quiz au globe, puis au budget =====
 // Un seul bouton pour tout le site, à côté du bouton son. Chaque page dit où il mène ; il se range quand on la quitte.
 // Le pays est écrit dans l'adresse (passeports.html?pays=JPN) : il reste après un F5, et le bouton Précédent le retrouve.
+// Par le menu aussi, ces pages s'ouvrent sur le pays du quiz : voir designer() dans navigation.js.
 const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const ROULE = { duration: 320, easing: 'cubic-bezier(.16, 1, .3, 1)' };      // autre pays : le bouton reste là, seul son texte monte
+const ROULE = { duration: 320, easing: 'cubic-bezier(.16, 1, .3, 1)' };      // autre pays : le bouton reste là, ses textes montent et sa largeur suit
 
 const VERS = {
   passeports: { page: 'passeports.html', texte: 'Faut-il un visa\u00A0?' },
@@ -26,18 +27,22 @@ export function creerLien({ href, texte, nom }, classe = '') {
   return a;
 }
 
-// ----- Le bouton flottant -----
+// ----- Le bouton flottant : une touche de la taille du bouton son, avec le nom du pays sur une étiquette au-dessus -----
 const boite = Object.assign(document.createElement('div'), { className: 'suite' });
-boite.innerHTML = `<a class="btn"><span class="suite-texte"><small></small><b></b></span>${FLECHE}</a>`;
+boite.innerHTML = `<a class="btn"><span class="suite-pays"><span></span></span><span class="suite-texte"><span></span></span>${FLECHE}</a>`;
 document.body.append(boite);
-const bouton = boite.firstChild, [nomPays, question] = bouton.firstChild.children;
+const bouton = boite.firstChild, etiquette = bouton.firstChild, nomPays = etiquette.firstChild, question = etiquette.nextSibling.firstChild;
 const offres = new Map();                                         // page → son lien, ou null
 
 function montrer() {
   const offre = [...offres].find(([page]) => !page.hidden && !page.inert)?.[1] ?? null;
   if (offre && bouton.getAttribute('href') + nomPays.textContent !== offre.href + offre.nom) {
+    const cases = [etiquette, bouton], avant = cases.map(e => e.offsetWidth), change = [offre.nom !== nomPays.textContent && nomPays, offre.texte !== question.textContent && question].filter(Boolean);
     bouton.href = offre.href; nomPays.textContent = offre.nom; question.textContent = offre.texte;
-    if (!calme && boite.classList.contains('vue')) for (const e of [nomPays, question]) e.animate([{ transform: 'translateY(34px)' }, { transform: 'none' }], ROULE);
+    if (!calme && boite.classList.contains('vue')) {
+      for (const e of change) e.animate([{ transform: 'translateY(34px)' }, { transform: 'none' }], ROULE);
+      cases.forEach((e, i) => { if (e.offsetWidth !== avant[i]) e.animate([{ width: `${avant[i]}px` }, { width: `${e.offsetWidth}px` }], ROULE); });
+    }
   }
   boite.classList.toggle('vue', !!offre);
 }

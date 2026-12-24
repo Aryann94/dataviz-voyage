@@ -1,8 +1,8 @@
 // ===== Titres en relief : la recette de VOYAGE (TITLE dans scene.js), pour les titres HTML =====
 // Chaque lettre est peinte dans son propre dessin : extrusion et contour encre, dégradé clair, deux bandes grises en bas.
 // Le texte HTML, transparent, garde la place de la lettre. La première lettre passe devant les suivantes, comme sur l'accueil.
-const FOND    = ['#FFFFFF', '#FDF1D7'];                    // dégradé, de haut en bas
-const BANDES  = [[0.03, '#A39A8C'], [0.06, '#CFC6B5']];    // [hauteur, couleur], en parts de la taille du texte
+const REPOS   = { fond: ['#FFFFFF', '#FDF1D7'], bandes: [[0.03, '#A39A8C'], [0.06, '#CFC6B5']] };      // le dégradé de haut en bas, puis les bandes : [hauteur, couleur], en parts de la taille du texte
+const PRISE   = { fond: ['#FBE1C3', '#F2BB95'], bandes: [[0.03, '#9A6848'], [0.06, '#CB946F']] };      // la même lettre quand on la sélectionne : l'orange du site
 const ZONE    = 0.3;                                       // les bandes restent dans le bas des lettres
 const ENCRE   = '#0D0D33';
 const CONTOUR = 0.03;
@@ -15,7 +15,7 @@ const mesure = document.createElement('canvas').getContext('2d');
 const calque = document.createElement('canvas');
 
 function peindre(lettre, px) {
-  const dpr = Math.min(devicePixelRatio || 1, DPR_MAX), p = px * dpr, l = lettre.dataset.l;
+  const dpr = Math.min(devicePixelRatio || 1, DPR_MAX), p = px * dpr, l = lettre.dataset.l, { fond, bandes } = lettre.prise ? PRISE : REPOS;
   mesure.font = police(p);
   const m = mesure.measureText(l), corps = mesure.measureText('E').actualBoundingBoxAscent;
   const marge = Math.ceil(p * MARGE), y = Math.ceil(m.actualBoundingBoxAscent) + marge;
@@ -34,13 +34,13 @@ function peindre(lettre, px) {
     g.strokeText(l, x, yy); g.fillText(l, x, yy);
   }
   const o = calque.getContext('2d'), clair = o.createLinearGradient(0, y - corps, 0, y);
-  clair.addColorStop(0, FOND[0]); clair.addColorStop(1, FOND[1]);
+  clair.addColorStop(0, fond[0]); clair.addColorStop(1, fond[1]);
   o.font = police(p); o.fillStyle = clair; o.fillText(l, marge, y);
   o.save();
   o.globalCompositeOperation = 'source-atop';
   o.beginPath(); o.rect(0, Math.round(y - corps * (l === '?' ? 0.24 : ZONE)), L, H); o.clip();
-  o.fillStyle = BANDES[0][1]; o.fillText(l, marge, y);
-  BANDES.forEach(([haut], i) => { o.fillStyle = BANDES[i + 1]?.[1] ?? clair; o.fillText(l, marge, y - p * haut); });
+  o.fillStyle = bandes[0][1]; o.fillText(l, marge, y);
+  bandes.forEach(([haut], i) => { o.fillStyle = bandes[i + 1]?.[1] ?? clair; o.fillText(l, marge, y - p * haut); });
   o.restore();
   g.drawImage(calque, 0, 0);
 }
@@ -62,6 +62,24 @@ const pret = (async () => {
   }
 })();
 
+// ----- Sélectionner un titre : son texte est transparent sous le dessin, alors c'est le dessin des lettres prises qui change de couleur -----
+document.addEventListener('selectionchange', () => {
+  const s = getSelection(), plage = s.rangeCount && !s.isCollapsed ? s.getRangeAt(0) : null;
+  for (const l of document.querySelectorAll('.lettre')) {
+    const t = l.firstChild, prise = !!plage && plage.comparePoint(t, 0) === 0 && plage.comparePoint(t, 1) === 0, px = l.closest('.relief')._px;
+    if (prise === !!l.prise || !px) continue;
+    l.prise = prise;
+    peindre(l, px);
+  }
+});
+// Copié, un titre donne son texte seul : avec sa mise en forme, il arriverait transparent dans un document
+document.addEventListener('copy', ev => {
+  const s = getSelection();
+  if (s.isCollapsed || ![...document.querySelectorAll('.lettre')].some(l => l.prise)) return;
+  ev.clipboardData.setData('text/plain', s.toString());
+  ev.preventDefault();
+});
+
 // Les lecteurs d'écran lisent le texte entier, pas les lettres. vivant : une lettre survolée rebondit.
 export function creerRelief(balise, texte, { classe = '', vivant = false, ...attributs } = {}) {
   const e = document.createElement(balise);
@@ -70,6 +88,7 @@ export function creerRelief(balise, texte, { classe = '', vivant = false, ...att
   for (const [cle, valeur] of Object.entries(attributs)) e.setAttribute(cle, valeur);
   let rang = [...texte].length;
   for (const mot of texte.toLocaleUpperCase('fr').split(' ')) {
+    if (e.firstChild) e.append(' ');                         // un vrai espace : la sélection et la copie gardent les mots séparés
     const m = document.createElement('span');
     m.className = 'mot'; m.setAttribute('aria-hidden', 'true');
     for (const l of mot) {
