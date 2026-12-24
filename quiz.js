@@ -295,9 +295,9 @@ function quitter(choisie, sens) {
     ...(choisie ? fermerBloc(choisie, { sens, duree: 0.38, delai: 0.12 }) : []),
   ].map(t => t.then()));
 }
-document.addEventListener('keydown', ev => {                       // 1, 2, 3 : répondre au clavier. Une touche gardée enfoncée ne répond qu'une fois
+document.addEventListener('keydown', ev => {                       // 1 à 4 : répondre au clavier. Une touche gardée enfoncée ne répond qu'une fois
   if (ev.repeat || enRetrait() || page.dataset.ecran !== 'question' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
-  racine.querySelectorAll('.choix > button')[+(/^(?:Digit|Numpad)([1-3])$/.exec(ev.code)?.[1] ?? 0) - 1]?.click();
+  racine.querySelectorAll('.choix > button')[+(/^(?:Digit|Numpad)([1-4])$/.exec(ev.code)?.[1] ?? 0) - 1]?.click();
 });
 
 // ----- L'arrivée : le classement défile du dernier au premier -----
@@ -542,10 +542,10 @@ function resultat(reponses, enchaine = false) {
   }
   function ouvrir(a) { e.axe = a; majFace(); }
 
-  // 3) Le saviez-vous : une phrase en grand
+  // 3) Le savais-tu : une phrase en grand
   const phrase = h('p', { class: 'fait', 'aria-live': 'polite' });
   const autre = h('button', { class: 'btn btn--primary', type: 'button', onclick: () => montrerFait(rangFait + 1) }, 'Un autre fait', fleche());
-  const titreSaviez = h('h2', { text: 'Le saviez-vous ?' }), visiere = h('div', { class: 'visiere' }, titreSaviez, phrase, autre);
+  const titreSaviez = h('h2', { text: 'Le savais-tu ?' }), visiere = h('div', { class: 'visiere' }, titreSaviez, phrase, autre);
   const saviez = h('section', { class: 'saviez' }, visiere);
   let rangFait = 0, faits = [];
   function montrerFait(i) {

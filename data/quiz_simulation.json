@@ -1,8 +1,8 @@
 {
  "date": "2026-12-24",
- "parcours": 24736,
- "hypothese": "chaque réponse a la même probabilité",
- "part_max_pct": 9.9,
+ "parcours": 49472,
+ "hypothese": "chaque réponse a la même probabilité, « Peu importe » compris",
+ "part_max_pct": 11.6,
  "pays_le_plus_frequent": "Grèce",
  "pays_gagnants": 35,
  "pays_top3": 38,

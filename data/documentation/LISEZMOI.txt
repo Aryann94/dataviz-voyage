@@ -1,7 +1,7 @@
-PÉRIPLE : DONNÉES À TÉLÉCHARGER
+PERIPLE : DONNÉES À TÉLÉCHARGER
 Mis à jour le 23 décembre 2026
 
-Ces fichiers sont ceux qui font fonctionner le site Périple, un projet étudiant non commercial
+Ces fichiers sont ceux qui font fonctionner le site Periple, un projet étudiant non commercial
 sur le voyage : un quiz, une carte des passeports et un budget de voyage.
 
 

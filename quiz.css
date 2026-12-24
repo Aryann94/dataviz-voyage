@@ -270,7 +270,7 @@
 .radar.attend .radar-axe { opacity: 0; }
 .radar.arrive .radar-axe { transition: opacity .5s ease .7s; }
 
-/* Le saviez-vous : la visière du casque. Elle s'ouvre à tout l'écran, comme sur l'accueil */
+/* Le savais-tu : la visière du casque. Elle s'ouvre à tout l'écran, comme sur l'accueil */
 @property --ouvert { syntax: '<number>'; inherits: true; initial-value: 0; }
 @property --ferme { syntax: '<number>'; inherits: true; initial-value: 0; }
 @property --passe { syntax: '<number>'; inherits: true; initial-value: 0; }

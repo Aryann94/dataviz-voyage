@@ -8,7 +8,9 @@ Contrôles bloquants :
   - une réponse peut évoquer une situation (un plat de rue, le bruit des vagues), mais ne promet
     aucun résultat que les données ne mesurent pas (langue, faune, sable, gastronomie…) ;
   - 15 angles différents, sans phrase sous les choix, et aucun texte répété ;
-  - chaque effet d'une réponse a sa raison, écrite en une phrase et affichée sur le résultat ;
+  - chaque effet d'une réponse a sa raison, écrite en une phrase ;
+  - une réponse sans effet (« Peu importe ») n'est permise qu'une fois par question, et seulement
+    si toute la question porte sur un seul critère : ailleurs, elle ferait perdre une vraie envie ;
   - les textes du quiz respectent le style d'écriture du site (mots et tournures interdits) ;
   - au plus 3 questions par critère principal, et au plus 2 duels villes contre nature ;
   - tous les parcours possibles, chaque réponse ayant la même probabilité : aucun pays ne gagne
@@ -16,7 +18,7 @@ Contrôles bloquants :
     questions de suite n'ont jamais le même critère principal ;
   - le moteur JavaScript du site (quiz-moteur.js, lancé avec Node) donne exactement les mêmes
     résultats que ce calcul Python, sur tous les parcours ;
-  - les phrases « Le saviez-vous ? » annoncent le bon rang et les bonnes égalités.
+  - les phrases « Le savais-tu ? » annoncent le bon rang et les bonnes égalités.
 
 Lancement depuis la racine :
     py scripts/test_quiz.py
@@ -86,15 +88,17 @@ def controler_questions(banque):
         par_principal[q["principal"]].append(q["id"])
         if q["principal"] not in CRITERES:
             erreurs.append(f"{q['id']} : critère principal inconnu")
-        if not 2 <= len(q["options"]) <= 3:
-            erreurs.append(f"{q['id']} : 2 ou 3 réponses attendues")
+        neutres = [o for o in q["options"] if not o["effets"]]
+        if not 2 <= len(q["options"]) - len(neutres) <= 3:
+            erreurs.append(f"{q['id']} : 2 ou 3 réponses attendues, sans compter « Peu importe »")
+        if len(neutres) > 1 or (neutres and len({e["critere"] for o in q["options"] for e in o["effets"]}) > 1):
+            erreurs.append(f"{q['id']} : une seule réponse sans effet, dans une question qui porte sur un seul critère")
         poids_question, tetes = defaultdict(float), set()
         for o in q["options"]:
             textes.append(o["titre"])
             if "detail" in o:
                 erreurs.append(f"{q['id']} : pas de phrase sous les choix")
             if not o["effets"]:
-                erreurs.append(f"{q['id']} : réponse sans effet")
                 continue
             for e in o["effets"]:
                 if e["critere"] not in CRITERES or not 0 <= e["valeur"] <= 100 or e["poids"] <= 0:
@@ -282,7 +286,7 @@ def main():
 
     SORTIE.write_text(json.dumps({
         "date": datetime.date.today().isoformat(), "parcours": parcours,
-        "hypothese": "chaque réponse a la même probabilité",
+        "hypothese": "chaque réponse a la même probabilité, « Peu importe » compris",
         "part_max_pct": round(100 * tri[0][1], 1), "pays_le_plus_frequent": noms[tri[0][0]],
         "pays_gagnants": len(gagne), "pays_top3": len(pays) - len(jamais_top3),
         "jamais_top3": [noms[i] for i in jamais_top3],

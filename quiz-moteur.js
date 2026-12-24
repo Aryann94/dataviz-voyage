@@ -112,7 +112,7 @@ export function lireParcours(texte, questions, pays, nombre) {
   return reponses;
 }
 
-// ===== « Le saviez-vous ? » : phrases construites depuis les rangs, égalités comprises =====
+// ===== « Le savais-tu ? » : phrases construites depuis les rangs, égalités comprises =====
 const MESURES = [
   { cle: 'niveau_prix', haut: 'le plus cher', bas: 'le moins cher', hautN: 'les plus chers', basN: 'les moins chers' },
   { cle: 'unesco_total', haut: 'le plus riche en sites du patrimoine mondial', bas: null, hautN: 'les plus riches en sites du patrimoine mondial' },
