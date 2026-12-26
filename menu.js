@@ -34,7 +34,7 @@ const Menu = (() => {
       let d = Infinity;
       for (const g of gouttes) {
         const qx = Math.abs(x - g.x) - g.l / 2 + r, qy = y - h + r;
-        const e = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
+        const ux = Math.max(qx, 0), uy = Math.max(qy, 0), e = Math.sqrt(ux * ux + uy * uy) + Math.min(Math.max(qx, qy), 0) - r;
         const pont = colle > 0.01 ? Math.max(colle - Math.abs(d - e), 0) : 0;
         d = Math.min(d, e) - (pont && pont * pont / (4 * colle));
       }
@@ -42,6 +42,7 @@ const Menu = (() => {
     };
     return x => {
       if (distance(x, 0) >= 0) return 0;
+      if (distance(x, h - 0.002) < 0) return h;    // le plat de la barre : presque tous les points, sans rien chercher
       let a = 0, b = h;                            // jamais plus haut que les gouttes : le pont creuse, il ne bombe pas
       for (let i = 0; i < 12; i++) { const y = (a + b) / 2; if (distance(x, y) < 0) a = y; else b = y; }
       return a;
@@ -67,6 +68,8 @@ const Menu = (() => {
     return liste;
   }
   const trace = (liste, bas) => liste.map(p => `M${p.map(([x, h]) => `${x.toFixed(2)} ${(-h).toFixed(2)}`).join('L')}L${[...p].reverse().map(([x, h]) => `${x.toFixed(2)} ${(h + bas).toFixed(2)}`).join('L')}Z`).join('');
+  const alleger = p => p.filter(([, h], i) => !i || i === p.length - 1 || p[i - 1][1] !== h || p[i + 1][1] !== h);      // sur un plat, les deux bouts suffisent
+  let forme = '';                                  // la forme déjà tracée : quand seule la page en cours change, la barre ne bouge pas
 
   function dessiner() {
     const v = m.v, repos = part.map(p => entre(POINT, POINT_ACTIF, p.v)), l = repos.map((r, i) => entre(r, largeurs[i], v));
@@ -81,8 +84,12 @@ const Menu = (() => {
       return { x: (g + d) / 2, l: d - g };
     });
     const colle = 4 * LIEN * marche(0.05, 0.4, v) * (1 - marche(0.72, 1, v));
-    const liste = morceaux(profil(gouttes, h, r, colle), -total / 2 - dehors - 1, total / 2 + dehors + 1);
-    bord.setAttribute('d', trace(liste, 8 * v)); tranche.setAttribute('d', trace(liste, 4 * v)); claire.setAttribute('d', trace(liste, 2 * v)); dessus.setAttribute('d', trace(liste, 0));
+    const cle = `${v.toFixed(4)} ${l.map(w => w.toFixed(2)).join(' ')}`;
+    if (cle !== forme) {
+      forme = cle;
+      const liste = morceaux(profil(gouttes, h, r, colle), -total / 2 - dehors - 1, total / 2 + dehors + 1).map(alleger);
+      bord.setAttribute('d', trace(liste, 8 * v)); tranche.setAttribute('d', trace(liste, 4 * v)); claire.setAttribute('d', trace(liste, 2 * v)); dessus.setAttribute('d', trace(liste, 0));
+    }
     const somme = part.reduce((s, p) => s + p.v, 0) || 1, moyenne = t => t.reduce((s, y, i) => s + y * part[i].v, 0) / somme;
     const w = moyenne(l), ha = entre(5, 18, v);
     for (const [k, y] of Object.entries({ x: moyenne(centres) - w / 2, y: -ha, width: w, height: 2 * ha, rx: Math.min(ha, entre(ha, 5, marche(0.55, 1, v))) })) actif.setAttribute(k, Math.max(k === 'x' || k === 'y' ? -1e4 : 0, y).toFixed(2));

@@ -69,14 +69,14 @@
       ]
     },
     {
-      "id": "souvenir", "angle": "souvenir", "principal": "culture", "theme": "Le souvenir", "question": "Quel souvenir rapportes-tu ?", "type": "choix",
+      "id": "souvenir", "angle": "récit", "principal": "culture", "theme": "Le récit", "question": "De retour chez toi, tu racontes quoi en premier ?", "type": "choix",
       "options": [
-        {"titre": "Un livre sur l'histoire du pays", "effets": [
-          {"critere": "culture", "valeur": 90, "poids": 0.8, "raison": "Tu t'intéresses à l'histoire du pays."}]},
-        {"titre": "Un coquillage", "effets": [
-          {"critere": "mer", "valeur": 80, "poids": 0.6, "raison": "Tu as passé du temps au bord de la mer."}]},
-        {"titre": "Un caillou trouvé en randonnée", "effets": [
-          {"critere": "nature", "valeur": 85, "poids": 0.7, "raison": "Tu l'as ramassé en marchant dans la nature."}]}
+        {"titre": "Les monuments que tu as vus", "effets": [
+          {"critere": "culture", "valeur": 90, "poids": 0.8, "raison": "Tu racontes d'abord les monuments."}]},
+        {"titre": "Tes journées à la plage", "effets": [
+          {"critere": "mer", "valeur": 80, "poids": 0.6, "raison": "Tu racontes d'abord la plage."}]},
+        {"titre": "Tes balades dans la nature", "effets": [
+          {"critere": "nature", "valeur": 85, "poids": 0.7, "raison": "Tu racontes d'abord la nature."}]}
       ]
     },
     {

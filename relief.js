@@ -4,6 +4,7 @@
 const REPOS   = { fond: ['#FFFFFF', '#FDF1D7'], bandes: [[0.03, '#A39A8C'], [0.06, '#CFC6B5']] };      // le dégradé de haut en bas, puis les bandes : [hauteur, couleur], en parts de la taille du texte
 const PRISE   = { fond: ['#FBE1C3', '#F2BB95'], bandes: [[0.03, '#9A6848'], [0.06, '#CB946F']] };      // la même lettre quand on la sélectionne : l'orange du site
 const ZONE    = 0.3;                                       // les bandes restent dans le bas des lettres
+export const COTES = [-0.6, 0, 0.6];                      // la lettre claire est aussi décalée sur les côtés : sans cela, les bandes remontent le long des bords penchés (A, V)
 const ENCRE   = '#0D0D33';
 const CONTOUR = 0.03;
 const OMBRE   = [-0.035, 0.07];                            // extrusion : vers la gauche et vers le bas
@@ -16,6 +17,7 @@ const LOGO = { trace: new Path2D('M7 11L27.5 7.5C5 13.5289 3 15.5553 3 29L6.6067
 const police = px => `400 ${px}px Evori`;
 const mesure = document.createElement('canvas').getContext('2d');
 const calque = document.createElement('canvas');
+const PAPIER = { willReadFrequently: true };             // peint par le processeur : à la toute première visite, la carte graphique s'arrêtait 0,5 s pour apprendre à dessiner ces lettres
 
 function peindre(lettre, px) {
   const dpr = Math.min(devicePixelRatio || 1, DPR_MAX), p = px * dpr, l = lettre.dataset.l, { fond, bandes } = lettre.prise ? PRISE : REPOS;
@@ -24,7 +26,7 @@ function peindre(lettre, px) {
   const m = logo ? { width: LOGO.large * ech + p * CONTOUR, actualBoundingBoxAscent: corps, actualBoundingBoxDescent: 0, fontBoundingBoxAscent: t.fontBoundingBoxAscent, fontBoundingBoxDescent: t.fontBoundingBoxDescent } : t;
   if (logo) Object.assign(lettre.style, { width: `${m.width / p}em` });
   const marge = Math.ceil(p * MARGE), y = Math.ceil(m.actualBoundingBoxAscent) + marge;
-  const cv = lettre.querySelector('canvas'), g = cv.getContext('2d');
+  const cv = lettre.querySelector('canvas'), g = cv.getContext('2d', PAPIER);
   // Écrire la lettre, ou poser le logo à sa place. Le tracé est mis à sa taille d'abord : agrandir le canvas agrandirait aussi le dégradé
   const pose = (x, yy) => { const t = new Path2D(); t.addPath(LOGO.trace, new DOMMatrix([ech, 0, 0, ech, x - LOGO.gauche * ech, yy - LOGO.bas * ech])); return t; };
   const plein = (c, x, yy) => {
@@ -49,14 +51,14 @@ function peindre(lettre, px) {
     const x = marge + p * OMBRE[0] * k / pas, yy = y + p * OMBRE[1] * k / pas;
     contour(g, x, yy); plein(g, x, yy);
   }
-  const o = calque.getContext('2d'), clair = o.createLinearGradient(0, y - corps, 0, y);
+  const o = calque.getContext('2d', PAPIER), clair = o.createLinearGradient(0, y - corps, 0, y);
   clair.addColorStop(0, fond[0]); clair.addColorStop(1, fond[1]);
   o.font = police(p); o.fillStyle = clair; plein(o, marge, y);
   o.save();
   o.globalCompositeOperation = 'source-atop';
   o.beginPath(); o.rect(0, Math.round(y - corps * (l === '?' ? 0.24 : ZONE)), L, H); o.clip();
   o.fillStyle = bandes[0][1]; plein(o, marge, y);
-  bandes.forEach(([haut], i) => { o.fillStyle = bandes[i + 1]?.[1] ?? clair; plein(o, marge, y - p * haut); });
+  bandes.forEach(([haut], i) => { o.fillStyle = bandes[i + 1]?.[1] ?? clair; for (const c of COTES) plein(o, marge + p * haut * c * (l === 'Q' ? 0.3 : 1), y - p * haut); });
   o.restore();
   g.drawImage(calque, 0, 0);
 }
@@ -67,6 +69,16 @@ function peindreTitre(titre) {
   if (Math.abs(px - (titre._px || 0)) < 0.5) return;       // déjà peint à cette taille
   titre._px = px;
   titre.querySelectorAll('.lettre').forEach(l => peindre(l, px));
+}
+// Les titres d'une page encore cachée, une lettre à la fois. Un titre dont la taille dépend de sa boîte sera repeint à l'ouverture
+export async function peindreDAvance(page, souffler) {
+  await pret;
+  for (const titre of page.querySelectorAll('.relief')) {
+    const px = parseFloat(getComputedStyle(titre).fontSize);
+    if (!prete || titre._px || !(px > 0)) continue;
+    for (const l of titre.querySelectorAll('.lettre')) { await souffler(); if (titre._px) break; peindre(l, px); }
+    titre._px ||= px;
+  }
 }
 const suivi = new ResizeObserver(liste => liste.forEach(({ target }) => peindreTitre(target)));
 // La feuille de style qui déclare la police peut arriver après ce script : on attend que la police soit vraiment là

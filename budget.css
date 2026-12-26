@@ -3,6 +3,7 @@
 .budget { --ticket: 328px; --pale: #8F8778; position: relative; font-variant-numeric: tabular-nums; }      /* --pale : les € éteints, à 3,6 de contraste sur blanc */
 .budget { --titre: min(4vw, 9svh, 5.5rem); }
 .budget h1.relief { font-size: var(--titre); }
+.mur .mur-calque[hidden] { display: none; }
 .budget-dit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .budget-panne { padding: var(--s-32) 0; }
 .en-panne-budget :is(.machine, .ticket-zone, .comparer) { display: none; }
@@ -155,6 +156,7 @@
   .comparer { position: absolute; left: var(--gauche); right: 0; top: var(--fente); bottom: 0; }
   .mur, .mur canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .mur canvas.vise { cursor: pointer; }
+  .mur .mur-calque { pointer-events: none; }
   .comparer-texte { position: absolute; z-index: 1; left: 10px; bottom: var(--bas); max-width: 31rem; pointer-events: none; }
   :is(.page-budget .comparer h2, .comparer-aide span, .comparer-postes) { pointer-events: auto; }      /* autour du texte, la souris passe au mur. Dessus, elle le sélectionne */
   .page-budget .comparer h2 { width: max-content; max-width: 19em; font-size: clamp(1.625rem, 1.6vw, 2.5rem); }

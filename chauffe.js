@@ -13,7 +13,8 @@ export async function laisserFinir(gl) {
 export async function premierDessin(rendu, scene, dessiner, souffler) {
   const objets = [], choisis = new Map(), programme = o => rendu.properties.get([o.material].flat()[0]).currentProgram;
   scene.traverse(o => { if (o.isMesh) { objets.push(o); if (!choisis.has(programme(o))) choisis.set(programme(o), o); } });
-  for (const p of choisis.keys()) { p?.getUniforms(); p?.getAttributes(); }      // les questions de three.js, posées tant qu'elle n'a rien à faire
+  await laisserFinir(rendu.getContext());      // les questions de three.js, posées quand elle n'a plus rien à faire : la réponse est immédiate
+  for (const p of choisis.keys()) { p?.getUniforms(); p?.getAttributes(); await souffler?.(); }
   const etats = objets.map(o => [o.visible, o.layers.mask]);
   objets.forEach(o => o.layers.set(1));                    // la caméra ne voit que la couche 0
   for (const o of choisis.values()) {

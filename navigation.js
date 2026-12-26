@@ -15,9 +15,9 @@ const Pages = (() => {
   const ELAN   = 0.12;                  // la nouvelle page arrive 12 % trop grande, puis se pose
   const SOUFFLE = 0.15;                 // le fichier whoosh commence par un blanc : on le saute pour que son pic tombe sur le geste
   const ATTENTE_MAX = 4000;             // ms : au-delà, on ouvre même si la page n'a pas fini de se préparer
-  // Les autres pages se préparent pendant qu'on regarde celle-ci. En ms : le calme qu'il faut après un geste, après l'ouverture d'une page et devant l'entrée ;
-  // ce qu'on accepte d'attendre, en tout, que les gestes s'arrêtent ; le calcul d'affilée, en douce puis quand on attend la page.
-  const AVANCE = { geste: 500, page: 2500, entree: 1500, patience: 6000, douce: 8, pressee: 12 };
+  // Les autres pages se préparent pendant qu'on regarde celle-ci. En ms : le calme qu'il faut après un geste, après un défilement, après l'ouverture d'une page et devant l'entrée ;
+  // ce qu'on accepte d'attendre, en tout, que la souris s'arrête ; le calcul d'affilée, en douce puis quand on attend la page.
+  const AVANCE = { geste: 500, defile: 250, page: 2500, entree: 1500, patience: 6000, douce: 8, pressee: 12 };
   const AVEC_PAYS = ['passeports.html', 'budget.html'];      // les pages qui savent s'ouvrir sur un pays (?pays=JPN)
 
   const racine = document.documentElement;
@@ -37,9 +37,12 @@ const Pages = (() => {
   history.scrollRestoration = 'manual';
 
   // ----- Le pays du quiz : Passeports et Budget s'ouvrent dessus. Ensuite, la page garde ce qu'on y a choisi, jusqu'au prochain résultat -----
-  // Gardé le temps de la visite : un F5 ne l'oublie pas, un nouvel onglet repart de zéro.
+  // Gardé le temps de la visite. À la visite suivante, c'est le dernier quiz terminé dans ce navigateur (« quiz-fait », écrit par quiz.js)
   let designe = null;                   // { iso3, reponses, reste : les pages qui ne l'ont pas encore reçu }
-  try { designe = JSON.parse(sessionStorage.getItem('pays-du-quiz')); } catch (e) {}
+  try {
+    const fait = JSON.parse(localStorage.getItem('quiz-fait'));
+    designe = JSON.parse(sessionStorage.getItem('pays-du-quiz')) ?? (fait && { ...fait, reste: AVEC_PAYS });
+  } catch (e) {}
   const retenir = () => { try { sessionStorage.setItem('pays-du-quiz', JSON.stringify(designe)); } catch (e) {} };      // navigation privée : rien n'est retenu
   // Appelé par quiz.js à chaque résultat. Revoir le même ne défait pas ce qu'on a choisi depuis
   function designer(iso3, reponses) {
@@ -99,13 +102,15 @@ const Pages = (() => {
   // Le hublot : un ovale arrondi qui part du lien (k = 0) et devient l'écran entier (k = 1).
   // sens : il penche à droite ou à gauche ; zoom : agrandissement de l'élément découpé, à compenser
   const POINTS = 72;
-  function hublot(k, [ox, oy], sens, { zoom = 1, marge = 0, dx = 0, dy = 0, haut = 0 } = {}) {      // haut : ce qui est défilé, quand on découpe la page entière
+  function forme(k, [ox, oy], sens, { marge = 0, dx = 0, dy = 0 } = {}) {      // centre, demi-côtés, angle, arrondi
     const W = innerWidth, H = innerHeight;
     const n = 2.8 + 24 * k ** 5, plein = 2 ** (1 / n);           // n : arrondi (2 = ellipse, très grand = rectangle)
     const l = W / 2 * k ** 1.2 * plein + marge, h = H / 2 * k ** 0.85 * plein + marge;   // d'abord plus haut que large
     const x = ox + (W / 2 - ox) * k + dx, y = oy + (H / 2 - oy) * k + dy;
-    const a = BASCULE * Math.sin(Math.PI * k) * sens, ca = Math.cos(a), sa = Math.sin(a);
-    const pts = [];
+    return [x, y, l, h, BASCULE * Math.sin(Math.PI * k) * sens, n];
+  }
+  function hublot(k, origine, sens, { zoom = 1, haut = 0, ...bord } = {}) {      // haut : ce qui est défilé, quand on découpe la page entière
+    const W = innerWidth, H = innerHeight, [x, y, l, h, a, n] = forme(k, origine, sens, bord), ca = Math.cos(a), sa = Math.sin(a), pts = [];
     for (let i = 0; i < POINTS; i++) {
       const o = (i + 0.5) / POINTS * 2 * Math.PI, c = Math.cos(o), s = Math.sin(o);
       const u = Math.sign(c) * Math.abs(c) ** (2 / n) * l, v = Math.sign(s) * Math.abs(s) ** (2 / n) * h;
@@ -113,6 +118,28 @@ const Pages = (() => {
       pts.push(`${(W / 2 + (X - W / 2) / zoom).toFixed(1)}px ${(haut + H / 2 + (Y - H / 2) / zoom).toFixed(1)}px`);
     }
     return `polygon(${pts.join(',')})`;
+  }
+  // Les bords, le voile et les traits : un seul dessin (hublot.js). Tant qu'il n'est pas là, ou si la carte graphique le perd, les calques font le même travail
+  let decor = null;
+  const rvb = c => { const g = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); g.fillStyle = c; g.fillRect(0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3).map(v => v / 255); };
+  if (!calme) import('./hublot.js').then(({ creerHublot }) => {
+    const ton = n => rvb(getComputedStyle(racine).getPropertyValue(n));
+    decor = creerHublot({ couleurs: [ton('--ink'), ton('--sand')], voile: [...rvb('rgb(143, 134, 118)'), 0.55], trait: ton('--cream'), traits: traits.map(({ e }) => parseFloat(e.style.left) / 100), perdu: () => { decor = null; } });
+    if (decor) document.body.append(decor.canvas);
+  }).catch(() => {});
+  function habiller(k, origine, sens, plein = false) {      // plein : avec le voile et les traits, sur la page quittée
+    const epais = Math.min(1, k * 6), bords = relief.map(([, marge, dx, dy]) => ({ marge: marge * epais, dx: dx * epais * sens, dy: dy * epais }));
+    const opacite = plein ? Math.min(1, k * 3) : 0, haut = ({ vitesse, depart }) => 115 - 230 * vitesse * k - 60 * depart;      // en centièmes de l'écran
+    if (decor) return decor.dessiner(bords.map(b => forme(k, origine, sens, b)), opacite, plein ? traits.map(t => haut(t) * innerHeight / 100) : []);
+    relief.forEach(([el], i) => { el.style.clipPath = hublot(k, origine, sens, bords[i]); });
+    if (!plein) return;
+    voile.style.opacity = opacite;
+    traits.forEach(t => { t.e.style.transform = `translateY(${haut(t).toFixed(1)}vh)`; });
+  }
+  function deshabiller() {
+    decor?.cacher();
+    voile.style.opacity = 0;
+    relief.forEach(([el]) => { el.style.clipPath = ''; });
   }
   // Rythme : départ immédiat, pic de vitesse au premier tiers (avec le souffle), puis longue pose. Courbe de Bézier (0.5, 0, 0.1, 1)
   function rythme(t) {
@@ -125,19 +152,24 @@ const Pages = (() => {
   // ----- D'avance -----
   // La première ouverture d'une page demande de tout lire, de tout calculer et de tout dessiner une première fois : 1 à 5 secondes.
   // Ce travail est fait avant qu'on la demande, par petits bouts, quand rien ne bouge. Au clic, elle est prête.
-  let attendue = null;                  // la page dont le lien est survolé ou cliqué : elle passe devant, sans ménagement
+  let attendue = null;                  // la page dont le lien est survolé ou cliqué : elle passe devant. Une fois cliquée, sans ménagement
   let libre = 0, seuil = 0, patience = AVANCE.patience;      // libre : l'heure à partir de laquelle on ne gêne plus. seuil : la même, devant l'entrée de l'accueil
   const retarder = ms => { libre = Math.max(libre, performance.now() + ms); };
+  let jeu = 0;                          // une animation joue jusqu'à cette heure : on ne prépare rien, même à bout de patience
+  const animer = ms => { jeu = Math.max(jeu, performance.now() + ms); };
   const geste = () => { retarder(AVANCE.geste); if (seuil) seuil = 1; };      // devant l'entrée, un geste ne retarde rien : il dit que quelqu'un est là
   for (const t of ['pointermove', 'pointerdown', 'wheel', 'touchmove', 'scroll', 'keydown']) addEventListener(t, geste, { passive: true, capture: true });
+  let glisse = 0;                       // la page défile jusque-là : on n'y touche jamais, même à bout de patience. Un calcul de trop s'y voit tout de suite
+  for (const t of ['wheel', 'touchmove', 'scroll']) addEventListener(t, () => { glisse = performance.now() + AVANCE.defile; }, { passive: true, capture: true });
+  const cliquee = nom => occupe && nom === attendue;
   const entree = () => document.querySelector('.pl-gate.is-open');      // l'accueil attend qu'on entre : seuls les nuages bougent, c'est le meilleur moment, une fois les boutons arrivés
   const enScene = () => occupe || document.hidden || 'attendre' in actuelle.dataset || (racine.classList.contains('is-arriving') && !entree());      // une page s'ouvre, l'astronaute tombe
   async function creux(nom) {
-    while (nom !== attendue && pages.get(nom) !== actuelle) {
-      if (entree()) { if (performance.now() > (seuil ||= performance.now() + AVANCE.entree)) return; }
-      else if (enScene()) retarder(AVANCE.page);
-      else if (performance.now() > libre || patience <= 0) return;
-      else patience -= 50;
+    while (!cliquee(nom) && pages.get(nom) !== actuelle) {
+      const t = performance.now();
+      if (entree()) { if (t > (seuil ||= t + AVANCE.entree)) return; }
+      else if (enScene()) animer(AVANCE.page);
+      else if (t > glisse && t > jeu) { if (nom === attendue || t > libre || patience <= 0) return; patience -= 50; }
       await pause(50);
     }
   }
@@ -147,7 +179,7 @@ const Pages = (() => {
     const nom = [...pages].find(([, p]) => p === page)?.[0];
     let debut = performance.now();
     return async force => {
-      const presse = nom === attendue || page === actuelle;
+      const presse = cliquee(nom) || page === actuelle;
       if (performance.now() - debut < (presse ? AVANCE.pressee : force ? 0 : AVANCE.douce)) return;
       if (presse) await (window.scheduler?.yield?.() ?? pause(0));
       else { await creux(nom); await new Promise(r => requestAnimationFrame(() => setTimeout(r))); }      // juste après une image : la suivante a le temps d'arriver
@@ -162,7 +194,7 @@ const Pages = (() => {
     const autres = PAGES.filter(n => n !== 'index.html' && !pages.has(n));
     autres.forEach(n => apporter(n).catch(() => {}));
     for (const nom of autres) {
-      try { await creux(nom); await prete(await monter(nom)); } catch (e) {}      // réseau coupé : elle se préparera au clic
+      try { await creux(nom); const page = await prete(await monter(nom)); await (await import('./relief.js')).peindreDAvance(page, souffleur(page)); } catch (e) {}      // réseau coupé : elle se préparera au clic
     }
   }
 
@@ -305,12 +337,10 @@ const Pages = (() => {
         window.Sound?.voile(1);
         const e = { t: 0 };
         await new Promise(fin => gsap.to(e, { t: 1, duration: DUREE, ease: 'none', onComplete: fin, onUpdate: () => {
-          const k = rythme(e.t), zoom = 1 + ELAN * (1 - k), epais = Math.min(1, k * 6);
+          const k = rythme(e.t), zoom = 1 + ELAN * (1 - k);
           page.style.transform = `scale(${zoom})`;
           page.style.clipPath = hublot(k, origine, sens, { zoom });
-          relief.forEach(([el, marge, dx, dy]) => { el.style.clipPath = hublot(k, origine, sens, { marge: marge * epais, dx: dx * epais * sens, dy: dy * epais }); });
-          voile.style.opacity = Math.min(1, k * 3);
-          traits.forEach(({ e: el, vitesse, depart }) => { el.style.transform = `translateY(${(115 - 230 * vitesse * k - 60 * depart).toFixed(1)}vh)`; });
+          habiller(k, origine, sens, true);
           avant.style.transform = `scale(${1 + RECUL * k})`;
           if (e.t > 0.45) window.Sound?.voile(0);      // la musique revient pendant que la page se pose
         } }));
@@ -335,8 +365,7 @@ const Pages = (() => {
       return;
     }
     window.Sound?.voile(0);
-    voile.style.opacity = 0;
-    relief.forEach(([el]) => { el.style.clipPath = ''; });
+    deshabiller();
     occupe = false;
     attendue = null;
     if (cle(location.href) !== nom) aller(location.href, { historique: false, retour: true });   // « précédent » pendant la transition
@@ -358,12 +387,12 @@ const Pages = (() => {
     chargeur.classList.add('pret');
     for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
     await new Promise(fin => gsap.to(e, { t: 1, duration: DUREE, ease: 'none', onComplete: fin, onUpdate: () => {
-      const k = rythme(e.t), epais = Math.min(1, k * 6);
+      const k = rythme(e.t);
       page.style.clipPath = hublot(k, centre, 1, { haut: -page.getBoundingClientRect().top });
-      relief.forEach(([el, marge, dx, dy]) => { el.style.clipPath = hublot(k, centre, 1, { marge: marge * epais, dx: dx * epais, dy: dy * epais }); });
+      habiller(k, centre, 1);
     } }));
     page.style.position = page.style.zIndex = page.style.clipPath = '';
-    relief.forEach(([el]) => { el.style.clipPath = ''; });
+    deshabiller();
     chargeur.remove();
     occupe = false;
   }
@@ -408,6 +437,6 @@ const Pages = (() => {
   if (new URLSearchParams(location.search).has('fps')) import('./fps.js');      // le compteur d'images, pour vérifier qu'une page ne bloque pas
   ouvrir();
   devancer();
-  return { aller, auDebut, designer, souffleur, get occupe() { return occupe; } };
+  return { aller, auDebut, designer, souffleur, animer, get occupe() { return occupe; } };
 })();
 window.Pages = Pages;

@@ -2,7 +2,7 @@
 
 Site : https://aryann94.github.io/Periple/
 
-Projet de dataviz sur le voyage, fait par Aryan pour le cours Web Graphique (M1, 2026-2027).
+Projet de dataviz sur le voyage, fait par Aryan Inc pour le cours Web Graphique (M1, 2026-2027).
 
 ## Les pages
 

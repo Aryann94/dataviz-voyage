@@ -128,11 +128,10 @@
 /* Questions sans photo : de grandes touches qui se remplissent d'encre */
 .choix--touches { height: min(100%, clamp(12rem, 32svh, 22rem)); }
 .touche-choix { position: relative; overflow: hidden; background: var(--key); border: var(--stroke) solid var(--key-edge); border-radius: var(--r-l); box-shadow: var(--relief-big); transition: translate var(--d-fast) ease; }
-.touche-choix .choix-texte { position: absolute; inset: 0; justify-content: center; padding: var(--s-16) var(--s-32) var(--s-32); font-size: calc(1.25 * var(--t-xl)); transition: color var(--d-fast) ease .06s; }
+.touche-choix .choix-texte { position: absolute; inset: 0; justify-content: center; padding: var(--s-16) var(--s-32) var(--s-32); font-size: calc(1.25 * var(--t-xl)); }
 .touche-choix strong { text-align: center; font-weight: 800; line-height: var(--lh-titre); letter-spacing: var(--ls-titre); }
-.touche-encre { position: absolute; inset: 0 0 16px; background: var(--ink); clip-path: circle(0 at var(--x, 50%) var(--y, 50%)); transition: clip-path .6s var(--ease); }
-.choix:not(.souris-immobile) .touche-choix:hover .touche-encre, .touche-choix:is(:focus-visible, .choisi) .touche-encre { clip-path: circle(150% at var(--x, 50%) var(--y, 50%)); }
-.choix:not(.souris-immobile) .touche-choix:hover .choix-texte, .touche-choix:is(:focus-visible, .choisi) .choix-texte { color: var(--cream); }
+.touche-encre { position: absolute; z-index: 1; inset: 0 0 16px; background: var(--ink); clip-path: circle(0); }      /* le cercle vient de quiz-encre.js */
+.touche-encre .choix-texte { bottom: -16px; color: var(--cream); }
 .touche-choix:is(:active, .choisi) { translate: 0 8px; }
 
 
@@ -278,6 +277,10 @@
 .fait { max-width: 22ch; font: 800 var(--t-fait)/var(--lh-geant) var(--font-text); letter-spacing: var(--ls-geant); text-wrap: balance; }
 .mot-seul { display: inline-block; }
 
+/* Le résultat s'ouvre : ce qui est plus bas attend que le nom du pays soit posé (quiz.js) */
+.suite-attend :is(.face, .saviez, .etsi, .fin) { display: none; }
+.pied-attend .pied { visibility: hidden; }
+
 /* Et si : la console et le classement */
 .etsi { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-48) var(--s-96); align-items: start; padding: var(--section) var(--gutter); scroll-margin-top: calc(-1 * var(--section) + var(--menu-h)); }
 .etsi-tete { grid-column: 1 / -1; display: grid; gap: var(--pres); }
@@ -304,6 +307,9 @@
 .tris button:hover { background: var(--sand-light); }
 .tris button[aria-pressed="true"] { padding-bottom: 3px; background: var(--dawn); box-shadow: var(--relief-low); }
 .rangs { width: 100%; }
+.rangs.se-plie { overflow: clip; }
+html.liste-bouge { overflow-anchor: none; }      /* le navigateur ne rattrape pas la hauteur une deuxième fois */
+.rangs .voyage { position: relative; z-index: 1; }
 .rangs button { display: grid; grid-template-columns: 1.6em minmax(0, 10.5em) minmax(0, 1fr) 3.4em; align-items: center; gap: var(--s-16); width: 100%; min-height: 48px; padding: 0 var(--s-8); border: 0; border-radius: var(--r-s); background: none; color: inherit; font-size: inherit; text-align: left; cursor: pointer; transition: background var(--d-fast); }
 .rangs button:hover { background: var(--key); }
 .rangs button[aria-current="true"] { font-weight: 800; background: var(--sand-light); }

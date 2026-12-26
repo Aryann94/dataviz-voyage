@@ -4,6 +4,7 @@
 // Sans WebGL 2 ou en mouvement réduit, creerCourant rend null et la page garde ses images en CSS, dessinées pareil.
 import { ressort, avancer, borner, calme } from './ressort.js';
 import { laisserFinir } from './chauffe.js';
+import { taches } from './quiz-encre.js';
 import { creerEau, creerOutils, couleur, souris, ONDE, TRACEE, TETE, TONS } from './courant.js';
 
 // ----- La photo du résultat devient une affiche là où passe la souris. À l'accueil, c'est l'inverse : les vraies couleurs apparaissent -----
@@ -29,8 +30,9 @@ float decoupe(vec2 q) {                             // l'arrivée se fait derri�
   return dedans(boite(q, demi, rayon)) * (cache.z > 0. ? dedans(boite(q - cache.xy, cache.zw, cacheRayon)) : 1.);
 }\n`;
 const CARTE = `${FORME}uniform sampler2D mot;
-uniform vec2 fenetre, fenetreDemi, entree, nom, nomDemi;
-uniform float angle, fenetreRayon, relief, rond, nomme;
+uniform vec2 fenetre, fenetreDemi, nom, nomDemi;
+uniform vec4 tache;
+uniform float angle, fenetreRayon, relief, tacheRayon, nomme;
 uniform vec3 creme, tranche, ombre, papier;
 void main() {
   vec2 v = onde(uv) * ecran.y; float c = cos(angle), n = sin(angle);
@@ -42,7 +44,7 @@ void main() {
   k = mix(encre, k, dedans(boite(q, b, r)));
   vec2 f = q - fenetre; float bord = boite(f, fenetreDemi, fenetreRayon);
   vec3 i = mix(sable, texture(dessin, .5 + (f - vue.xy) * vue.zw).rgb, pret);
-  i = mix(mix(encre, papier, dot(i, vec3(.299, .587, .114))), i, max(dedans(length(q - entree) - rond), 1. - pret));      // la couleur part de la souris
+  i = mix(mix(encre, papier, dot(i, vec3(.299, .587, .114))), i, max(dedans(boite(q - tache.xy, tache.zw, tacheRayon)), 1. - pret));      // la couleur suit la souris d'une photo à l'autre
   k = mix(k, encre, dedans(bord));
   k = mix(k, i, dedans(bord + trait));
   vec2 t = (q - nom) / (2. * nomDemi) + .5;
@@ -124,19 +126,25 @@ export async function creerCourant(page, roue) {
   // ----- Les cartes des duels, lues dans la page à chaque image : elles s'élargissent et arrivent comme le dit le CSS -----
   const suivis = new WeakMap(), CHOISIE = '.choix:not(.souris-immobile) > .photo-choix:hover, .photo-choix:is(:focus-visible, .choisi)';
   const survolable = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  // Le cercle de couleur du groupe (quiz-encre.js), dans le repère de cette carte : centre, demi-tailles, arrondi. Sans lui, la photo est toute en couleurs
+  function tacheDe(e) {
+    const t = taches.get(e.parentElement);
+    if (!t) return null;
+    const r = t.rayons.get(e) || 0;
+    return [t.x - e.offsetLeft - e.offsetWidth / 2, t.y - e.offsetTop - e.offsetHeight / 2, r - 1, r - 1, Math.max(0, r - 1)];
+  }
   function lireDuel(e, dt) {
     let m = suivis.get(e);
-    if (!m) suivis.set(e, m = { fenetre: e.querySelector('.fenetre'), image: e.querySelector('img'), couleur: ressort(survolable ? 0 : 1, 7, 1), tranche: parseFloat(getComputedStyle(e).getPropertyValue('--tranche')), rayon: parseFloat(getComputedStyle(e).borderTopLeftRadius), dedans: parseFloat(getComputedStyle(e.querySelector('.fenetre')).borderTopLeftRadius), entree: [0, 0] });
+    if (!m) suivis.set(e, m = { fenetre: e.querySelector('.fenetre'), image: e.querySelector('img'), couleur: ressort(survolable ? 0 : 1, 7, 1), tranche: parseFloat(getComputedStyle(e).getPropertyValue('--tranche')), rayon: parseFloat(getComputedStyle(e).borderTopLeftRadius), dedans: parseFloat(getComputedStyle(e.querySelector('.fenetre')).borderTopLeftRadius) });
     const r = e.getBoundingClientRect(), { fenetre: f } = m, vol = parseFloat(e.style.getPropertyValue('--vol')) || 0, zoom = parseFloat(e.style.getPropertyValue('--zoom')) || 1;
     if (survolable) {
       m.couleur.but = e.matches(CHOISIE) ? 1 : 0;
-      if (souris.ici && (m.couleur.v < 0.02 || m.couleur.v > 0.98)) m.entree = [borner(-r.width / 2, r.width / 2, souris.x - r.left - r.width / 2), borner(-r.height / 2, r.height / 2, souris.y - r.top - r.height / 2)];
       avancer(m.couleur, dt);
     }
     return { x: r.left + r.width / 2, y: r.top + r.height / 2, l: r.width, h: r.height, angle: 0, trait: e.clientLeft, rayon: m.rayon,
       cache: vol ? [0, -vol * r.height / 100, r.width / 2, r.height / 2] : null, cacheRayon: m.rayon,
       fenetre: [e.clientLeft + f.offsetLeft, e.clientTop + f.offsetTop, f.offsetWidth, f.offsetHeight, m.dedans],
-      image: m.image.currentSrc || m.image.src, zoom: zoom * (1 + 0.05 * m.couleur.v), couleur: m.couleur.v, entree: m.entree, relief: m.tranche * (e.matches(':active, .choisi') ? 0.5 : 1) };
+      image: m.image.currentSrc || m.image.src, zoom: zoom * (1 + 0.05 * m.couleur.v), tache: survolable ? tacheDe(e) : null, relief: m.tranche * (e.matches(':active, .choisi') ? 0.5 : 1) };
   }
   // ----- La photo du résultat : une fenêtre sur une image plus grande, qui s'ouvre puis glisse selon le CSS -----
   function lirePhoto(cadre) {
@@ -159,7 +167,7 @@ export async function creerCourant(page, roue) {
     const d = dessin(c.image, c.nom ? 'roue' : ''), n = c.nom && ecrire(c.nom.texte, c.nom.l, c.nom.h), [fx, fy, fl, fh, fr] = c.fenetre;
     regler(carte, { ...cadrer(c, d, boite, [0, 0, fl, fh], c.zoom), mot: n?.texture ?? vide, relief: c.relief,
       fenetre: [fx + fl / 2 - c.l / 2, fy + fh / 2 - c.h / 2], fenetreDemi: [fl / 2, fh / 2], fenetreRayon: fr,
-      entree: c.entree ?? [0, 0], rond: c.couleur >= 1 ? 1e5 : c.couleur * Math.hypot(c.l, c.h) * 1.05 - 2,
+      tache: c.tache ? c.tache.slice(0, 4) : [0, 0, 1e5, 1e5], tacheRayon: c.tache?.[4] ?? 0,
       nomme: n?.texture ? 1 : 0, nom: c.nom ? [c.nom.x + c.nom.l / 2 - c.l / 2, c.nom.y + c.nom.h / 2 - c.h / 2] : [0, 0], nomDemi: c.nom ? [c.nom.l / 2, c.nom.h / 2] : [1, 1], ...T });
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }

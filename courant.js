@@ -128,6 +128,7 @@ export function creerEau(gl, { trace: largeur = R.trace } = {}) {
   const { programme, verifier, regler, patienter } = creerOutils(gl), compile = gl.getExtension('KHR_parallel_shader_compile');
   const P = { pousser: programme(PARTOUT, POUSSER), tourner: programme(PARTOUT, TOURNER), tasser: programme(PARTOUT, TASSER), presser: programme(PARTOUT, PRESSER), redresser: programme(PARTOUT, REDRESSER), teindre: programme(PARTOUT, TEINDRE) };
   let T = null, etat = 'attend', rame = null, pose = 0, dernier = 0;
+  const permis = new Set();              // les nombres que la carte graphique accepte. Le lui demander arrête la page : une fois par sorte suffit
 
   function toile(l, h, type) {
     const texture = gl.createTexture(), cadre = gl.createFramebuffer();
@@ -136,7 +137,8 @@ export function creerEau(gl, { trace: largeur = R.trace } = {}) {
     lisser(gl);
     gl.bindFramebuffer(gl.FRAMEBUFFER, cadre);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
-    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('la carte graphique refuse ces nombres');
+    if (!permis.has(type) && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('la carte graphique refuse ces nombres');
+    permis.add(type);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     return { texture, cadre, l, h };
   }
@@ -145,7 +147,7 @@ export function creerEau(gl, { trace: largeur = R.trace } = {}) {
   function remplir(ratio) {
     if (T) for (const t of toiles()) { gl.deleteTexture(t.texture); gl.deleteFramebuffer(t.cadre); }
     const l = Math.round(GRILLE * ratio);
-    T = { ratio, vitesse: paire(l, GRILLE, gl.RG16F), pression: paire(l, GRILLE, gl.R16F), tasse: toile(l, GRILLE, gl.R16F), trace: paire(Math.round(TRACE * ratio), TRACE, gl.R16F) };
+    T = { ratio, forme: ratio, vitesse: paire(l, GRILLE, gl.RG16F), pression: paire(l, GRILLE, gl.R16F), tasse: toile(l, GRILLE, gl.R16F), trace: paire(Math.round(TRACE * ratio), TRACE, gl.R16F) };
   }
   function passer(prog, vers, valeurs) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, vers.cadre);
@@ -157,14 +159,14 @@ export function creerEau(gl, { trace: largeur = R.trace } = {}) {
   function prete(attendre = false) {
     if (etat !== 'attend') return etat === 'prete';
     if (!attendre && compile && !Object.values(P).every(({ p }) => gl.getProgramParameter(p, compile.COMPLETION_STATUS_KHR))) return false;
-    try { Object.values(P).forEach(verifier); remplir(16 / 9); etat = 'prete'; } catch (erreur) { console.warn('Le courant reste coupé :', erreur.message); etat = 'coupee'; }
+    try { Object.values(P).forEach(verifier); remplir(innerWidth / innerHeight); etat = 'prete'; } catch (erreur) { console.warn('Le courant reste coupé :', erreur.message); etat = 'coupee'; }
     return etat === 'prete';
   }
 
   // boite : où est le dessin dans la fenêtre. Un pas de calcul : la rame suit la souris, l'eau suit la rame
   function couler(dt, boite, largeur) {
     const ratio = boite.width / boite.height;
-    if (Math.abs(ratio - T.ratio) > 0.01) remplir(ratio);
+    if (Math.abs(ratio / T.forme - 1) > 0.06) remplir(ratio); else T.ratio = ratio;      // une barre de défilement en plus ne vaut pas de tout refaire
     if (pose !== souris.pose) { pose = souris.pose; rame = null; }
     let a = [-9, -9], b = a, elan = [0, 0], vif = 0;
     if (!souris.ici) rame = null;
@@ -201,8 +203,9 @@ export function creerEau(gl, { trace: largeur = R.trace } = {}) {
     // apres : appelé dès que l'eau a rendu la carte graphique (three.js y reprend ses réglages à zéro)
     async chauffer(apres) {
       await patienter(Object.values(P));
+      await laisserFinir(gl);                                           // elle a peut-être encore le travail de la page à finir : les questions qui suivent l'attendraient
       if (dernier || !prete()) return;                                  // déjà en route
-      couler(1 / 60, { left: 0, top: 0, width: 16, height: 9 }, largeur);
+      couler(1 / 60, { left: 0, top: 0, width: innerWidth, height: innerHeight }, largeur);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       this.teindre([0, 0, 0], [0, 0]);
       this.vider();
@@ -212,7 +215,9 @@ export function creerEau(gl, { trace: largeur = R.trace } = {}) {
     // Rend true tant que l'eau bouge : la page n'a rien à redessiner le reste du temps. large : la largeur de la trace, si elle change en route
     avancer(dt, boite, large = largeur) {
       const ms = performance.now();
-      if (ms - souris.quand > VEILLE * 1000 || !boite.width || !boite.height || !prete()) return false;
+      if (ms - souris.quand > VEILLE * 1000) return false;
+      if (typeof boite === 'function') boite = boite();                 // mesurée seulement si l'eau bouge
+      if (!boite.width || !boite.height || !prete()) return false;
       if (ms - dernier > 250) rame = null;                              // l'eau dormait, ou la page était cachée : on repart de la souris, sans grand trait
       dernier = ms;
       couler(borner(1 / 240, 1 / 30, dt), boite, large);
@@ -228,6 +233,7 @@ export function creerEau(gl, { trace: largeur = R.trace } = {}) {
       if (T) for (const t of toiles()) { gl.bindFramebuffer(gl.FRAMEBUFFER, t.cadre); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
       rame = null;
     },
+    get dort() { return performance.now() - souris.quand > VEILLE * 1000; },
     get vitesse() { return T?.vitesse.ici.texture ?? null; },
     get trace() { return T?.trace.ici.texture ?? null; },
   };
@@ -247,8 +253,9 @@ export function creerTrace({ classe = 'trace', teinte, tons = TONS.jour } = {}) 
   return {
     canvas,
     avancer(dt, large) {
+      if (coupe || (vide && eau.dort)) return false;
       const l = canvas.clientWidth, h = canvas.clientHeight;
-      if (coupe || !l || !h) return false;
+      if (!l || !h) return false;
       const vif = eau.avancer(dt, canvas.getBoundingClientRect(), large);
       if (!vif && vide) return false;
       const f = Math.min(devicePixelRatio || 1, 2), L = Math.round(l * f), H = Math.round(h * f);

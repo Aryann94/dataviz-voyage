@@ -102,7 +102,7 @@ async function demarrer() {
   const titre = racine.querySelector('h1');
   titre.replaceWith(creerRelief('h1', titre.textContent));
   const canvas = racine.querySelector('.globe'), gauche = racine.querySelector('.pass-choix'), droite = racine.querySelector('.pass-infos');
-  const etiquette = racine.querySelector('.decor-nom'), dit = racine.querySelector('.pass-dit'), petit = matchMedia('(max-width: 760px)'), tel = () => petit.matches;
+  const etiquette = racine.querySelector('.decor-nom'), ecrite = { cle: '' }, dit = racine.querySelector('.pass-dit'), petit = matchMedia('(max-width: 760px)'), tel = () => petit.matches;
   let durees = null, chiffres = null, verifies = new Map();                       // chargés après le globe : ils ne servent qu'à la fiche
   const souffler = window.Pages.souffleur(page);      // la page rend la main entre deux étapes. Tout reste caché jusqu'au bout, et arrive d'un coup (data-attendre, passeports.css)
   try {
@@ -151,11 +151,15 @@ async function demarrer() {
         if (p !== entendu) window.Sound?.survol?.(!!p);
         entendu = p;
         if (!p) return;
-        etiquette.replaceChildren(p.nom, h('small', { text: p.iso3 === passeport ? 'Ton passeport' : phrase(passeport, p.iso3) }));
-        if (clavier) dit.textContent = `${p.nom} : ${p.iso3 === passeport ? 'ton passeport' : phrase(passeport, p.iso3)}`;
-        const l = etiquette.offsetWidth, limite = (tel() ? canvas.clientWidth : droite.offsetLeft) - 12;      // jamais sur la colonne de droite
+        const statut = p.iso3 === passeport ? 'Ton passeport' : phrase(passeport, p.iso3), cle = `${p.iso3} ${statut}`;
+        if (cle !== ecrite.cle) {                // le texte et sa taille ne changent qu'avec le pays, pas à chaque mouvement
+          etiquette.replaceChildren(p.nom, h('small', { text: statut }));
+          Object.assign(ecrite, { cle, l: etiquette.offsetWidth, h: etiquette.offsetHeight, limite: (tel() ? canvas.clientWidth : droite.offsetLeft) - 12 });      // limite : jamais sur la colonne de droite
+        }
+        if (clavier) dit.textContent = `${p.nom} : ${p.iso3 === passeport ? 'ton passeport' : statut}`;
+        const { l, h: haut, limite } = ecrite;
         const gx = x + 16 + l < limite ? x + 16 : x - 16 - l;
-        etiquette.style.transform = `translate(${gx}px, ${Math.max(8, y - 24 - etiquette.offsetHeight)}px)`;
+        etiquette.style.transform = `translate(${gx}px, ${Math.max(8, y - 24 - haut)}px)`;
       },
       auChoix: p => { if (p || !range) ouvrirFiche(p, { garder: globe.plein > .5 }); },
       auDessin: (part, plein) => { placerNoms(); ecouterZoom(part); deployer(plein); },
@@ -391,6 +395,7 @@ async function demarrer() {
       survoler(p, x, y) {
         etiquette.classList.toggle('vu', !!p);
         if (!p) return;
+        ecrite.cle = '';
         etiquette.replaceChildren(...(p.trou ? ['Aucun relevé', h('small', { text: trou(p.trou) })] : [`${p.valeur} pays`, h('small', { text: moisDe(p.date) })]));
         etiquette.style.transform = `translate(${Math.max(8, Math.min(racine.clientWidth - etiquette.offsetWidth - 8, x - etiquette.offsetWidth / 2))}px, ${y - 18 - etiquette.offsetHeight}px)`;
       },

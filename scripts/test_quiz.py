@@ -18,7 +18,7 @@ Contrôles bloquants :
     questions de suite n'ont jamais le même critère principal ;
   - le moteur JavaScript du site (quiz-moteur.js, lancé avec Node) donne exactement les mêmes
     résultats que ce calcul Python, sur tous les parcours ;
-  - les phrases « Le savais-tu ? » annoncent le bon rang et les bonnes égalités.
+  - chaque pays a au moins une phrase « Le savais-tu ? », avec le bon rang et les bonnes égalités.
 
 Lancement depuis la racine :
     py scripts/test_quiz.py
@@ -238,13 +238,20 @@ def controler_faits(faits_js):
     colonnes["premiere_inscription"] = {k: float(v) for k, v in premieres.items()}
     erreurs, nombre = [], 0
     sans_mer = sum(p["sans_littoral"] == "true" for p in pays)
+    regions = {p["iso3"]: p["region"] for p in pays}
+    erreurs += [f"{p['iso3']} : aucune phrase « Le savais-tu ? »" for p in pays if not faits_js.get(p["iso3"])]
     for iso3, faits in faits_js.items():
         for f in faits:
             nombre += 1
             if f["cle"] == "sans_littoral":
                 attendu = (sans_mer, sans_mer)
             else:
-                attendu = rang(colonnes[f["cle"]], iso3, f["sens"])
+                valeurs = colonnes[f["cle"]]
+                if f.get("region"):                       # comparé aux pays de sa région seulement
+                    valeurs = {k: v for k, v in valeurs.items() if regions[k] == regions[iso3]}
+                    if f["region"] != regions[iso3]:
+                        erreurs.append(f"{iso3} {f['cle']} : mauvaise région ({f['region']})")
+                attendu = rang(valeurs, iso3, f["sens"])
             if (f["rang"], f["egaux"]) != attendu:
                 erreurs.append(f"{iso3} {f['cle']} : {f['rang']}/{f['egaux']} au lieu de {attendu}")
     return erreurs, nombre

@@ -2,6 +2,7 @@
 // Chaque pièce existe en deux versions : en couleur (couche 0) et vue de l'intérieur, en aplats pêche (couche 1). projet-valise.js les anime et choisit laquelle montrer.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { COTES } from './relief.js';
 import { borner, ressort } from './ressort.js';
 
 // ----- Réglages -----
@@ -131,7 +132,7 @@ export function peindreTitre(lignes, corps) {
       const clair = o.createLinearGradient(0, y - haut, 0, y); clair.addColorStop(0, '#FFFFFF'); clair.addColorStop(1, '#FDF1D7');
       o.fillStyle = clair; o.fillText(t, x, y);
       o.save(); o.globalCompositeOperation = 'source-atop'; o.beginPath(); o.rect(0, Math.round(y - haut * 0.3), L, H); o.clip();
-      for (const [h, coul] of [[0, C.sable2], [0.03, C.sable], [0.06, clair]]) { o.fillStyle = coul; o.fillText(t, x, y - corps * h); }
+      for (const [h, coul] of [[0, C.sable2], [0.03, C.sable], [0.06, clair]]) { o.fillStyle = coul; for (const c of h ? COTES : [0]) o.fillText(t, x + corps * h * c, y - corps * h); }
       o.restore();
       g.drawImage(c, 0, 0);
     }
@@ -339,6 +340,25 @@ export function creerMachine({ l, h, bas, rail }) {
 
 const glsl = hex => `vec3(${rvb(hex).toArray().map(v => v.toFixed(4))})`;
 
+// ----- Le mur en image : 0,15 s de calcul d'un seul bloc, qui figeait la page. Il se fait à côté, dans un « worker », donc cette fonction n'utilise rien d'autre que ce qu'on lui donne -----
+function peindrePapier({ t, premiere, creme, signes }) {
+  const toile = (l, h) => (self.OffscreenCanvas ? new OffscreenCanvas(l, h) : Object.assign(document.createElement('canvas'), { width: l, height: h }));
+  const [l, h] = [12, 8], c = toile(l * t, h * t), x = c.getContext('2d'), encre = toile(signes.width, signes.height), e = encre.getContext('2d');
+  e.drawImage(signes, 0, 0); e.globalCompositeOperation = 'source-in'; e.fillStyle = '#EADFC8'; e.fillRect(0, 0, encre.width, encre.height);
+  x.fillStyle = '#ECE1CB'; x.fillRect(0, 0, c.width, c.height);
+  for (let j = 0; j < h; j++) for (let i = 0; i < l; i++) { x.fillStyle = (i + j) % 2 ? creme : '#FFF4E0'; x.beginPath(); x.roundRect((i + 0.025) * t, (j + 0.025) * t, t * 0.95, t * 0.95, t * 0.085); x.fill(); }
+  const s = t / 1.12, m = (t - s) / 2;
+  [[1, 2], [6, 1], [3, 4], [9, 3], [7, 6], [0, 6], [4, 0], [10, 5]].forEach(([i, j], k) => x.drawImage(encre, (k % 4) * 256, (k >> 2) * 256, 256, 256, i * t + m, ((((j + premiere) % h) + h) % h) * t + m, s, s));
+  return c.convertToBlob ? c.convertToBlob() : new Promise(ok => c.toBlob(ok));
+}
+// Fait le travail d'une fonction hors de la page, et rend son résultat
+const aCote = (faire, donnees) => new Promise((ok, non) => {
+  const url = URL.createObjectURL(new Blob([`const faire = ${faire}; onmessage = async m => postMessage(await faire(m.data));`], { type: 'text/javascript' })), w = new Worker(url);
+  const finir = suite => v => { w.terminate(); URL.revokeObjectURL(url); suite(v); };
+  w.onmessage = m => finir(ok)(m.data); w.onerror = finir(non);
+  w.postMessage(donnees);
+});
+
 // ----- Le mur : des carreaux qui se soulèvent comme des touches quand la souris passe -----
 // La hauteur de chaque carreau est calculée ici, puis le programme dessine le carreau avec la recette du titre : la face, ses deux bandes, et l'encre à gauche et en bas
 export function creerMur() {
@@ -410,14 +430,10 @@ export function creerMur() {
   return {
     g, vide: vide.value, bord: bord.value, vif: false,
     // Le même mur en image, pour la page sous la scène : 12 carreaux sur 8, de t points de côté, avec peu de dessins. premiere : la première rangée entière. Celle d'avant est coupée par la scène, donc sans dessin
-    papier(t, premiere) {
-      const [l, h] = [12, 8], c = document.createElement('canvas'), x = c.getContext('2d'), encre = document.createElement('canvas'), e = encre.getContext('2d'); c.width = l * t; c.height = h * t;
-      encre.width = signes.image.width; encre.height = signes.image.height; e.drawImage(signes.image, 0, 0); e.globalCompositeOperation = 'source-in'; e.fillStyle = '#EADFC8'; e.fillRect(0, 0, encre.width, encre.height);
-      x.fillStyle = '#ECE1CB'; x.fillRect(0, 0, c.width, c.height);
-      for (let j = 0; j < h; j++) for (let i = 0; i < l; i++) { x.fillStyle = (i + j) % 2 ? C.creme : '#FFF4E0'; x.beginPath(); x.roundRect((i + 0.025) * t, (j + 0.025) * t, t * 0.95, t * 0.95, t * 0.085); x.fill(); }
-      const s = t / 1.12, m = (t - s) / 2;
-      [[1, 2], [6, 1], [3, 4], [9, 3], [7, 6], [0, 6], [4, 0], [10, 5]].forEach(([i, j], k) => x.drawImage(encre, (k % 4) * 256, (k >> 2) * 256, 256, 256, i * t + m, ((((j + premiere) % h) + h) % h) * t + m, s, s));
-      return new Promise(ok => c.toBlob(ok));
+    async papier(t, premiere, souffler = async () => {}) {
+      await souffler(true);
+      const travail = { t, premiere, creme: C.creme, signes: await createImageBitmap(signes.image) };
+      try { return await aCote(peindrePapier, travail); } catch { await souffler(true); return peindrePapier(travail); }      // navigateur sans travail à côté : ici même
     },
     lever(x, y, r, force) { autour(x, y, r, (i, d) => { but[i] = Math.max(but[i], force * (1 - d * d) ** 2); }); },
     choc(x, y, r, force) { autour(x, y, r, (i, d) => { elan[i] += force * (1 - d * d); }); },

@@ -91,7 +91,7 @@ async function demarrer() {
   });
   const commun = { tickets, couleurs, tons, reveiller, nomCourt: t => COURTS[t.iso3] ?? t.nom, prix: t => euros(compare(t)), choisir: t => imprimer(t.iso3) };
   const mur = creerMur({
-    ...commun, canvas: $('.mur canvas'), bulle: $('.bulle'),
+    ...commun, canvas: $('.mur canvas'), bulle: $('.bulle'), montre: mural.matches,
     decrire(t) {
       if (etat.poste !== null) return [t.nom, `${POSTES[etat.poste].nom} : ${euros(ligne(t, etat.poste))}, ${euros(parJour(t, etat.poste))} ${POSTES[etat.poste].par}`];
       const ecart = total(t) - total(choisi()), trop = etat.budget !== null && total(t) > etat.budget;
@@ -212,7 +212,7 @@ async function demarrer() {
     let vif = false;
     const bouge = r => { vif = avancer(r, dt) || vif; };
     if (debut !== null) {                                                                     // les jours s'impriment partout à la fois : chaque papier descend à la vitesse de son prix
-      debut += dt; vif = true;
+      debut += dt; vif = true; window.Pages?.animer(1500);                                    // jusqu'aux ciseaux, qui se posent juste après
       const part = (debut - IMPRESSION[0]) / IMPRESSION[1];
       poser(vus.jours, etat.jours * freiner(part));
       vue.sortir(debut / 0.008);
@@ -244,7 +244,7 @@ async function demarrer() {
     for (let i = 0; i < n; i++) vif = avancerTout(dt / n) || vif;                              // des pas courts : les papiers restent stables même si l'écran saute une image
     remue = vif || aDessiner; aDessiner = vif;                                                 // une image de plus après l'arrêt : les textes s'y posent bien droits
     if (!remue) {
-      if (vue === mur && (coule || coulait)) mur.dessiner();
+      if (vue === mur && mur.recopie && (coule || coulait)) mur.dessiner();
       if (coule) requestAnimationFrame(dessiner); else eveille = false;
       return;
     }
@@ -336,6 +336,7 @@ async function demarrer() {
   ranger();
   mur.choisir(choisi()); pile.choisir(choisi());
   changer();
+  await mur.pret();
   await document.fonts.load('700 14px "Bricolage Grotesque"').catch(() => {});                 // les noms sont peints dans le dessin : il leur faut la police
   new ResizeObserver(tailler).observe(racine);
   mural.addEventListener('change', tailler);

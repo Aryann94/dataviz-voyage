@@ -21,15 +21,15 @@ export async function creerSuite(outils) {
 
   return {
     ecrans: panneau.ecrans + ECRANS, place, vif: false, clic: panneau.clic, get limite() { return panneau.limite; },
-    mesurer(m) {
-      panneau.mesurer(m); H = m.H; avant = null;
+    *mesures(m) {
+      yield* panneau.mesures(m); H = m.H; avant = null;
       const large = m.VH0 * m.W / m.H;
       but = panneau.place.x + Math.max(1.35 * large, 0.62 * large + 5.2);      // assez loin pour ne plus voir le panneau
       // Le même mur continue sous la scène (.pj-mur, projet.css) : un carreau a la même taille en pixels et tombe au même endroit
       const px = m.H * m.z0 / (m.VH0 * (m.z0 - MUR.z)), t = MUR.pas * px, y = panneau.place.y * px - m.H / 2, dpr = Math.min(2, devicePixelRatio || 1);
       for (const [nom, v] of [['--carreau', t], ['--mur-x', m.W / 2 - but * px], ['--mur-y', y]]) suite.style.setProperty(nom, `${v.toFixed(3)}px`);
       const premiere = Math.floor(-y / t) + 1, cle = `${Math.round(t * dpr)} ${premiere}`;
-      if (cle !== papier.cle) { papier.cle = cle; outils.mur.papier(Math.round(t * dpr), premiere).then(b => { if (cle !== papier.cle || !b) return; URL.revokeObjectURL(papier.url); suite.style.setProperty('--mur', `url(${papier.url = URL.createObjectURL(b)})`); }); }
+      if (cle !== papier.cle) { papier.cle = cle; outils.mur.papier(Math.round(t * dpr), premiere, outils.souffler).then(b => { if (cle !== papier.cle || !b) return; URL.revokeObjectURL(papier.url); suite.style.setProperty('--mur', `url(${papier.url = URL.createObjectURL(b)})`); }); }
       outils.mur.bord.set(Math.floor((panneau.place.y - m.H / 2 / px) / MUR.pas), but - large);
     },
     avancer(dt, s, souris) {

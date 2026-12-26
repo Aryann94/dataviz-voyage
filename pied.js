@@ -26,7 +26,7 @@ let n = 0;
 const texte = n => `
   <div class="pied-corps">
     <div class="pied-haut">
-      <p class="pied-phrase">Periple est un projet de dataviz sur le voyage, fait par Aryan pour le cours Web Graphique.</p>
+      <p class="pied-phrase">Periple est un projet de dataviz sur le voyage, fait par Aryan Inc pour le cours Web Graphique.</p>
       <nav aria-labelledby="pied-site-${n}">
         <h2 id="pied-site-${n}">Le site</h2>
         <ul>
@@ -51,7 +51,7 @@ const texte = n => `
     </div>
     <div class="pied-mot"></div>
     <div class="pied-bas">
-      <span>Aryan, 2026-2027</span>
+      <span>Aryan Inc, 2026-2027</span>
       <a class="pied-lien" href="https://github.com/Aryann94/Periple" target="_blank" rel="noopener">Code sur GitHub</a>
       <a class="btn pied-suite"><i></i><span>${calme ? 'Page suivante' : 'Continue de défiler'}\u00A0: <b></b></span><span class="fleche fleche--bas" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 8h11M8.5 3.5 13 8l-4.5 4.5"/></svg></span></a>
       <button class="pied-lien pied-remonter" type="button">Remonter <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 14V3M3.500 7.500 8 3l4.500 4.500"/></svg></button>
@@ -201,8 +201,9 @@ export function creerPied({ page, piste, leve, hauteur, suivante, remonter, bas,
     if (y === null) return;
     const p = borner((y - M.course) / M.ecran);
     document.documentElement.classList.toggle('au-pied', p > 0.35 && !page.inert);      // au téléphone, le menu du bas se range (style.css)
-    if (Math.abs(p - dernier) > 1e-4) dessiner(dernier = p);
-    remplir(ms / 1000);
+    const bouge = Math.abs(p - dernier) > 1e-4;
+    if (bouge) dessiner(dernier = p);
+    if (p > 0 || bouge || suite.v || suite.but) remplir(ms / 1000);      // loin du pied, rien à mesurer
     if (p > 0) eau?.avancer(ms / 1000);
   }
   const taille = new ResizeObserver(() => { mesurer(); image(); });

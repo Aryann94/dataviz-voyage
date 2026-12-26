@@ -1,7 +1,8 @@
 // ===== Le mur : 40 tickets suspendus, du moins cher au plus cher. Plus le papier est long, plus le voyage coûte cher =====
-// Dessiné dans un canvas, sur grand écran. Sur téléphone et au clavier, la même chose est dans liste.js.
+// Dessiné sur grand écran, par la carte graphique (mur-gl.js), ou dans un canvas ordinaire quand elle ne sait pas faire. Sur téléphone et au clavier, la même chose est dans liste.js.
 import { ressort, avancer, poser, borner, calme, finesse } from './ressort.js';
 import { creerChutes, decouper } from './chutes.js';
+import { creerPeintre, FAITS, NOEUDS } from './mur-gl.js';
 
 // ----- Réglages -----
 const TETE   = 112;                    // px : le haut du ticket, avec le nom du pays. Le prix 0 est juste dessous
@@ -9,14 +10,27 @@ const QUEUE  = 52;                     // px : le bas blanc, avec le total
 const BORDS  = [10, 18];               // px : marge à gauche, et à droite entre le dernier ticket et l'échelle
 const PIED   = 34;                     // px : sous le ticket le plus long
 const TEXTE  = [13, 15];               // px : la taille des noms, puis celle du ticket survolé
-const NOEUDS = 14;                     // un papier est une corde de 14 morceaux
 const PESANTEUR = 1500, AIR = 3.6;     // px/s², et freinage par l'air : assez fort pour qu'on relise vite les noms après un tri
 const MORCEAU = 20;                    // px : les ciseaux qui remontent font tomber un morceau tous les 20 px
 
 // tickets : [{ iso3, nom, vus: [ressort du prix de chaque poste] }] ; prix(ticket) : le texte de son total ; decrire(ticket) : les lignes de sa bulle
-export function creerMur({ canvas, bulle, tickets, couleurs, tons, nomCourt, prix, decrire, choisir, reveiller }) {
-  // Fond opaque : c'est la condition pour que le navigateur lisse le texte aussi finement que celui de la page
-  const g = canvas.getContext('2d', { alpha: false }), chutes = creerChutes(g, { couleurs, tons });
+export function creerMur({ canvas, bulle, tickets, couleurs, tons, nomCourt, prix, decrire, choisir, reveiller, montre = true }) {
+  // Seul, le canvas ordinaire a un fond opaque : c'est la condition pour que le navigateur lisse le texte aussi finement que celui de la page
+  // Avec la carte graphique : un calque pour le mur, un autre pour les chutes, montré seulement quand il en tombe. L'eau de la souris passe derrière sans rien redessiner.
+  // Le canvas ordinaire reste en dessous, invisible : il reçoit la souris, et il prend le relais si la carte graphique lâche.
+  const calque = () => Object.assign(document.createElement('canvas'), { className: 'mur-calque' });
+  const carte = calque(), avant = calque();
+  let peintre = montre ? creerPeintre(carte, { couleurs, tons, perdu: renoncer }) : null;      // montre : faux au téléphone, où la liste remplace le mur
+  if (peintre) { canvas.after(carte, avant); canvas.style.opacity = 0; avant.hidden = true; }
+  const calques = () => (peintre ? [canvas, carte, avant] : [canvas]);
+  const g = canvas.getContext('2d', { alpha: false }), ga = peintre ? avant.getContext('2d') : g, chutes = creerChutes(ga, { couleurs, tons });
+  function renoncer() {                                                // la carte graphique ne suit plus : on reprend le canvas ordinaire
+    if (!peintre) return;
+    peintre = null; carte.remove(); canvas.style.opacity = '';
+    creerPlanche();
+    if (G) affiner(1);
+    reveiller();
+  }
   const papiers = tickets.map((t, i) => ({
     t, i, rang: i,
     x: ressort(0, 8, 0.72, 0.05),            // sa place sur le mur
@@ -24,7 +38,7 @@ export function creerMur({ canvas, bulle, tickets, couleurs, tons, nomCourt, pri
     sortie: ressort(calme ? 1 : 0, 8, 0.9),  // 0 : encore dans la machine. 1 : sorti
     manque: ressort(0, 6, 1, 0.3),           // px à réimprimer quand les ciseaux s'écartent
     queue: ressort(1, 12, 0.6),              // le bas blanc : 1 entier, 0 coupé
-    coupe: false, rogne: 0, entier: 0, visible: 0, tete: 0, long: 0, pas: 1,
+    droit: true, coupe: false, rogne: 0, entier: 0, visible: 0, tete: 0, long: 0, pas: 1,
     X: new Float32Array(NOEUDS + 1), VX: new Float32Array(NOEUDS + 1), Z: new Float32Array(NOEUDS + 1), VZ: new Float32Array(NOEUDS + 1),
     Y: new Float32Array(NOEUDS + 1), bord: new Float32Array(4 * NOEUDS + 4), textes: [{}, {}],
   }));
@@ -71,6 +85,7 @@ export function creerMur({ canvas, bulle, tickets, couleurs, tons, nomCourt, pri
   function border(p) {
     const { X, Z, Y, bord } = p, h = p.pas = p.long / NOEUDS, demi = G.large * p.large.v / 2;
     Y[0] = 0;
+    if (p.droit) { for (let j = 1; j <= NOEUDS; j++) Y[j] = j * h; return; }      // un papier droit est un rectangle : pas besoin de son contour
     for (let j = 1; j <= NOEUDS; j++) { const dx = X[j] - X[j - 1], dz = Z[j] - Z[j - 1]; Y[j] = Y[j - 1] + Math.sqrt(Math.max(h * h * 0.2, h * h - dx * dx - dz * dz)); }
     for (let j = 0; j <= NOEUDS; j++) {
       const a = Math.max(0, j - 1), b = Math.min(NOEUDS, j + 1), tx = X[b] - X[a], ty = Y[b] - Y[a], l = Math.hypot(tx, ty) || 1;
@@ -79,13 +94,14 @@ export function creerMur({ canvas, bulle, tickets, couleurs, tons, nomCourt, pri
     }
   }
   function point(p, s, u) {                                            // à s px du haut, de u = 0 (bord gauche) à 1 (bord droit)
+    if (p.droit) return [p.x.v + G.large * p.large.v * (u - 0.5), borner(0, p.long, s)];
     const i = borner(0, NOEUDS - 1e-4, s / p.pas), j = i | 0, f = i - j, B = p.bord, m = c => B[4 * j + c] + (B[4 * j + 4 + c] - B[4 * j + c]) * f;
     const x = m(0), y = m(1);
     return [x + (m(2) - x) * u, y + (m(3) - y) * u];
   }
   function tracer(p, s0, s1, dents = 0, deborde = 0) {                 // le morceau de papier entre s0 et s1
     const arrets = [s0];
-    for (let j = Math.floor(s0 / p.pas) + 1; j * p.pas < s1 - 0.01; j++) arrets.push(j * p.pas);
+    if (!p.droit) for (let j = Math.floor(s0 / p.pas) + 1; j * p.pas < s1 - 0.01; j++) arrets.push(j * p.pas);
     arrets.push(s1);
     g.beginPath();
     for (const s of arrets) g.lineTo(...point(p, s, -deborde));
@@ -97,21 +113,31 @@ export function creerMur({ canvas, bulle, tickets, couleurs, tons, nomCourt, pri
 
   // ----- Les textes : peints une fois sur une planche, puis collés sur les papiers -----
   // Écrire 80 textes penchés à chaque image prenait les deux tiers du temps. Une case par texte : le nom en haut, le total en bas.
-  const planche = document.createElement('canvas'), pl = planche.getContext('2d'), CASE = [28, 128, 72];
+  // Pour la carte graphique, chaque case est noire sur blanc, ou blanche sur noir : elle y met la couleur, et le texte garde son lissage fin.
+  const CASE = [28, 128, 72];
+  let planche, pl;
+  function creerPlanche() {
+    planche?.remove();
+    planche = Object.assign(document.createElement('canvas'), { hidden: true, className: 'mur-calque' }); canvas.after(planche);      // dans la page, pour suivre son réglage des chiffres : tous de la même largeur
+    pl = planche.getContext('2d', { alpha: !peintre });
+  }
+  creerPlanche();
+  let aEnvoyer = false;
   function preparer(p, sorte, texte, couleur, taille) {
     const t = p.textes[sorte], cle = texte + couleur + taille;
     if (t.cle === cle) return;
     const d = G.dpr, [l, hNom, hPrix] = G.cases, x = p.i * l, y = sorte ? hNom : 0, h = sorte ? hPrix : hNom, place = sorte ? 999 : TETE - 20;      // en pixels de l'écran, toujours entiers
+    const clair = couleur === tons.creme;
     pl.setTransform(1, 0, 0, 1, 0, 0);
-    pl.clearRect(x, y, l, h);
+    if (peintre) { pl.fillStyle = clair ? '#000' : '#fff'; pl.fillRect(x, y, l, h); aEnvoyer = true; } else pl.clearRect(x, y, l, h);
     const police = px => { pl.font = `700 ${px}px "Bricolage Grotesque", sans-serif`; };
     police(taille * d);
     const capitale = pl.measureText('H').actualBoundingBoxAscent / (taille * d);
     let haut = Math.round(taille * d * capitale - 0.15);                // les majuscules font un nombre entier de pixels, et le pied des lettres tombe pile sur un pixel : les bords sont nets
     do police(haut / capitale); while (pl.measureText(texte).width > place * d && --haut > 6);      // un nom trop long rétrécit
-    pl.fillStyle = couleur; pl.textBaseline = 'alphabetic'; pl.textAlign = sorte ? 'right' : 'left';
-    pl.setTransform(1, 0, 0, 1, x + Math.round((l + haut) / 2), sorte ? y + G.creux : y + h - G.creux);
-    pl.rotate(-Math.PI / 2); pl.fillText(texte, 0, 0);
+    pl.fillStyle = !peintre ? couleur : clair ? '#fff' : '#000'; pl.textBaseline = 'alphabetic'; pl.textAlign = sorte ? 'right' : 'left';
+    pl.setTransform(0, -1, 1, 0, x + Math.round((l + haut) / 2), sorte ? y + G.creux : y + h - G.creux);      // un quart de tour, écrit en nombres entiers : les lettres se placent comme dans poserTexte
+    pl.fillText(texte, 0, 0);
     Object.assign(t, { cle, x, y, h, taille, texte, couleur, haut, police: pl.font });
   }
   // Un papier droit : son texte est écrit directement, le pied des lettres pile sur un pixel de l'écran. À cheval sur deux, il serait flou.
@@ -142,7 +168,7 @@ export function creerMur({ canvas, bulle, tickets, couleurs, tons, nomCourt, pri
     const { long, tete } = p, fin = tete + p.visible, dents = p.coupe ? 0 : 3;
     tracer(p, 0, long, dents);
     g.fillStyle = g.strokeStyle = tons.encre; g.lineWidth = 3; g.lineJoin = 'round';
-    for (const i of [2.8, 0]) { g.save(); g.translate(-i, 1.7 * i); g.fill(); g.stroke(); g.restore(); }        // l'épaisseur, vers la gauche et vers le bas
+    g.fill(); g.stroke();
     remplir(tons.papier);
     if (p === choisi) { tracer(p, 0, tete); remplir(tons.encre); }
     g.lineWidth = 1.4;
@@ -159,7 +185,7 @@ export function creerMur({ canvas, bulle, tickets, couleurs, tons, nomCourt, pri
     const pente = j => (p.Z[Math.min(NOEUDS, j + 1)] - p.Z[Math.max(0, j - 1)]) / p.pas / 2 + 0.07;
     let debut = null;
     const ombrer = (s0, s1, d = 0) => { tracer(p, s0, s1, d); remplir(tons.pli); };
-    for (let j = 0; j < NOEUDS; j++) {
+    if (!p.droit) for (let j = 0; j < NOEUDS; j++) {
       const a = pente(j), b = pente(j + 1);
       if (a < 0 && debut === null) debut = j * p.pas;
       if (a * b < 0) { const s = (j + a / (a - b)) * p.pas; if (b < 0) debut = s; else { ombrer(debut, s); debut = null; } }
@@ -178,6 +204,35 @@ export function creerMur({ canvas, bulle, tickets, couleurs, tons, nomCourt, pri
     g.lineTo(x + l, y0); g.closePath(); remplir(tons.trace);
   }
   const ecrireTrace = p => poserTexte(p.textes[1], 1, p.x.v, p.tete + p.entier + 5);
+
+  // ----- Ce que la carte graphique doit savoir de chaque ticket, quatre nombres à la fois. Même ordre dans mur-gl.js -----
+  function decrireLigne(ligne, p, reste) {
+    const f = peintre.faits, d = G.dpr, l = G.cases[0], [nom, total] = p.textes, demi = G.large * p.large.v / 2;
+    const y0 = reste ? p.tete + p.visible - 2 : 0, long = reste ? p.tete + p.entier + QUEUE - y0 : p.long, fin = p.tete + p.visible, pas = long / NOEUDS;
+    let o = 4 * FAITS * ligne;
+    const poser4 = (a, b, c, e) => { f[o++] = a; f[o++] = b; f[o++] = c; f[o++] = e; };
+    if (!reste) border(p);
+    for (let j = 0; j <= NOEUDS; j++) if (reste) poser4(p.x.v, y0 + j * pas, 0, 0); else poser4(p.X[j], p.Y[j], p.Z[j], 0);
+    poser4(long, demi, p.tete, fin);
+    const [a, b, c, e] = p.t.vus;
+    poser4(a.v * F.parts[0] * F.facteur, b.v * F.parts[1] * F.facteur, c.v * F.parts[2] * F.facteur, e.v * F.parts[3] * F.facteur);
+    poser4(reste ? 2 : p === choisi ? 1 : 0, reste || !p.coupe ? 1 : 0, !reste && p === vise && auClavier ? 1 : 0, reste || p.coupe ? 0 : p.queue.v);
+    // Où lire le texte sur la planche. Le pied des lettres tombe pile sur un pixel de l'écran, comme dans poserTexte
+    const colonne = t => p.i * l + Math.round((l + t.haut) / 2) - Math.round(t.haut / 2);
+    const taille = p === vise || p === choisi ? Math.min(nom.taille, G.lettre * p.large.v * 0.88) : nom.taille, k = Math.abs(taille / nom.taille - 1) < 0.01 ? 1 : taille / nom.taille;
+    poser4(k === 1 ? colonne(nom) : (p.i + 0.5) * l, G.cases[1] - G.creux - Math.round((p.tete - 7) * d) / k, k, reste ? 0 : p.i + 1);
+    const montre = F.ecrit && total.cle && (reste || (!p.coupe && p.queue.v > 0.9));
+    poser4(montre ? colonne(total) : 0, montre ? G.cases[1] + G.creux + y0 * d - Math.round(((reste ? p.tete + p.entier : fin) + 5) * d) : 0, 0, montre ? p.i + 1 : 0);
+  }
+
+  // Un filet ou la ligne du budget : un trait droit de x0 à x1. sorte : 3 ou 4, voir mur-gl.js
+  function decrireTrait(ligne, sorte, x0, x1, y, epais) {
+    const f = peintre.faits;
+    let o = 4 * FAITS * ligne;
+    f.fill(0, o, o + 4 * FAITS);
+    for (let j = 0; j <= NOEUDS; j++, o += 4) { f[o] = (x0 + x1) / 2; f[o + 1] = y - epais / 2 + epais * j / NOEUDS; }
+    f[o] = epais; f[o + 1] = (x1 - x0) / 2; f[o + 8] = sorte;
+  }
 
   function couper(p, de, jusqua, queue) {
     const long = jusqua - de + queue;
@@ -221,8 +276,47 @@ export function creerMur({ canvas, bulle, tickets, couleurs, tons, nomCourt, pri
   canvas.addEventListener('pointerleave', () => { souris = null; viser(null); });
   canvas.addEventListener('click', ev => { const p = sous(...lieu(ev)); if (p) { if (ev.pointerType !== 'mouse') viser(p); choisir(p.t); } });
 
+  const departFilet = s => papiers.reduce((m, p) => (p.entier >= s - 1 ? Math.min(m, p.x.v) : m), G.bout - 10) - G.pas / 2;      // un filet part du premier ticket assez long pour l'atteindre
+  const tracerLimite = () => {
+    if (F.limite === Infinity) return;
+    ga.strokeStyle = tons.encre; ga.lineWidth = 2; ga.setLineDash([9, 7]);
+    ga.beginPath(); ga.moveTo(trait.v, TETE + F.limite); ga.lineTo(G.bout - 8, TETE + F.limite); ga.stroke();
+    ga.setLineDash([]);
+  };
+  function affiner(loupe) {
+    if (!G) return;
+    const d = G.dpr = finesse(G.ecran, loupe, G.W, G.H);
+    for (const c of calques()) { c.width = Math.round(G.W * d); c.height = Math.round(G.H * d); }
+    G.cases = CASE.map(v => Math.ceil(v * d)); G.creux = Math.round(2 * d);
+    planche.width = papiers.length * G.cases[0]; planche.height = G.cases[1] + G.cases[2];
+    papiers.forEach(p => { p.textes = [{}, {}]; });                   // les textes sont à repeindre à la nouvelle taille
+  }
+  // L'ordre du dessin : de droite à gauche, chaque papier passe devant l'épaisseur du suivant, comme les lettres du titre. Puis le ticket choisi et celui qu'on survole
+  const enOrdre = () => {
+    const plans = papiers.filter(p => p !== vise && p !== choisi).sort((a, b) => b.x.v - a.x.v);
+    if (choisi && choisi !== vise) plans.push(choisi);
+    if (vise) plans.push(vise);
+    return plans;
+  };
+  function dessinerCarte(coupes) {
+    if (aEnvoyer) { peintre.ecrire(planche); aEnvoyer = false; }
+    let n = 0;
+    for (const s of F.filets) decrireTrait(n++, 3, departFilet(s), G.bout, Math.round(TETE + s) + 0.5, 1);
+    for (const p of coupes) decrireLigne(n++, p, true);
+    for (const p of enOrdre()) if (p.long >= 3) decrireLigne(n++, p, false);
+    if (F.limite < Infinity) decrireTrait(n++, 4, trait.v, Math.max(trait.v, G.bout - 8), TETE + F.limite, 2);
+    peintre.dessiner(n, { taille: [G.W, G.H], dpr: G.dpr, cases: [G.cases[1], G.cases[1] + G.cases[2], G.cases[0]] });
+    if (chutes.nombre || !avant.hidden) {
+      avant.hidden = !chutes.nombre;
+      ga.setTransform(G.dpr, 0, 0, G.dpr, 0, 0); ga.clearRect(0, 0, G.W, G.H);
+      chutes.dessiner();
+    }
+  }
+
   return {
     TETE,
+    pret: () => peintre?.pret().catch(e => { console.warn('Mur : dessin ordinaire', e); renoncer(); }),
+    get recopie() { return !peintre; },                                  // vrai quand le mur est opaque : il recopie l'eau, donc il se redessine avec elle
     get hauteur() { return G ? G.H - QUEUE - PIED - TETE : 0; },        // px : la place du ticket le plus cher
     mesurer(bout) {                                                     // bout : où commence l'échelle des prix, en px
       const cadre = canvas.parentElement, dpr = Math.min(devicePixelRatio || 1, 3), mesures = getComputedStyle(cadre);
@@ -233,23 +327,16 @@ export function creerMur({ canvas, bulle, tickets, couleurs, tons, nomCourt, pri
       for (let e = cadre; e; e = e.offsetParent) { const c = getComputedStyle(e); x += parseFloat(c.left) || 0; y += parseFloat(c.top) || 0; }
       const reste = v => Math.ceil(v * dpr - 0.01) - v * dpr, dx = reste(x), dy = reste(y);
       const W = Math.floor(parseFloat(mesures.width) * dpr - dx + 0.01) / dpr, H = Math.floor(parseFloat(mesures.height) * dpr - dy + 0.01) / dpr;
-      Object.assign(canvas.style, { left: `${dx / dpr}px`, top: `${dy / dpr}px`, width: `${W}px`, height: `${H}px` });
+      for (const c of calques()) Object.assign(c.style, { left: `${dx / dpr}px`, top: `${dy / dpr}px`, width: `${W}px`, height: `${H}px` });
       const pas = (bout - BORDS[0] - BORDS[1]) / papiers.length;
       const large = Math.min(26, pas * (pas < 18 ? 0.8 : 0.75));
       G = { W, H, ecran: dpr, gauche: BORDS[0], pas, large: Math.round(large * dpr / 2) * 2 / dpr, lettre: large, bout };
-      this.affiner(1);
+      affiner(1);
       placer(true);
       poser(trait, bout - 40);
     },
     // loupe : le zoom fait avec les doigts. Rien ne bouge, on dessine seulement plus de pixels
-    affiner(loupe) {
-      if (!G) return;
-      const d = G.dpr = finesse(G.ecran, loupe, G.W, G.H);
-      canvas.width = Math.round(G.W * d); canvas.height = Math.round(G.H * d);
-      G.cases = CASE.map(v => Math.ceil(v * d)); G.creux = Math.round(2 * d);
-      planche.width = papiers.length * G.cases[0]; planche.height = G.cases[1] + G.cases[2];
-      papiers.forEach(p => { p.textes = [{}, {}]; });                   // les textes sont à repeindre à la nouvelle taille
-    },
+    affiner,
     ranger(liste) { liste.forEach((t, i) => { de(t).rang = i; }); ordre = liste.map(de); if (G) placer(); decrireVise(); },
     choisir(t) { choisi = de(t); if (G) placer(); },
     viser: (t, clavier) => viser(t ? de(t) : null, clavier),
@@ -283,7 +370,8 @@ export function creerMur({ canvas, bulle, tickets, couleurs, tons, nomCourt, pri
         }
         p.tete = TETE * p.sortie.v;
         p.long = Math.max(0, p.tete + p.visible + QUEUE * p.queue.v * p.sortie.v);
-        vif = balancer(p, dt) || vif;
+        p.droit = !balancer(p, dt);
+        vif = !p.droit || vif;
       }
       trait.but = gauche; bouge(trait);
       return chutes.avancer(dt, G.H + 20) || vif;
@@ -295,26 +383,18 @@ export function creerMur({ canvas, bulle, tickets, couleurs, tons, nomCourt, pri
         preparer(p, 0, nomCourt(p.t), p === choisi ? tons.creme : tons.encre, tailles(p));
         if (F.ecrit) preparer(p, 1, prix(p.t), p.coupe ? tons.coupe : tons.encre, Math.min(12.5, G.lettre * 0.86));
       }
+      const coupes = papiers.filter(p => p.coupe || p.queue.v < 0.98);
+      if (peintre) return dessinerCarte(coupes);
       g.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
       g.fillStyle = tons.creme; g.fillRect(0, 0, G.W, G.H);
       if (F.trace) { const r = canvas.getBoundingClientRect(); g.drawImage(F.trace, -r.left, -r.top, F.trace.clientWidth, F.trace.clientHeight); }      // le mur est opaque : il recopie la trace de la souris, qui passe derrière lui
       g.strokeStyle = tons.filet; g.lineWidth = 1;
-      for (const s of F.filets) {                                       // un filet part du premier ticket assez long pour l'atteindre
-        const x = papiers.reduce((m, p) => (p.entier >= s - 1 ? Math.min(m, p.x.v) : m), G.bout - 10) - G.pas / 2, y = Math.round(TETE + s) + 0.5;
-        g.beginPath(); g.moveTo(x, y); g.lineTo(G.bout, y); g.stroke();
-      }
-      const coupes = papiers.filter(p => p.coupe || p.queue.v < 0.98);
+      for (const s of F.filets) { const y = Math.round(TETE + s) + 0.5; g.beginPath(); g.moveTo(departFilet(s), y); g.lineTo(G.bout, y); g.stroke(); }
       coupes.forEach(dessinerTrace);
       if (F.ecrit) coupes.forEach(ecrireTrace);
-      const plans = [...papiers].sort((a, b) => b.x.v - a.x.v);         // de droite à gauche : chaque papier passe devant l'épaisseur du suivant, comme les lettres du titre
-      for (const p of plans) if (p !== vise && p !== choisi) dessinerTicket(p);
-      if (choisi && choisi !== vise) dessinerTicket(choisi);
-      if (vise) dessinerTicket(vise);
-      if (F.limite < Infinity) {
-        g.strokeStyle = tons.encre; g.lineWidth = 2; g.setLineDash([9, 7]);
-        g.beginPath(); g.moveTo(trait.v, TETE + F.limite); g.lineTo(G.bout - 8, TETE + F.limite); g.stroke();
-        g.setLineDash([]);
-      }
+      enOrdre().forEach(dessinerTicket);
+      if (ga !== g) { ga.setTransform(G.dpr, 0, 0, G.dpr, 0, 0); ga.clearRect(0, 0, G.W, G.H); }
+      tracerLimite();
       chutes.dessiner();
     },
   };

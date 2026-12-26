@@ -73,7 +73,7 @@ const Counter = (() => {
     o.fillStyle = S.bands[0][1]; o.fillText(str, x, y);
     S.bands.forEach((b, j) => {
       o.fillStyle = j + 1 < S.bands.length ? S.bands[j + 1][1] : grad;
-      o.fillText(str, x, y - unit * b[0]);
+      for (const c of [-0.6, 0, 0.6]) o.fillText(str, x + unit * b[0] * c, y - unit * b[0]);      // comme dans scene.js : rien le long des bords penchés
     });
     o.restore();
     g.drawImage(off, 0, 0);

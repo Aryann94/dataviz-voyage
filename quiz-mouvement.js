@@ -97,6 +97,8 @@ export const defilement = {
     lenis = new Lenis({ lerp: LERP, virtualScroll: brider });
     lenis.on('scroll', ScrollTrigger.update);
   },
+  mesurer() { lenis?.resize(); },                             // la page a changé de hauteur : Lenis ne le voit sinon qu'un peu plus tard
+  placer(y) { if (lenis) lenis.scrollTo(y, { immediate: true, force: true }); else scrollTo(0, y); },      // tout de suite, pour suivre un élément qui change de hauteur
   fermer() { lenis?.destroy(); lenis = bornes = null; trajet = false; },
   // Tant que b = [haut, bas] est donné, la molette ne sort pas de là. Rend false pendant le trajet d'un lien, qui passe quand même
   retenir(b) {
@@ -168,8 +170,8 @@ export function scenesResultat(p) {
 
   // La page change de hauteur (détail d'un critère, 41 pays) : les repères sont recalculés
   let attente = 0;
-  const taille = new ResizeObserver(() => { clearTimeout(attente); attente = setTimeout(() => { if (actif) ScrollTrigger.refresh(); }, 180); });
-  let actif = true;
+  const taille = new ResizeObserver(() => { clearTimeout(attente); attente = setTimeout(() => { if (actif && !tenu) ScrollTrigger.refresh(); }, 180); });
+  let actif = true, tenu = false;
   taille.observe(p.racine);
 
   return {
@@ -178,6 +180,13 @@ export function scenesResultat(p) {
       lumiere.mots = [];
       if (premiere) { const s = couper(el, 'words'); el._masque = { s, t: null }; lumiere.mots = s.words; eclairer(); }
       else ouvrirTexte(el);
+    },
+    // Pendant que le classement change de hauteur, les repères de la fin sont faux : son décor ne bouge plus jusqu'à ce qu'ils soient recalculés
+    tenir(oui) {
+      tenu = oui;
+      if (!actif) return;
+      for (const t of tous) if (t.trigger === p.fin) { if (oui) t.disable(false); else t.enable(false, false); }
+      if (!oui) { defilement.mesurer(); ScrollTrigger.refresh(); }
     },
     pause() { actif = false; vitre = 0; tous.forEach(t => t.disable(false)); defilement.fermer(); },
     reprendre() { actif = true; tous.forEach(t => t.enable(false, false)); defilement.ouvrir(); ScrollTrigger.refresh(); },

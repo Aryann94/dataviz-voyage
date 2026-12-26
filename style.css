@@ -37,6 +37,8 @@ html.lenis-stopped { overflow: clip; }                  /* le défilement doux (
 .trans { position: fixed; inset: 0; z-index: 980; pointer-events: none; clip-path: polygon(0 0, 0 0, 0 0); }
 .trans-voile { z-index: 970; clip-path: none; overflow: hidden; opacity: 0; background: rgba(143, 134, 118, .55); }   /* le ton moyen du paysage */
 .trans-voile i { position: absolute; top: 0; width: 2px; height: 22vh; background: var(--cream); transform: translateY(115vh); }   /* trait uni : un dégradé ici bloque l'écran 0,25 s la première fois */
+.trans-dessin { width: 100%; height: 100%; clip-path: none; }      /* le voile, les traits et les bords en un seul dessin (hublot.js) ; les calques ci-dessus et ci-dessous servent de secours */
+.trans-dessin[hidden] { display: none; }
 .trans-encre { background: var(--ink); }
 .trans-sable { background: var(--sand); }                    /* la bande d'ombre des lettres du titre */
 .en-transition body { overflow: clip; }
@@ -64,6 +66,7 @@ html.lenis-stopped { overflow: clip; }                  /* le défilement doux (
 .menu a[aria-current] { background: var(--dawn); }
 .menu a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .is-loading .menu, .is-arriving .menu { opacity: 0; visibility: hidden; }
+.is-loading .hero-tag { visibility: hidden; }      /* au tout début, le script ne les a pas encore rangés derrière leur cache */
 .menu-replie .menu:not(:focus-within) { top: -96px; }   /* on descend dans la page : il laisse la place, et revient dès qu'on remonte */
 /* Au repos, le menu tient en cinq gouttes, une par page. Au survol et au clavier elles fusionnent en une barre : menu.js dessine
    la forme et donne --m (0 = gouttes, 1 = barre). Un écran tactile n'a pas de survol : le menu y reste ouvert, sans ce dessin. */
@@ -329,6 +332,7 @@ html.lenis-stopped { overflow: clip; }                  /* le défilement doux (
 @media (orientation: portrait) { .pl-counter { top: 50%; } }
 .pl-num { font-size: calc(200 * var(--u)); line-height: 1; }   /* sert d'unité : le canvas fait 1em de haut de chiffre */
 @media (orientation: portrait) { .pl-num { font-size: calc(300 * var(--u)); } }
+.pl-num > span { visibility: hidden; }        /* le nombre écrit dans la page garde la place ; counter.js le remplace par son dessin une fois la police arrivée */
 .pl-canvas { display: block; width: auto; }
 
 /* ===== Moins d'animations, si l'utilisateur l'a demandé ===== */

@@ -124,6 +124,8 @@ const MESURES = [
   { cle: 'distance_paris_km', haut: 'le plus éloigné de Paris', bas: null, hautN: 'les plus éloignés de Paris' },
 ];
 export const RANG_MAX_FAIT = 3;
+// Les pays de milieu de tableau n'ont aucun rang remarquable parmi les 41 : on les compare alors à ceux de leur région. Le Moyen-Orient et l'Océanie sont trop petits pour ça
+const REGIONS = { Europe: "d'Europe", Asie: "d'Asie", Afrique: "d'Afrique", Amériques: "d'Amérique" };
 
 // Faits bruts des pays, à partir des lignes (texte) de pays.csv, scores.csv et unesco_sites.csv
 export function construireFaits(paysBruts, scores, sites) {
@@ -131,7 +133,7 @@ export function construireFaits(paysBruts, scores, sites) {
   const premiere = {};
   for (const s of sites) premiere[s.iso3] = Math.min(premiere[s.iso3] ?? Infinity, +s.annee_inscription);
   return paysBruts.map(p => ({
-    iso3: p.iso3, nom: p.nom_fr, niveau_prix: +p.niveau_prix, unesco_total: +p.unesco_total,
+    iso3: p.iso3, nom: p.nom_fr, region: p.region, niveau_prix: +p.niveau_prix, unesco_total: +p.unesco_total,
     foret_pct: +p.foret_pct, densite_hab_km2: +p.densite_hab_km2, cotes_km: +p.cotes_km,
     pop_villes_1m_pct: +p.pop_villes_1m_pct, zones_protegees_pct: +p.zones_protegees_pct,
     distance_paris_km: distance[p.iso3], sans_littoral: p.sans_littoral === 'true',
@@ -183,6 +185,21 @@ export function leSaviezVous(faits, iso3, maximum = 3) {
       candidats.push({ cle: 'premiere_inscription', sens: -1, rang: r.rang, egaux: r.egaux, texte });
     }
   }
-  candidats.sort((a, b) => a.rang - b.rang || a.egaux - b.egaux);
-  return candidats.slice(0, maximum);
+  const trier = l => l.sort((a, b) => a.rang - b.rang || a.egaux - b.egaux);
+  return [...trier(candidats), ...trier(faitsDeRegion(faits, moi, candidats))].slice(0, maximum);
+}
+// Mêmes mesures, parmi les pays de la région. Sans égalité, et sans répéter une mesure déjà citée
+function faitsDeRegion(faits, moi, dejaDits) {
+  if (!REGIONS[moi.region]) return [];
+  const voisins = faits.filter(f => f.region === moi.region), trouves = [];
+  for (const m of MESURES) {
+    if (dejaDits.some(d => d.cle === m.cle)) continue;
+    for (const sens of [1, -1]) {
+      const adjectif = sens === 1 ? m.haut : m.bas, r = adjectif && rangDe(voisins, m.cle, moi.iso3, sens);
+      if (!r || r.rang > RANG_MAX_FAIT || r.egaux > 1) continue;
+      trouves.push({ cle: m.cle, sens, rang: r.rang, egaux: 1, region: moi.region,
+        texte: `${moi.nom} : ${r.rang === 1 ? 'le' : `${r.rang}ᵉ`} pays ${adjectif} parmi les ${r.total} pays ${REGIONS[moi.region]} de notre sélection.` });
+    }
+  }
+  return trouves;
 }

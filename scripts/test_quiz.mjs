@@ -51,5 +51,5 @@ console.log(JSON.stringify({
   parcours, empreinte: empreinte.digest('hex'),
   parcours_relu: lireParcours(exemple, questions, pays, nombre)?.length ?? 0,
   parcours_faux_refuse: lireParcours('99.0', questions, pays, nombre) === null,
-  faits: Object.fromEntries(brut.map(p => [p.iso3, leSaviezVous(faits, p.iso3, 99).map(({ cle, sens, rang, egaux }) => ({ cle, sens, rang, egaux }))])),
+  faits: Object.fromEntries(brut.map(p => [p.iso3, leSaviezVous(faits, p.iso3, 99).map(({ cle, sens, rang, egaux, region }) => ({ cle, sens, rang, egaux, region }))])),
 }));

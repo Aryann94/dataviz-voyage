@@ -18,6 +18,7 @@ const T = {
   tours: [ec(4.1, 4.4), ec(5.2, 5.5)], francais: ec(4.3, 4.6), afghan: ec(4.72, 4.98), eteint: ec(5.85, 6.25), deroule: ec(5.2, 5.6),
   range: ec(5.9, 6.35), recule: ec(5.9, 6.45), repart: ec(5.98, 6.92),
 };
+const FINESSE = 1.75;                       // points dessinés par pixel, au plus
 const DIRECTS = { FRA: 148, AFG: 20 };      // les nombres écrits sous le globe (projet.html)
 const LAITON = rvb(C.laiton), CLAIR = rvb('#FFFFFF');
 
@@ -58,6 +59,8 @@ export async function creerPresentation(page, { lire, souffler = async () => {},
   await souffler();
 
   // ----- Le rendu -----
+  const taille = () => (canvas.clientWidth ? [canvas.clientWidth, canvas.clientHeight] : [document.documentElement.clientWidth, document.querySelector('.repere')?.offsetHeight || innerHeight]);      // pas encore affiché : la taille de l'écran
+  { const f = Math.min(devicePixelRatio || 1, FINESSE), [l, h] = taille(); canvas.width = Math.floor(l * f); canvas.height = Math.floor(h * f); }      // tout de suite à sa taille : l'agrandir ensuite arrêtait la page jusqu'à 0,4 s
   const rendu = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
   rendu.outputColorSpace = THREE.LinearSRGBColorSpace;      // les couleurs passent telles quelles, comme dans le CSS
   rendu.autoClear = false;
@@ -86,22 +89,24 @@ export async function creerPresentation(page, { lire, souffler = async () => {},
   const suite = calme ? null : await creerSuite?.({ scene, camera, canvas, zone, lire, mur, souffler, decalage: () => decale }), PLUS = suite ? suite.ecrans / ECRANS : 0;
 
   // ----- La taille de l'écran décide des distances -----
-  let M, tapis, machine, titre, phrase, VH0, VH1, cy0, rail, XM = 10, XP = 5, XF, ECART, portrait = null, W = 0, H = 0, cibleA, cibleB, aDessiner = true;
+  let M, tapis, machine, titre, phrase, VH0, VH1, cy0, rail, XM = 10, XP = 5, XF, ECART, portrait = null, W = 0, H = 0, cibleA, cibleB, aDessiner = true, tour = 0, faite = null;
   const jeter = o => { scene.remove(o); o.traverse(m => { m.geometry?.dispose(); }); };
   // Pendant l'ouverture d'une page, elle est agrandie et défile dans son propre cadre : on lit donc sa taille d'origine, et jamais sa place à l'écran
   const defile = () => (page.hidden ? 0 : page.classList.contains('page--entre') ? page.scrollTop : scrollY);
-  const taille = () => (canvas.clientWidth ? [canvas.clientWidth, canvas.clientHeight] : [document.documentElement.clientWidth, document.querySelector('.repere')?.offsetHeight || innerHeight]);      // pas encore affiché : la taille de l'écran
-  function mesurer() {
-    const [l, h] = taille(), dpr = Math.min(devicePixelRatio || 1, 1.75);
+  // En morceaux : la première fois, la page affichée reprend la main entre deux. Ensuite, tout d'un coup
+  function* mesures() {
+    const [l, h] = taille(), dpr = Math.min(devicePixelRatio || 1, FINESSE);
     if (!l || !h || (l === W && h === H && U.uDpr.value === dpr)) return;
     aDessiner = true; W = l; H = h; U.uDpr.value = dpr;
-    rendu.setPixelRatio(dpr); rendu.setSize(W, H, false);
+    rendu.setDrawingBufferSize(W, H, dpr);
     const w = canvas.width, h1 = canvas.height; U.uRes.value.set(w, h1);
     cibleA?.dispose(); cibleB?.dispose();
     const opt = { samples: w * h1 > 2.4e6 ? 2 : 4,      // le lissage des bords prend la moitié du temps de dessin : moins de points quand l'écran est grand
+      resolveDepthBuffer: false, resolveStencilBuffer: false,      // la profondeur ne sert plus après le dessin : la recopier prenait la moitié du temps de la carte graphique
       type: THREE.UnsignedByteType, format: THREE.RGBAFormat, colorSpace: THREE.NoColorSpace };
     cibleA = new THREE.WebGLRenderTarget(w, h1, opt); cibleB = new THREE.WebGLRenderTarget(w, h1, opt);
     F.A.value = cibleA.texture; F.B.value = cibleB.texture;
+    yield;
     const ratio = W / H, etroit = ratio < 0.9;
     camera.aspect = ratio; camera.updateProjectionMatrix();
     VH0 = Math.max(5.4, 4 / ratio);
@@ -112,10 +117,13 @@ export async function creerPresentation(page, { lire, souffler = async () => {},
       if (tapis) { jeter(tapis.g); jeter(machine.g); jeter(titre.plein); jeter(phrase.plein); }
       tapis = creerTapis(rail); scene.add(tapis.g);
       M = etroit ? { l: 3.5, h: 3.1, bas: 0.1, rail } : { l: 5.6, h: 2.85, bas: 0.06, rail };
+      yield;
       machine = creerMachine(M); scene.add(machine.g);
+      yield;
       const t = peindreTitre(etroit ? ['LE', 'PROJET'] : ['LE PROJET'], etroit ? 380 : 420), large = etroit ? 3.5 : 7.3, geo = new THREE.PlaneGeometry(large, large / t.ratio);
       const collage = im => new THREE.ShaderMaterial({ transparent: true, premultipliedAlpha: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { image: { value: im } }, vertexShader: SOMMETS, fragmentShader: 'uniform sampler2D image; varying vec2 vUv; void main() { gl_FragColor = texture2D(image, vUv); }' });
       titre = { plein: new THREE.Mesh(geo, collage(t.plein)), l: large, h: large / t.ratio };
+      yield;
       const q = peindrePhrase(etroit ? ['Avant de partir,', 'on cherche [un pays],', '[les papiers] qu\'il', 'demande et [le prix]', 'sur place.'] : ['Avant de partir, on cherche [un pays],', '[les papiers] qu\'il demande et [le prix] sur place.'],
         etroit ? ['Les réponses se trouvent d\'habitude', 'sur des sites différents.', 'Periple les met au même endroit.'] : ['Les réponses se trouvent d\'habitude sur des sites différents. Periple les met au même endroit.'], etroit ? 120 : 104);
       phrase = { plein: new THREE.Mesh(new THREE.PlaneGeometry(q.ratio, 1), collage(q.image)), ratio: q.ratio };
@@ -135,8 +143,10 @@ export async function creerPresentation(page, { lire, souffler = async () => {},
     const haut = cy0 + VH0 / 2 - (etroit ? 0.5 : 0.66);
     titre.y = etroit ? Math.min(haut - titre.h / 2, V.h + 0.45 + titre.h / 2) : haut - titre.h / 2;
     titre.plein.position.set(0, titre.y, -1.5);
-    suite?.mesurer({ W, H, dpr, VH0, cy0, z0, XF, etroit });
+    yield;
+    if (suite) yield* suite.mesures({ W, H, dpr, VH0, cy0, z0, XF, etroit });
   }
+  const mesurer = () => { for (const _ of mesures()); };
 
   // ----- La souris : l'eau la suit (courant.js), les carreaux se lèvent dessous, et un clic fait sauter la valise -----
   let eau = null, decale = 0;                                    // decale : de combien la scène est remontée, une fois son défilement fini
@@ -300,28 +310,34 @@ export async function creerPresentation(page, { lire, souffler = async () => {},
     F.uEcran.value.set(h0.x / W, h0.y / H, h1.x / W, h1.y / H); F.uArrondi.value = 0.23 * h0.u * U.uDpr.value;
 
     // ----- Dessiner -----
-    const vif = eau?.avancer(dt, { left: 0, top: decale, width: W, height: H }); if (eau) rendu.resetState();
+    const vif = eau?.avancer(dt, { left: 0, top: decale, width: W, height: H }); if (vif) rendu.resetState();
     F.aEau.value = vif && places.length ? 1 : 0; F.eauTrace.value.sourceTexture = eau?.trace ?? null;
     // En haut de page, si rien ne bouge, l'image d'avant reste bonne : la carte graphique se repose
     const trace = suivreTrace(performance.now()), bouge = aDessiner || trace || traceAvant || mur.vif || arrivee < 1 || p > T.phrase[0] * 0.8 || Math.abs(but - tout) > 1e-5 || suite?.vif || saut.y > 0 || Math.abs(saut.v) + Math.abs(saut.e.vitesse) + Math.abs(etiquette.vitesse) + Math.abs(penche.vitesse) > 0.012 || Math.hypot(regard.x - rx, regard.y - ry) > 2e-5 || camera.position.x !== vueAvant.x;
+    // La vue ne défile pas : l'image normale et celle qu'on voit sous l'eau sont refaites à tour de rôle. L'autre a une image de retard, et le travail tombe de moitié
+    const posee = trace && traceAvant && !aDessiner && arrivee >= 1 && Math.abs(but - tout) < 1e-4 && camera.position.distanceToSquared(vueAvant) < 1e-8 && saut.y <= 0;
     vueAvant.copy(camera.position); traceAvant = trace;
     if (!bouge) return;
     // Chaque version n'est dessinée que si on en voit un morceau : l'intérieur sous la trace ou dans l'écran, la couleur partout ailleurs
     const m = 0.3 * h0.u, plein = h0.x < -m && h0.y < -m && h1.x > W + m && h1.y > H + m, ecran = h0.x < W && h1.x > 0, aTout = aDessiner;
-    aDessiner = false;
-    if (aTout || trace || !plein) { camera.layers.set(0); rendu.setRenderTarget(cibleA); rendu.setClearColor(0x000000, 0); rendu.clear(); rendu.render(scene, camera); }
+    aDessiner = false; tour = posee ? 1 - tour : 0;
+    if (tour === 0 && (aTout || trace || !plein)) { camera.layers.set(0); rendu.setRenderTarget(cibleA); rendu.setClearColor(0x000000, 0); rendu.clear(); rendu.render(scene, camera); }
     if (aTout || trace || ecran) {
       camera.layers.set(1);
       // Le rectangle utile : autour de la trace, et l'écran de la machine
       const r = aTout ? [0, 0, W, H] : [ecran ? h0.x : W, ecran ? h0.y : H, ecran ? h1.x : 0, ecran ? h1.y : 0]; if (trace && !aTout) { r[0] = Math.min(r[0], cadre[0]); r[1] = Math.min(r[1], cadre[1]); r[2] = Math.max(r[2], cadre[2]); r[3] = Math.max(r[3], cadre[3]); }
-      const d = U.uDpr.value, x0 = borner(0, cibleB.width, Math.floor(r[0] * d) - 2), x1 = borner(0, cibleB.width, Math.ceil(r[2] * d) + 2), y0 = borner(0, cibleB.height, Math.floor((H - r[3]) * d) - 2), y1 = borner(0, cibleB.height, Math.ceil((H - r[1]) * d) + 2);
-      cibleB.scissorTest = true; cibleB.scissor.set(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0)); rendu.setRenderTarget(cibleB); rendu.setClearColor(0x000000, 0); rendu.clear(); rendu.render(scene, camera);
+      const marge = posee ? W * 0.12 : 0, d = U.uDpr.value, x0 = borner(0, cibleB.width, Math.floor((r[0] - marge) * d) - 2), x1 = borner(0, cibleB.width, Math.ceil((r[2] + marge) * d) + 2), y0 = borner(0, cibleB.height, Math.floor((H - r[3] - marge) * d) - 2), y1 = borner(0, cibleB.height, Math.ceil((H - r[1] + marge) * d) + 2), c = faite, dehors = !c || r[0] < c[0] || r[1] < c[1] || r[2] > c[2] || r[3] > c[3];      // dehors : la trace est sortie de ce qui avait été dessiné, on n'attend pas son tour
+      if (!posee || tour === 1 || dehors) {
+        faite = [r[0] - marge, r[1] - marge, r[2] + marge, r[3] + marge];
+        cibleB.scissorTest = true; cibleB.scissor.set(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0)); rendu.setRenderTarget(cibleB); rendu.setClearColor(0x000000, 0); rendu.clear(); rendu.render(scene, camera);
+      }
     }
     rendu.setRenderTarget(null); rendu.render(finale, oeil);
   }
 
   // ----- Tout ce qui est long la première fois, fait avant qu'on regarde -----
-  mesurer();
+  await laisserFinir(rendu.getContext());
+  for (const _ of mesures()) await souffler();
   await souffler(true);
   await Promise.all([rendu.compileAsync(scene, camera), rendu.compileAsync(finale, oeil)]);
   const images = new Set(); scene.traverse(o => { for (const { value } of Object.values(o.material?.uniforms ?? {})) if (value?.isTexture) images.add(value); });
@@ -348,7 +364,7 @@ export async function creerPresentation(page, { lire, souffler = async () => {},
   page.addEventListener('page:entree', () => { endormie = false; aDessiner = true; lancer(0.35); });
   page.addEventListener('page:sortie', () => { endormie = true; taire(); if (enPassage) { enPassage = false; souris.ici = false; } });
   const boucle = t => {
-    if (coupe || endormie || page.hidden || defile() > zone.offsetHeight) { avant = 0; if (!page.hidden) taire(); return; }
+    if (coupe || endormie || page.hidden || defile() >= zone.offsetHeight - 1) { avant = 0; if (!page.hidden) taire(); return; }
     dessiner(t, avant ? Math.min(0.05, t - avant) : 0.016); avant = t;
   };
   if (window.gsap) gsap.ticker.add(boucle); else rendu.setAnimationLoop(ms => boucle(ms / 1000));

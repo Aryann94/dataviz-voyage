@@ -33,7 +33,7 @@ const lireDonnees = async lire => {
 // ----- Les images des étapes -----
 // Une ligne de texte tient dans une moitié de volet : la charnière ne la coupe jamais. Les hauteurs se comptent donc en demi-rangs (d).
 const LETTRES = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', LILAS = '#C3CBF2';
-function peindre(D, cols, rangs, cw, ch, large) {
+function* peindre(D, cols, rangs, cw, ch, large) {
   const parLigne = Math.floor(4096 / (cols * cw)) || 1, L = parLigne * cols * cw, haut = Math.ceil(ETAPES / parLigne) * rangs * ch, H = haut + Math.ceil((LETTRES.length + 1) / Math.floor(L / cw)) * ch;
   const toile = document.createElement('canvas'); toile.width = L; toile.height = H; const g = toile.getContext('2d');
   g.fillStyle = VOLET; g.fillRect(0, 0, L, H); g.textBaseline = 'alphabetic';
@@ -70,19 +70,23 @@ function peindre(D, cols, rangs, cw, ch, large) {
   // 1. Le prix trouvé
   let e = etape(0); titre(e, 'J\'ai cherché le prix d\'une nuit au Japon.'); e.gros(g0, g1, D.dollars, OR);
   e.texte(large ? nb - 1 : nb - 4, 'Trouvé sur Budget Your Trip, à la main et avec une IA.', LILAS, note);
+  yield;
   // 2. Le même prix, converti
   e = etape(1); titre(e, 'Un script Python l\'a converti en euros.'); e.gros(g0, g1, D.euros, OR);
   e.texte(large ? nb - 1 : nb - 4, 'Puis il a fait pareil pour 40 pays.', LILAS, note);
+  yield;
   // 3. Une ligne par pays, une colonne par fichier
   e = etape(2); titre(e, 'Un code par pays relie tous mes fichiers.');
   if (large) {
     const X = [m, l * 0.155, l * 0.375, l * 0.515, l * 0.835]; ['une nuit', 'passeport français', 'Unesco'].forEach((q, i) => e.ligne(3, q, LILAS, { x: X[i + 2], taille: 0.72, gras: 600 }));
     D.pays.forEach((p, i) => [[p.code, OR], [p.nom], [p.nuit], [p.visa], [`${p.sites} sites`]].forEach(([q, c], k) => e.ligne(4 + i * 2, q, c, { x: X[k], taille: 0.52, n2: 2 })));
   } else D.pays.forEach((p, i) => { const d = 4 + i * 4; e.ligne(d, p.code, OR, { taille: 0.94 }); e.ligne(d, p.nom, CREME, { x: m + 1.8 * cw, taille: 0.94 }); e.ligne(d + 1, `${p.nuit}, ${p.visa}, ${p.sites} sites`, LILAS, note); });
+  yield;
   // 4. Les prix deviennent un dessin
   e = etape(3); titre(e, `Le site compte ${JOURS} jours, puis dessine.`);
   D.postes.forEach((p, i) => { const d = (large ? 2 : 4) + i * (large ? 2 : 3); e.ligne(d, p.nom, CREME, note); e.ligne(d, `${p.total} €`, CREME, { x: l - m, fin: true, ...note }); e.barre(d + 1, p.total / max, p.coul); });
   e.ligne(nb - 2, 'Total', OR, { taille: 0.6, n2: 2 }); e.ligne(nb - 2, `${D.total} €`, OR, { x: l - m, fin: true, taille: 0.6, n2: 2 });
+  yield;
   // 5. Les notes du quiz (scripts/build_scores.py)
   e = etape(4); titre(e, 'Le quiz donne six notes à chaque pays.');
   [['Culture', 'sites de l\'Unesco'], ['Nature', 'forêts, espaces vides'], ['Villes', 'très grandes villes'], ['Prix', '100 = le moins cher'], ['Distance', 'depuis Paris'], ['Mer', 'côtes et chaleur']].forEach(([a, b], i) => {
@@ -91,18 +95,21 @@ function peindre(D, cols, rangs, cw, ch, large) {
   });
   if (large) { e.ligne(nb - 3, `Le premier des ${D.notes} pays a 100, le dernier a 0.`, CREME, note); e.ligne(nb - 2, 'Le pays le plus proche de tes réponses gagne.', LILAS, note); }
   else e.texte(e.texte(nb - 4, `Le premier des ${D.notes} pays a 100, le dernier a 0.`, CREME, note), 'Le pays le plus proche de tes réponses gagne.', LILAS, note);
+  yield;
   // 6. La règle de chaque page, et ce qu'elle ne sait pas
   e = etape(5); titre(e, 'Chaque page suit une règle simple.');
   [['Quiz', 'Il compare tes réponses aux notes des pays.', `Il connaît ${D.notes} pays seulement.`], ['Globe', 'Il colore les pays selon ton visa.', 'Visas de février 2026, en partie vérifiés à la main.'], ['Budget', 'Il multiplie les prix par tes jours.', 'L\'avion n\'est pas compté.']].forEach(([a, b, c], i) => {
     if (large) { const d = [2, 6, 10][i]; e.ligne(d, a, OR, { taille: 0.64, n2: 2 }); e.ligne(d, b, CREME, { x: l * 0.235, taille: 0.84 }); e.ligne(d + 1, c, LILAS, { x: l * 0.235, ...note }); }
     else { const d = 3 + i * 6; e.ligne(d, a, OR, { taille: 0.94 }); e.texte(e.texte(d + 1, b, CREME, note), c, LILAS, note); }
   });
+  yield;
   // 7. Les outils
   e = etape(6); titre(e, 'Fait en HTML, CSS et JavaScript, avec :');
   [['Python', 'range les données'], ['SPARQL', 'lit Wikidata'], ['mapshaper', 'allège la carte'], ['Three.js', 'dessine la 3D'], ['D3', 'trace les cartes'], ['GSAP', 'anime les pages'], ['Lenis', 'adoucit la molette'], ['Web Audio', 'joue les sons'], ['GitHub', 'met en ligne']].forEach(([a, b], i) => {
     if (large) { const x = m + (i % 3) * l * 0.335, d = 3 + Math.floor(i / 3) * 3; e.ligne(d, a, OR, { x, taille: 0.98 }); e.ligne(d + 1, b, CREME, { x, ...note }); }
     else { const d = 3 + i * 2; e.ligne(d, a, OR, { taille: 0.86 }); e.ligne(d, b, CREME, { x: l - m, fin: true, ...note }); }
   });
+  yield;
   // Le tambour : les lettres qui passent entre deux
   T(Math.min(ch * 0.8, cw * 1.2)); const capit = g.measureText('H').actualBoundingBoxAscent, parRang = Math.floor(L / cw), ou = i => [(i % parRang) * cw, haut + Math.floor(i / parRang) * ch]; g.textAlign = 'center';
   const roue = [...LETTRES].map((t, i) => { const [x, y] = ou(i); g.fillStyle = i % 5 ? CREME : OR; g.fillText(t, x + cw / 2, y + (ch + capit) / 2); return [x, y]; }), vierge = ou(LETTRES.length);
@@ -181,7 +188,7 @@ export async function creerPanneau({ scene, camera, canvas, zone, lire, mur, sou
   const allumer = () => lampes.forEach((c, i) => { c.value = rvb(i <= etape ? '#FFF7E6' : '#7A4A2A'); });
 
   const place = { x: 0, y: 0 };
-  function mesurer({ W: l, H: h, dpr, VH0: VH, cy0, z0, XF, etroit }) {
+  function* mesures({ W: l, H: h, dpr, VH0: VH, cy0, z0, XF, etroit }) {
     W = l; H = h; const ratio = W / H, u = H / VH;
     const bas = etroit ? (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dock-h')) || 96) + 22 : 0.05 * H + 8, sommet = etroit ? 24 : 74;
     cols = etroit ? 8 : 16; rangs = etroit ? 10 : 6;
@@ -190,7 +197,7 @@ export async function creerPanneau({ scene, camera, canvas, zone, lire, mur, sou
     place.x = XF + 0.5 * VH * ratio; place.y = cy0 + 0.9 * VH;
     G.x = place.x; G.y = place.y + VH / 2 - (sommet / u + 0.41 + 0.13 + G.h / 2 + (dispoH - G.h) / 2);
     const px = borner(60, 128, Math.round(cw * u * dpr)), py = 2 * Math.round(px * ch / cw / 2);
-    dessin?.t.dispose(); dessin = peindre(D, cols, rangs, px, py, !etroit);
+    dessin?.t.dispose(); dessin = yield* peindre(D, cols, rangs, px, py, !etroit); yield;
     const m = matiereVolets.uniforms; m.image.value = dessin.t; m.uTaille.value.set(cw, ch); m.uFace.value.set(px, py); m.uToile.value.set(dessin.L, dessin.H);
     const n = cols * rangs, geo = volets.geometry; geo.instanceCount = n;
     const at = (nom, k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * k), k); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(nom, a); return a.array; };
@@ -210,7 +217,7 @@ export async function creerPanneau({ scene, camera, canvas, zone, lire, mur, sou
       const f = dessin.faces[n][q.i], k = dessin.cles[n][q.i], pareil = avant >= 0 && k === q.cle; q.cle = k; q.but = f;
       if (direct) { Object.assign(q, { face: f, tombe: false, t: 0, reste: 0, attend: 0, etape: false }); continue; }
       if (pareil && !q.tombe && !q.reste) { q.face = f; continue; }      // même lettre : le volet ne bouge pas
-      q.etape = true; q.reste = (k ? 3 : 2) + Math.floor(Math.random() * 4); if (!q.tombe) q.attend = q.c * 0.016 + q.r * 0.045 + Math.random() * 0.05;
+      q.etape = true; q.muet = false; q.reste = (k ? 3 : 2) + Math.floor(Math.random() * 4); if (!q.tombe) q.attend = q.c * 0.016 + q.r * 0.045 + Math.random() * 0.05;
     }
   }
   let enCours = false;      // les lettres d'une nouvelle étape tournent encore
@@ -225,7 +232,7 @@ export async function creerPanneau({ scene, camera, canvas, zone, lire, mur, sou
           if (!q.tombe) { q.tombe = true; q.t = 0; q.suite = q.reste > 1 ? hasard() : q.but; q.fin = q.reste <= 1; q.duree = q.fin ? DUREE * 1.5 : DUREE * (0.85 + Math.random() * 0.3); }
           q.t += dt / q.duree;
           if (q.t >= 1) {
-            tombes++;
+            if (!q.muet) tombes++;
             q.face = q.suite; q.reste = Math.max(0, q.reste - 1);
             if (q.reste) { q.t -= 1; q.suite = q.reste > 1 ? hasard() : q.but; q.fin = q.reste <= 1; if (q.fin) q.duree = DUREE * 1.5; } else { q.tombe = false; q.t = 0; if (q.face !== q.but) q.reste = 1; }
           }
@@ -244,17 +251,17 @@ export async function creerPanneau({ scene, camera, canvas, zone, lire, mur, sou
   // ----- La souris fait tourner les volets qu'elle touche. Un clic lance une vague -----
   const tourX = ressort(0, 5, 0.9, 1e-4), tourY = ressort(0, 5, 0.9, 1e-4), balance = ressort(0, 5, 0.14, 1e-4), rayon = new THREE.Raycaster(), plan = new THREE.Plane(), pt = new THREE.Vector3(), avant = { x: 0, y: 0, la: false };
   const local = (x, y) => { rayon.setFromCamera({ x: x / W * 2 - 1, y: 1 - y / H * 2 }, camera); plan.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 0, 1).transformDirection(pendu.matrixWorld), pendu.position); return rayon.ray.intersectPlane(plan, pt) ? pendu.worldToLocal(pt.clone()) : null; };
-  const frole = (x, y) => { const p = local(x, y); if (!p) return; const c = Math.floor((p.x + G.l / 2) / G.cw), r = Math.floor((G.h / 2 - p.y) / G.ch); if (c < 0 || r < 0 || c >= cols || r >= rangs) return; const q = cellules[r * cols + c]; if (!q.reste && !q.tombe) { q.reste = 3; q.attend = 0; } };
+  const frole = (x, y) => { const p = local(x, y); if (!p) return; const c = Math.floor((p.x + G.l / 2) / G.cw), r = Math.floor((G.h / 2 - p.y) / G.ch); if (c < 0 || r < 0 || c >= cols || r >= rangs) return; const q = cellules[r * cols + c]; if (!q.reste && !q.tombe) { q.reste = 3; q.attend = 0; q.muet = true; } };      // muet : au passage de la souris, le bruit fatiguait vite
   function clic(x, y) {
     if (loin) return false;
     camera.updateMatrixWorld(); const p = local(x, y); if (!p || Math.abs(p.x) > G.l / 2 + 0.2 || Math.abs(p.y) > G.h / 2 + 0.2) return false;
-    for (const q of cellules) if (!q.reste && !q.tombe) { q.reste = 3; q.attend = Math.hypot(q.x - p.x, q.y - p.y) * 0.16; }
+    for (const q of cellules) if (!q.reste && !q.tombe) { q.reste = 3; q.muet = false; q.attend = Math.hypot(q.x - p.x, q.y - p.y) * 0.16; }
     balance.vitesse += borner(-1, 1, p.x) * 0.12; tourX.vitesse -= 0.5; return true;
   }
 
   const poserPanneau = () => { pendu.position.set(G.x, G.y, 0); pendu.rotation.set(tourX.v - 0.03, tourY.v, balance.v * 0.2); ombre.position.set(G.x - 0.5 + tourY.v * 0.6, G.y - 0.62, MUR.z + 0.02); ombre.rotation.z = pendu.rotation.z; pendu.updateMatrixWorld(); };
   const suite = {
-    ecrans: ECRANS, place, mesurer, clic, vif: false,
+    ecrans: ECRANS, place, mesures, clic, vif: false,
     // Tant que les lettres tournent, on ne quitte pas l'étape : entre quels écrans défilés on peut aller. Dedans, on défile librement
     get limite() { return enCours && !loin && etape >= 0 ? [etape ? MONTE[1] + etape * PAS + 0.005 : -1e3, MONTE[1] + (etape + 1) * PAS - 0.01] : null; },
     // s : les écrans défilés depuis la fin de la valise. Rend le chemin fait par la caméra, de 0 à 1

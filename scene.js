@@ -596,7 +596,7 @@ async function makeTitle() {
       o.fillStyle = T.bands[0][1]; o.fillText(ch, pad, y);
       T.bands.forEach((b, j) => {
         o.fillStyle = j + 1 < T.bands.length ? T.bands[j + 1][1] : grad;
-        o.fillText(ch, pad, y - px * b[0]);
+        for (const c of [-0.6, 0, 0.6]) o.fillText(ch, pad + px * b[0] * c, y - px * b[0]);      // aussi sur les côtés : les bandes restent sous la lettre, sans remonter le long des bords penchés
       });
       o.restore();
     }
@@ -847,7 +847,7 @@ export async function init({ onProgress = () => {} } = {}) {
     }
 
     // L'eau : elle dessine avec le même contexte que three.js, qui doit ensuite tout reprendre à zéro
-    if (dt > 0 && water?.avancer(dt, canvas.getBoundingClientRect())) {
+    if (dt > 0 && water?.avancer(dt, () => canvas.getBoundingClientRect())) {
       renderer.resetState();
       DUO.eauTrace.value.sourceTexture = water.trace;
     }

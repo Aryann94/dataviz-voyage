@@ -8,6 +8,7 @@ import {
   defilement, fermerBloc, fermerRelief, fermerTexte, insecable, ouvrirBloc, ouvrirRelief, ouvrirTexte, rendre, scenesResultat, vivant,
 } from './quiz-mouvement.js';
 import { creerCourant } from './quiz-courant.js';
+import { creerEncre } from './quiz-encre.js';
 import { creerRoue } from './quiz-roue.js';
 import { creerRelief } from './relief.js';
 import { creerPied } from './pied.js';
@@ -34,6 +35,12 @@ let occupe = false;               // une question à la fois
 let animations = [];
 let scenes = null;                // les scènes au défilement de la page de résultat
 let pied = null;                  // le pied de page, sous le résultat
+// Le dernier quiz terminé dans ce navigateur : en revenant sur la page, on retrouve son résultat. Un lien partagé n'y touche pas
+const memoire = {
+  lire() { try { return JSON.parse(localStorage.getItem('quiz-fait')); } catch (e) { return null; } },      // navigation privée : rien n'est retenu
+  garder(iso3, reponses) { try { localStorage.setItem('quiz-fait', JSON.stringify({ iso3, reponses: coderParcours(reponses) })); } catch (e) {} },
+  oublier() { try { localStorage.removeItem('quiz-fait'); } catch (e) {} },
+};
 let montre = null;                // le pays dont parle la page de résultat : le bouton flottant y mène
 
 // Le quiz reste en mémoire quand on visite une autre page : caché, il ne touche ni à l'adresse ni au défilement
@@ -70,6 +77,7 @@ function ecran(nom, ...contenu) {
   animations = [];
   scenes?.fin();
   scenes = null;
+  page.classList.remove('suite-attend', 'pied-attend');
   page.dataset.ecran = nom;
   racine.replaceChildren(...contenu.filter(Boolean));
   if (enRetrait()) page.dataset.y = 0; else scrollTo({ top: 0, behavior: 'instant' });      // un nouvel écran se montre du haut, même préparé pendant qu'on est ailleurs
@@ -168,6 +176,7 @@ function accueil(duree = 0) {
   const phrase = h('p', { text: 'Douze questions, un pays parmi 41.' }), bas = h('div', { class: 'depart-bas' },
     h('button', { class: 'btn btn--primary btn--grand', type: 'button', onclick: () => partir() }, 'Commencer', fleche('bas')));
   roue = creerRoue(D.pays, courant?.preparer);
+  if (page.hidden) roue.arreter();      // préparée d'avance : elle ne tourne pas derrière une autre page
   ecran('depart', h('section', { class: 'depart' }, h('div', { class: 'depart-titre' }, titre, phrase), bas, roue.element));
   if (page.hidden) return;
   arriver();
@@ -248,6 +257,7 @@ function poser(reponses, sens = 1) {
     if (occupe) return;
     occupe = true;
     bouton.classList.add('choisi');
+    encre?.choisir(bouton);
     const suite = [...reponses, { q: suivante, o: i }];
     if (suite.length === D.nombre) { quitter(bouton, 1).then(() => revelation(suite)); window.Sound?.whoosh(undefined, 0.15); return; }
     window.Sound?.whoosh(0.3, 0.15);
@@ -256,19 +266,15 @@ function poser(reponses, sens = 1) {
     quitter(bouton, 1).then(() => poser(suite));
   };
   const cartes = q.options.map((o, i) => {
-    const encre = !duel && h('span', { class: 'touche-encre', 'aria-hidden': 'true' });
+    const encre = !duel && h('span', { class: 'touche-encre', 'aria-hidden': 'true' }, h('span', { class: 'choix-texte' }, h('strong', { text: o.titre })));
     const bouton = h('button', { class: duel ? 'photo-choix' : 'touche-choix', type: 'button', onclick: () => choisir(i, bouton) },
       duel ? h('span', { class: 'fenetre' }, Object.assign(preparerAffiche(photos[i]), { alt: photos[i].description })) : encre,
       h('span', { class: 'choix-texte' }, h('strong', { text: o.titre })));
-    if (encre) {                                                     // l'encre part de l'endroit où entre la souris
-      const placer = ev => { const r = bouton.getBoundingClientRect(); encre.style.setProperty('--x', `${ev.clientX - r.left}px`); encre.style.setProperty('--y', `${ev.clientY - r.top}px`); };
-      bouton.addEventListener('pointerenter', placer);
-      bouton.addEventListener('pointerleave', placer);
-    }
     return bouton;
   });
   const choix = h('div', { class: `choix ${duel ? 'choix--photos' : 'choix--touches'} souris-immobile`, style: `--n:${q.options.length}` }, cartes);
-  choix.addEventListener('pointermove', () => choix.classList.remove('souris-immobile'), { once: true });   // la carte restée sous la souris n'a pas l'air déjà choisie
+  const encre = survolable || !duel ? creerEncre(choix, cartes, { calme }) : null;
+  choix.addEventListener('pointermove', ev => { choix.classList.remove('souris-immobile'); encre?.reveiller(ev); }, { once: true });   // la carte restée sous la souris n'a pas l'air déjà choisie
   const retour = () => {
     if (occupe) return;
     occupe = true;
@@ -304,8 +310,9 @@ document.addEventListener('keydown', ev => {                       // 1 à 4 : r
 
 // ----- L'arrivée : le classement défile du dernier au premier -----
 function revelation(reponses) {
-  if (calme) return resultat(reponses);
   const { classement } = etat(D.questions, D.pays, reponses, D.nombre), gagnant = classement[0].pays.iso3;
+  memoire.garder(gagnant, reponses);
+  if (calme) return resultat(reponses);
   const ordre = [...classement].reverse();
   const lignes = ordre.map((l, i) => h('li', {}, h('b', { text: classement.length - i }), h('span', { text: l.pays.nom })));
   const liste = h('ol', { 'aria-hidden': 'true' }, lignes);
@@ -482,6 +489,7 @@ function resultat(reponses, enchaine = false) {
   const { profil: prof, classement: initial } = etat(D.questions, D.pays, reponses, D.nombre);
   adresse(`#r=${coderParcours(reponses)}`);
   occupe = false;
+  const retrouve = !['question', 'arrivee'].includes(page.dataset.ecran) && memoire.lire()?.reponses === coderParcours(reponses);      // son résultat d'une visite précédente : de quoi le refaire tout de suite
   const gagnant = initial[0], dernier = initial[initial.length - 1];
   window.Pages?.designer(gagnant.pays.iso3, coderParcours(reponses));      // Passeports et Budget s'ouvriront dessus
   const importances = prof.map(p => p.importance);
@@ -500,7 +508,8 @@ function resultat(reponses, enchaine = false) {
     h('div', { class: 'pays-actions' },
       h('button', { class: 'btn btn--primary', type: 'button', onclick: () => comparer(gagnant.pays.iso3) }, 'Pourquoi ce pays ?', fleche('bas')),
       creerLien(versPasseports(gagnant.pays.iso3, gagnant.pays.nom))),
-    h('button', { class: 'lien', type: 'button', text: `À l'opposé de toi : ${dernier.pays.nom} (${entier.format(dernier.ressemblance)} %)`, onclick: () => comparer(dernier.pays.iso3) }));
+    h('button', { class: 'lien', type: 'button', text: `À l'opposé de toi : ${dernier.pays.nom} (${entier.format(dernier.ressemblance)} %)`, onclick: () => comparer(dernier.pays.iso3) }),
+    retrouve && h('button', { class: 'lien', type: 'button', text: 'Refaire le quiz', onclick: refaire }));
   const bas = h('div', { class: 'pays-bas' }, texte, suitePays);
   const fixe = h('div', { class: 'pays-fixe' }, h('div', { class: 'pays-scene' }, cadre, tampon, titre), bas);
   const tete = h('section', { class: 'pays' }, fixe);
@@ -577,8 +586,41 @@ function resultat(reponses, enchaine = false) {
     lignes.set(l.pays.iso3, { li: h('li', {}, bouton), bouton, barre, rang, valeur });
     liste.append(lignes.get(l.pays.iso3).li);
   }
-  const plusDePays = h('button', { class: 'btn btn--petit', type: 'button', onclick: () => { e.tout = !e.tout; majClassement(false); if (!e.tout) liste.scrollIntoView({ block: 'nearest' }); } });
+  const plusDePays = h('button', { class: 'btn btn--petit', type: 'button', onclick: () => deplier() });
+  // La liste s'ouvre et se replie en grandissant : la console, collée à l'écran, glisse avec elle. Repliée, elle descend derrière le bouton, qui reste sous la souris
+  let pli = null;
+  function deplier() {
+    pli?.progress(1);
+    const ouvre = !e.tout, avant = liste.offsetHeight, moi = lignes.get(e.actif).li, place = moi.offsetTop, haut = scrollY;      // lu maintenant : mesurer la liste repliée raccourcit la page un instant, et le navigateur remonte
+    e.tout = ouvre;
+    majClassement(false);
+    if (calme) { if (!ouvre) liste.scrollIntoView({ block: 'nearest' }); return; }
+    const apres = liste.offsetHeight, ecart = moi.offsetTop - place;      // la ligne du pays comparé, hors des dix premiers, rejoint son rang
+    if (!ouvre) for (const d of lignes.values()) d.li.hidden = false;
+    const v = { t: 0 };
+    const poser = () => {
+      liste.style.height = `${avant + (apres - avant) * v.t}px`;
+      if (ecart) moi.style.transform = `translateY(${ecart * (ouvre ? v.t - 1 : v.t)}px)`;
+      if (!ouvre && !page.hidden && !page.inert) defilement.placer(haut + (apres - avant) * v.t);
+    };
+    liste.classList.add('se-plie');
+    document.documentElement.classList.add('liste-bouge');
+    scenes?.tenir(true);
+    moi.classList.toggle('voyage', !!ecart);
+    poser();
+    pli = gsap.to(v, { t: 1, duration: 0.85, ease: 'power3.inOut', onUpdate: poser,
+      onComplete() {
+        pli = null;
+        liste.style.height = moi.style.transform = '';
+        liste.classList.remove('se-plie');
+        document.documentElement.classList.remove('liste-bouge');
+        moi.classList.remove('voyage');
+        if (!ouvre) majClassement(false);
+        scenes?.tenir(false);
+      } });
+  }
   function majClassement(animer) {
+    pli?.progress(1);
     const avant = animer && !calme ? new Map([...lignes].map(([k, d]) => [k, d.li.hidden ? null : d.li.offsetTop])) : null;
     e.courant = classer(D.pays, prof, e.facteurs);
     const note = e.tri === null ? l => l.ressemblance : l => l.pays.scores[e.tri];
@@ -653,12 +695,15 @@ function resultat(reponses, enchaine = false) {
 
   // 5) La fin : retour dans l'espace, le pays gagnant épinglé sur le globe
   const finTitre = relief('p', 'Bon voyage');
-  const finActions = h('div', { class: 'fin-actions' }, h('button', { class: 'btn btn--primary', type: 'button', onclick: () => accueil() }, 'Refaire le quiz'));
+  const finActions = h('div', { class: 'fin-actions' }, h('button', { class: 'btn btn--primary', type: 'button', onclick: refaire }, 'Refaire le quiz'));
   const fin = h('section', { class: 'fin' }, finTitre, finActions);
 
   const ancienne = racine.querySelector('.rouleau li:last-child span')?.getBoundingClientRect();
   const terre = !calme && page.dataset.ecran === 'arrivee' ? decor.double() : null;
   ecran('resultat', tete, face, saviez, etsi, fin);
+  // À la fin du quiz, le nom du pays est en plein mouvement : la suite de la page, qu'on ne voit pas encore, arrive après lui. Au premier geste, elle arrive tout de suite
+  const enSuite = enchaine && !calme && !enRetrait();
+  if (enSuite) page.classList.add('suite-attend', 'pied-attend');
   { const { href } = versPasseports(gagnant.pays.iso3, gagnant.pays.nom); pied.mener(href, href.startsWith('budget') ? 'Budget' : 'Passeports'); }      // le pied de page mène au même endroit que le bouton flottant
   if (terre) fixe.prepend(terre.boite);
   decor.fin(fin, gagnant.pays.iso3);
@@ -668,16 +713,24 @@ function resultat(reponses, enchaine = false) {
   } else decor.approcher(1);
   cadrerPays();
   majEtSi(false);
-  majFaits();
+  if (!enSuite) majFaits();
   titre.focus({ preventScroll: true });
   page.installer = () => {
     if (scenes || calme || enRetrait()) return;
+    page.classList.remove('suite-attend');
+    if (enSuite && !faits.length) majFaits();
     scenes = scenesResultat({ racine, tete, fixe, face, titreFace, sousFace, radar: radar.zone, criteres: listeCriteres, saviez, visiere, titreSaviez, titreEtsi, sousEtsi,
       console: consoleEtsi, tris: barreTris, rangs: liste, fin, finTitre, finActions, approcher: decor.approcher });
     if (faits.length) montrerFait(0);
     scenes.reprendre();
   };
-  page.installer();
+  if (!enSuite) page.installer();
+  else {
+    const GESTES = ['wheel', 'touchstart', 'keydown', 'pointerdown'], installer = () => { GESTES.forEach(g => removeEventListener(g, installer, true)); if (tete.isConnected) page.installer(); };
+    GESTES.forEach(g => addEventListener(g, installer, { capture: true, passive: true }));
+    animations.push(gsap.delayedCall(1.5, installer), gsap.delayedCall(2.4, () => page.classList.remove('pied-attend')));
+    addEventListener('scroll', () => page.classList.remove('pied-attend'), { once: true, passive: true });
+  }
 
   if (calme || page.hidden) return;
   if (ancienne) window.Sound?.whoosh();                             // au plus fort quand le titre et la photo vont le plus vite. Rien quand on ouvre un lien partagé
@@ -703,10 +756,12 @@ function resultat(reponses, enchaine = false) {
   ouvrirBloc(suitePays.children, { delai: suite + 1 });
 }
 
+function refaire() { memoire.oublier(); accueil(); }
+
 // ----- Démarrage -----
 function ouvrirDepuisAdresse() {
   const t = /^#r=(.+)$/.exec(location.hash);
-  const parcours = t && lireParcours(decodeURIComponent(t[1]), D.questions, D.pays, D.nombre);
+  const texte = t ? decodeURIComponent(t[1]) : memoire.lire()?.reponses, parcours = texte && lireParcours(texte, D.questions, D.pays, D.nombre);
   if (parcours) resultat(parcours); else accueil();
 }
 

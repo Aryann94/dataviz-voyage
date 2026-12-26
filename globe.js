@@ -198,6 +198,7 @@ export async function creerGlobe(canvas, { monde, place, gene, souffler, calme =
   const parCode = new Map(pays.map((p, i) => [p.code, i]));
   const parIso3 = new Map(pays.filter(p => p.iso3).map(p => [p.iso3, p]));
 
+  { const f = Math.min(devicePixelRatio || 1, DPR_MAX), [l, h] = canvas.clientWidth ? [canvas.clientWidth, canvas.clientHeight] : [innerWidth, Math.max(innerHeight, 520)]; canvas.width = Math.floor(l * f); canvas.height = Math.floor(h * f); }      // tout de suite à sa taille : l'agrandir ensuite arrêtait la page 0,1 s
   const rendu = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   let eau = creerEau(rendu.getContext());              // null en mouvement réduit, ou si la carte graphique ne sait pas faire
   const style = getComputedStyle(document.documentElement);
@@ -334,8 +335,7 @@ export async function creerGlobe(canvas, { monde, place, gene, souffler, calme =
     if (w === W && h === H) return true;
     W = w; H = h;
     const dpr = Math.min(devicePixelRatio || 1, DPR_MAX);
-    rendu.setPixelRatio(dpr);
-    rendu.setSize(W, H, false);
+    rendu.setDrawingBufferSize(W, H, dpr);
     U.uEcran.value.set(W, H); U.uForme.value = W / H; U.uDpr.value = dpr;
     situer();
     return true;
@@ -412,11 +412,12 @@ export async function creerGlobe(canvas, { monde, place, gene, souffler, calme =
     }
     approcher(dt);
     if (vol.avancer(dt, R * etat.zoom)) aDessiner = true;
-    if (eau?.avancer(dt, canvas.getBoundingClientRect())) {      // elle dessine avec le même contexte que three.js, qui doit ensuite tout reprendre à zéro
+    if (eau?.avancer(dt, () => canvas.getBoundingClientRect())) {      // elle dessine avec le même contexte que three.js, qui doit ensuite tout reprendre à zéro
       rendu.resetState();
       U.eauVitesse.value.sourceTexture = eau.vitesse; U.eauTrace.value.sourceTexture = eau.trace;
       aDessiner = true;
     }
+    if (vague || tour) window.Pages?.animer(700);      // les autres pages attendent la fin du mouvement pour se préparer
     if (!aDessiner && !vague && !tour) return;
     aDessiner = false;
     dessiner();

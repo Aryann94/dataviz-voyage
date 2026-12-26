@@ -6,6 +6,7 @@ const MAX = 90;                        // au-delà, les morceaux suivants dispar
 export function creerChutes(g, { couleurs, tons }) {
   let liste = [];
   return {
+    get nombre() { return liste.length; },
     // x, y : le centre du morceau. parts : [{ k, haut, h }], ses couleurs depuis le haut. angle : 0 pour un ticket suspendu, un quart de tour s'il est couché.
     ajouter({ x, y, large, long, parts, vx = 0, angle = 0 }) {
       if (long < 4 || liste.length >= MAX) return;

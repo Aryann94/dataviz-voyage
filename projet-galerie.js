@@ -151,7 +151,7 @@ export async function creerGalerie(zone, photos) {
     if (!W || !canvas.clientWidth) return;
     if (tenue && performance.now() > tenue && !main) { tenue = 0; viser(proche(x.but)); }      // plus rien ne la pousse : elle se cale sur une image
     x.raideur = main ? POIDS.main : POIDS.libre;
-    const bouge = avancer(x, dt), vif = eau.avancer(dt, canvas.getBoundingClientRect());
+    const bouge = avancer(x, dt), vif = eau.avancer(dt, () => canvas.getBoundingClientRect());
     if (aPoser.length) { aPoser.shift()(); vieux = ''; }
     for (const c of cartes) {
       const loin = Math.abs(autour(c.x - x.v)) - W / 2 - c.l / 2;
