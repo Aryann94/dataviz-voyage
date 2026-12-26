@@ -170,7 +170,7 @@ export function creerPied({ page, piste, leve, hauteur, suivante, remonter, bas,
     if (p > 0) eau?.avancer(ms / 1000);
   }
   const taille = new ResizeObserver(() => { mesurer(); image(); });
-  for (const e of [pied, titre, piste]) taille.observe(e);      // la page Projet grandit quand ses photos arrivent
+  for (const e of [pied, titre, titre.querySelector('.mot'), piste]) taille.observe(e);      // la page Projet grandit quand ses photos arrivent, et le mot s'élargit quand la police arrive
   addEventListener('resize', () => { mesurer(); image(); });
   page.addEventListener('page:entree', () => { mesurer(); image(); });
   page.addEventListener('page:sortie', () => document.documentElement.classList.remove('au-pied'));

@@ -19,6 +19,8 @@ const mesure = document.createElement('canvas').getContext('2d');
 const calque = document.createElement('canvas');
 const PAPIER = { willReadFrequently: true };             // peint par le processeur : à la toute première visite, la carte graphique s'arrêtait 0,5 s pour apprendre à dessiner ces lettres
 
+const largeurLogo = () => { mesure.font = police(1000); return (LOGO.large * (mesure.measureText('E').actualBoundingBoxAscent - 1) / LOGO.haut) / 1000 + CONTOUR; };      // en parts de la taille du texte
+
 function peindre(lettre, px) {
   const dpr = Math.min(devicePixelRatio || 1, DPR_MAX), p = px * dpr, l = lettre.dataset.l, { fond, bandes } = lettre.prise ? PRISE : REPOS;
   mesure.font = police(p);
@@ -80,9 +82,12 @@ async function attendre(titre) {
     const t = file[0], page = t.closest('.page');
     while (page?.matches('[data-attendre], [data-suite]') && !page.hidden || window.Pages?.occupe) await new Promise(r => setTimeout(r, 60));
     if (page?.hidden || t._px || !t.isConnected) continue;      // cachée : ResizeObserver la redemandera quand elle s'ouvrira
-    const px = parseFloat(getComputedStyle(t).fontSize);
-    for (const l of t.querySelectorAll('.lettre')) { await new Promise(r => requestAnimationFrame(() => setTimeout(r))); if (t._px) break; peindre(l, px); }
-    t._px ||= px;
+    const taille = () => parseFloat(getComputedStyle(t).fontSize);
+    for (let px = 0; !t._px && Math.abs(taille() - px) >= 0.5;) {      // la taille a changé pendant qu'on peignait : on reprend. Sinon les lettres restaient trop bas
+      px = taille();
+      for (const l of t.querySelectorAll('.lettre')) { await new Promise(r => requestAnimationFrame(() => setTimeout(r))); if (t._px || Math.abs(taille() - px) >= 0.5) break; peindre(l, px); }
+      if (Math.abs(taille() - px) < 0.5) t._px ||= px;
+    }
   }
 }
 // Les titres d'une page encore cachée, une lettre à la fois. Un titre dont la taille dépend de sa boîte sera repeint à l'ouverture
@@ -151,6 +156,6 @@ export function creerRelief(balise, texte, { classe = '', vivant = false, tard =
     e.append(m);
   }
   suivi.observe(e);
-  pret.then(() => peindreTitre(e));
+  pret.then(() => { for (const l of e.querySelectorAll('[data-logo]')) l.style.width ||= `${largeurLogo()}em`; peindreTitre(e); });      // le P du logo a sa largeur avant d'être peint : le pied de page mesure le mot entre les deux
   return e;
 }
