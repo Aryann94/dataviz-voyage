@@ -18,6 +18,7 @@ const REST = {                     // où il se pose (y plus petit = plus bas, d
 const MAX_SIZE  = 0.95;                              // écran étroit : sa hauteur ne dépasse pas 95 % de la largeur
 const TOUCH     = matchMedia('(pointer: coarse)').matches;
 const MAX_DPR   = TOUCH ? 1.5 : 2;
+const MAX_POINTS = 2.2e6;              // points à colorier par image. Au-delà (grand écran), la scène est un peu moins fine que l'écran : une carte graphique au ralenti perdait la moitié des images pendant l'arrivée
 
 // ===== Réglages : le déroulé =====
 const ENTER_MS    = 700;               // 1) il entre par le haut
@@ -73,7 +74,7 @@ const LINE_RATE  = 2.4;                // hauteurs d'écran par seconde à plein
 const LINE_LEN   = 0.45;               // longueur à pleine vitesse (en hauteurs d'écran)
 const IDLE_SPEED = 0.1;                // vitesse résiduelle une fois arrivé (0 = ciel calme)
 const FAN        = 0.12;               // éventail : les traits s'écartent vers le haut
-const IDLE_FPS   = 60;                 // plafond au repos
+const PAS       = 9.5;                // ms au moins entre deux images : 60 par seconde sur un écran de 60, 72 sur un écran de 144. Un rythme régulier : au-delà, un portable n'arrivait plus à envoyer l'image à l'écran et en sautait au hasard
 
 // ===== Réglages : le paysage =====
 // drop : descente du plan (en hauteurs d'image) | depth : part de parallaxe et de zoom | rise : montée à l'arrivée
@@ -674,7 +675,8 @@ export async function init({ onProgress = () => {} } = {}) {
   const canvas = document.getElementById('scene');
   const still  = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: !TOUCH });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, MAX_DPR));
+  const finesse = (w = innerWidth, h = innerHeight) => Math.min(devicePixelRatio || 1, MAX_DPR, Math.sqrt(MAX_POINTS / (w * h)));
+  renderer.setPixelRatio(finesse());
   let water = still ? null : creerEau(renderer.getContext(), { trace: REVEAL.size });      // null : pas de révélation
   const waterReady = water?.chauffer(() => renderer.resetState());
 
@@ -908,7 +910,7 @@ export async function init({ onProgress = () => {} } = {}) {
   function fit(draw = true) {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, MAX_DPR));   // suit le zoom du navigateur
+    renderer.setPixelRatio(finesse(w, h));                             // suit le zoom du navigateur
     renderer.setSize(w, h, false);
     renderer.getDrawingBufferSize(DUO.uScreen.value);
     camera.aspect = w / h;
@@ -931,8 +933,7 @@ export async function init({ onProgress = () => {} } = {}) {
 
   function frame(ms) {
     raf = requestAnimationFrame(frame);
-    const resting = ms - fallStart >= FALL_MS + ARRIVE_MS;
-    if (resting && ms - last < 1000 / IDLE_FPS - 2) return;
+    if (ms - last < PAS) return;
     const dt = Math.min(Math.max(ms - last, 0) / 1000, 0.05);
     last = ms;
     apply(ms, dt);

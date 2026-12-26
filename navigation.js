@@ -18,7 +18,7 @@ const Pages = (() => {
   const ATTENTE_MAX = 4000;             // ms : au-delà, on ouvre même si la page n'a pas fini de se préparer
   // Les autres pages se préparent pendant qu'on regarde celle-ci. En ms : le calme qu'il faut après un geste, après un défilement, après l'ouverture d'une page et devant l'entrée ;
   // ce qu'on accepte d'attendre, en tout, que la souris s'arrête ; le calcul d'affilée, en douce puis quand on attend la page.
-  const AVANCE = { geste: 500, defile: 250, page: 2500, entree: 1500, patience: 6000, douce: 8, pressee: 12 };
+  const AVANCE = { geste: 500, defile: 250, page: 2500, entree: 1500, patience: 6000, reprise: 3000, douce: 8, pressee: 12 };
   const AVEC_PAYS = ['passeports.html', 'budget.html'];      // les pages qui savent s'ouvrir sur un pays (?pays=JPN)
 
   const racine = document.documentElement;
@@ -155,7 +155,7 @@ const Pages = (() => {
   // La première ouverture d'une page demande de tout lire, de tout calculer et de tout dessiner une première fois : 1 à 5 secondes.
   // Ce travail est fait avant qu'on la demande, par petits bouts, quand rien ne bouge. Au clic, elle est prête.
   let attendue = null;                  // la page dont le lien est survolé ou cliqué : elle passe devant. Une fois cliquée, sans ménagement
-  let libre = 0, seuil = 0, patience = AVANCE.patience;      // libre : l'heure à partir de laquelle on ne gêne plus. seuil : la même, devant l'entrée de l'accueil
+  let libre = 0, seuil = 0, patience = AVANCE.patience;      // libre : l'heure à partir de laquelle on ne gêne plus. seuil : la même, devant l'entrée de l'accueil. patience : la souris bouge sans s'arrêter, un seul morceau passe quand même, puis on attend de nouveau. Avant, tout le reste passait d'un coup sous la souris
   const retarder = ms => { libre = Math.max(libre, performance.now() + ms); };
   let jeu = 0;                          // une animation joue jusqu'à cette heure : on ne prépare rien, même à bout de patience
   const animer = ms => { jeu = Math.max(jeu, performance.now() + ms); };
@@ -172,7 +172,7 @@ const Pages = (() => {
       const t = performance.now();
       if (entree()) { if (t > (seuil ||= t + AVANCE.entree)) return; }
       else if (enScene()) animer(AVANCE.page);
-      else if (t > glisse && t > jeu) { if (nom === attendue || t > libre || patience <= 0) return; patience -= 50; }
+      else if (t > glisse && t > jeu) { if (nom === attendue || t > libre) return; if ((patience -= 50) <= 0) { patience = AVANCE.reprise; return; } }
       await pause(50);
     }
   }
