@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { creerEau, souris, TRACEE, TONS } from './courant.js';
 import { defilement } from './quiz-mouvement.js';
 import { calme, borner, ressort, avancer } from './ressort.js';
-import { laisserFinir, premierDessin } from './chauffe.js';
+import { laisserFinir, premierDessin, preparerAPart } from './chauffe.js';
 import { VUE, V, TRACE, BIAIS, MUR, C, AXES, U, SOMMETS, entre, part, rvb, piece, image, peindreTitre, peindrePhrase, creerValise, creerBoussole, creerGlobe, creerTicket, creerTapis, creerMachine, creerMur } from './projet-objets.js';
 
 // ----- Le déroulé, en écrans défilés. La présentation en fait un de plus (.pj-presentation, projet.css) -----
@@ -70,15 +70,20 @@ export async function creerPresentation(page, { lire, souffler = async () => {},
   // ----- Le montage -----
   const valise = creerValise([[photos[0], 'JAPON', -0.2, 0.06, 0.84, 1.12, -0.09], [photos[1], 'ÉGYPTE', 1.21, 0, 0.56, 0.74, 0.09], [photos[2], 'ISLANDE', -1.21, -0.02, 0.56, 0.74, 0.1], [photos[3], 'BRÉSIL', 0.41, -0.46, 0.5, 0.66, 0.13]]);
   await souffler();
+  const mur = creerMur(); scene.add(mur.g, valise.g);
+  rendu.compile(scene, camera); rendu.compile(finale, oeil);      // la carte graphique fabrique ces programmes de son côté pendant qu'on monte le reste
+  await souffler();
   const boussole = creerBoussole(AXES.map(([k]) => +japon[`score_${k}`]));
   await souffler();
   const globe = creerGlobe(topo, francais, afghan);
   await souffler();
   const ticket = creerTicket(new Map(prixJapon.filter(l => l.niveau === 'moyen').map(l => [l.categorie, +l.montant_eur_jour])), prixJapon.map(l => `${l.niveau},${l.categorie},${l.montant_eur_jour}`));
-  const mur = creerMur(), ombre = (l, p) => piece(scene, new THREE.CircleGeometry(0.5, 40).scale(l, p, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(...rvb('#1B1950').toArray()) }), { rx: null, trait: 0 });
+  const ombre = (l, p) => piece(scene, new THREE.CircleGeometry(0.5, 40).scale(l, p, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(...rvb('#1B1950').toArray()) }), { rx: null, trait: 0 });
   const ombres = [ombre(3.9, 1.5), ombre(1.3, 0.55), ombre(1, 0.6), ombre(1.25, 0.6)];      // celles de la valise et des objets, sur le tapis
   for (const o of [boussole, globe, ticket]) o.g.traverse(m => { m.renderOrder = 5; });      // dans la valise, ils passent devant la doublure
-  scene.add(mur.g, valise.g, boussole.g, globe.g, ticket.g);
+  // La page s'ouvre avec le mur, le tapis et la valise. Le reste se prépare à part pendant que la valise arrive (« après l'ouverture », plus bas)
+  const plusTard = new THREE.Object3D(), labo = new THREE.Scene(); let essai = null;
+  scene.add(ombres[0]); plusTard.add(boussole.g, globe.g, ticket.g, ...ombres.slice(1)); labo.add(plusTard);
   // Leur place dans la valise fermée, de gauche à droite comme à la sortie : ils ne se croisent jamais. Puis leur élan : ils sont secoués quand la valise bouge
   const objets = [
     { o: boussole, dans: [-0.88, 0.66, 0.26], tour: 0.16, ech: 0.66 },
@@ -86,11 +91,13 @@ export async function creerPresentation(page, { lire, souffler = async () => {},
     { o: ticket, dans: [1.03, 0.72, 0.28], tour: -0.12, ech: 0.56 },
   ].map(a => ({ ...a, x: ressort(0, 14, 0.22), y: ressort(0, 16, 0.22), a: ressort(0, 12, 0.2) }));
   await souffler();
-  const suite = calme ? null : await creerSuite?.({ scene, camera, canvas, zone, lire, mur, souffler, decalage: () => decale }), PLUS = suite ? suite.ecrans / ECRANS : 0;
+  if (calme) creerSuite = null;
+  let suite = null, pretes = false, rattrape = false, donnees = null;      // pretes : les objets sont là. donnees : les mesures dont la suite a besoin
+  const PLUS = creerSuite ? creerSuite.ecrans / ECRANS : 0;
 
   // ----- La taille de l'écran décide des distances -----
   let M, tapis, machine, titre, phrase, VH0, VH1, cy0, rail, XM = 10, XP = 5, XF, ECART, portrait = null, W = 0, H = 0, cibleA, cibleB, aDessiner = true, tour = 0, faite = null;
-  const jeter = o => { scene.remove(o); o.traverse(m => { m.geometry?.dispose(); }); };
+  const jeter = o => { o.removeFromParent(); o.traverse(m => { m.geometry?.dispose(); }); };
   // Pendant l'ouverture d'une page, elle est agrandie et défile dans son propre cadre : on lit donc sa taille d'origine, et jamais sa place à l'écran
   const defile = () => (page.hidden ? 0 : page.classList.contains('page--entre') ? page.scrollTop : scrollY);
   // En morceaux : la première fois, la page affichée reprend la main entre deux. Ensuite, tout d'un coup
@@ -100,11 +107,12 @@ export async function creerPresentation(page, { lire, souffler = async () => {},
     aDessiner = true; W = l; H = h; U.uDpr.value = dpr;
     rendu.setDrawingBufferSize(W, H, dpr);
     const w = canvas.width, h1 = canvas.height; U.uRes.value.set(w, h1);
-    cibleA?.dispose(); cibleB?.dispose();
+    cibleA?.dispose(); cibleB?.dispose(); essai?.dispose();
     const opt = { samples: w * h1 > 2.4e6 ? 2 : 4,      // le lissage des bords prend la moitié du temps de dessin : moins de points quand l'écran est grand
       resolveDepthBuffer: false, resolveStencilBuffer: false,      // la profondeur ne sert plus après le dessin : la recopier prenait la moitié du temps de la carte graphique
       type: THREE.UnsignedByteType, format: THREE.RGBAFormat, colorSpace: THREE.NoColorSpace };
     cibleA = new THREE.WebGLRenderTarget(w, h1, opt); cibleB = new THREE.WebGLRenderTarget(w, h1, opt);
+    essai = new THREE.WebGLRenderTarget(64, 64, opt);
     F.A.value = cibleA.texture; F.B.value = cibleB.texture;
     yield;
     const ratio = W / H, etroit = ratio < 0.9;
@@ -118,7 +126,7 @@ export async function creerPresentation(page, { lire, souffler = async () => {},
       tapis = creerTapis(rail); scene.add(tapis.g);
       M = etroit ? { l: 3.5, h: 3.1, bas: 0.1, rail } : { l: 5.6, h: 2.85, bas: 0.06, rail };
       yield;
-      machine = creerMachine(M); scene.add(machine.g);
+      machine = creerMachine(M); plusTard.add(machine.g);
       yield;
       const t = peindreTitre(etroit ? ['LE', 'PROJET'] : ['LE PROJET'], etroit ? 380 : 420), large = etroit ? 3.5 : 7.3, geo = new THREE.PlaneGeometry(large, large / t.ratio);
       const collage = im => new THREE.ShaderMaterial({ transparent: true, premultipliedAlpha: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { image: { value: im } }, vertexShader: SOMMETS, fragmentShader: 'uniform sampler2D image; varying vec2 vUv; void main() { gl_FragColor = texture2D(image, vUv); }' });
@@ -127,7 +135,7 @@ export async function creerPresentation(page, { lire, souffler = async () => {},
       const q = peindrePhrase(etroit ? ['Avant de partir,', 'on cherche [un pays],', '[les papiers] qu\'il', 'demande et [le prix]', 'sur place.'] : ['Avant de partir, on cherche [un pays],', '[les papiers] qu\'il demande et [le prix] sur place.'],
         etroit ? ['Les réponses se trouvent d\'habitude', 'sur des sites différents.', 'Periple les met au même endroit.'] : ['Les réponses se trouvent d\'habitude sur des sites différents. Periple les met au même endroit.'], etroit ? 120 : 104);
       phrase = { plein: new THREE.Mesh(new THREE.PlaneGeometry(q.ratio, 1), collage(q.image)), ratio: q.ratio };
-      for (const m of [titre.plein, phrase.plein]) { m.renderOrder = -1; scene.add(m); }
+      titre.plein.renderOrder = phrase.plein.renderOrder = -1; scene.add(titre.plein); plusTard.add(phrase.plein);
     }
     cy0 = VH0 / 2 - (0.17 + rail + dessous);
     // Le mur est plus loin que la valise : on y voit plus large. La phrase tient entre le menu et la poignée, le titre est sorti de l'écran quand elle arrive, et la machine n'y est pas encore
@@ -144,7 +152,8 @@ export async function creerPresentation(page, { lire, souffler = async () => {},
     titre.y = etroit ? Math.min(haut - titre.h / 2, V.h + 0.45 + titre.h / 2) : haut - titre.h / 2;
     titre.plein.position.set(0, titre.y, -1.5);
     yield;
-    if (suite) yield* suite.mesures({ W, H, dpr, VH0, cy0, z0, XF, etroit });
+    donnees = { W, H, dpr, VH0, cy0, z0, XF, etroit };
+    if (suite) yield* suite.mesures(donnees);
   }
   const mesurer = () => { for (const _ of mesures()); };
 
@@ -216,7 +225,9 @@ export async function creerPresentation(page, { lire, souffler = async () => {},
     // Le panneau n'a pas fini d'écrire : la molette attend. Au doigt, la page file toute seule, alors c'est le dessin qui attend, puis rattrape
     if (suite && !calme) { const l = suite.limite?.map(s => 1 + s / ECRANS) ?? null; if (defilement.retenir(l?.map(v => v / (1 + PLUS) * course) ?? null) && l && tout !== null && Math.abs(but - tout) < 0.25) but = borner(l[0], l[1], but); }
     decale = -Math.max(0, defile() - course);
-    tout = tout === null || calme || Math.abs(but - tout) > 0.25 ? but : tout + (but - tout) * (1 - Math.exp(-suivi * dt)); p = Math.min(1, tout);      // un saut dans la page ne rejoue pas toute la scène
+    // On défile avant que tout soit prêt : la scène attend au dernier endroit complet, puis rattrape
+    if (!calme) { const fin = !pretes ? T.phrase[0] * 0.7 : !suite && creerSuite ? 1 : 9; if (but > fin) { but = fin; rattrape = true; } else if (rattrape && Math.abs(but - tout) < 0.01) rattrape = false; }
+    tout = tout === null || calme || (Math.abs(but - tout) > 0.25 && !rattrape) ? but : tout + (but - tout) * (1 - Math.exp(-(rattrape ? 6 : suivi) * dt)); p = Math.min(1, tout);      // un saut dans la page ne rejoue pas toute la scène
     if (lancee && arrivee < 1) arrivee = p > 0.05 ? 1 : Math.min(1, arrivee + dt / 1.5);
 
     // ----- La caméra -----
@@ -335,22 +346,48 @@ export async function creerPresentation(page, { lire, souffler = async () => {},
     rendu.setRenderTarget(null); rendu.render(finale, oeil);
   }
 
-  // ----- Tout ce qui est long la première fois, fait avant qu'on regarde -----
-  await laisserFinir(rendu.getContext());
+  // ----- Ce qui est long la première fois, fait avant l'ouverture : seulement ce qu'on voit en arrivant -----
   for (const _ of mesures()) await souffler();
+  if (!souffler.presse?.()) await laisserFinir(rendu.getContext());
   await souffler(true);
   await Promise.all([rendu.compileAsync(scene, camera), rendu.compileAsync(finale, oeil)]);
-  const images = new Set(); scene.traverse(o => { for (const { value } of Object.values(o.material?.uniforms ?? {})) if (value?.isTexture) images.add(value); });
-  for (const t of images) { rendu.initTexture(t); await souffler(true); }
-  await premierDessin(rendu, scene, () => { camera.layers.set(0); rendu.setRenderTarget(cibleA); rendu.clear(); rendu.render(scene, camera); }, souffler);
-  eau = creerEau(rendu.getContext(), { trace: TRACE });
-  await eau?.chauffer(() => rendu.resetState());
-  await souffler(true);
+  if (!souffler.presse?.()) {      // personne n'attend : la carte graphique apprend les programmes un par un, sans gêner la page affichée
+    const images = new Set(); scene.traverse(o => { for (const { value } of Object.values(o.material?.uniforms ?? {})) if (value?.isTexture) images.add(value); });
+    for (const t of images) { rendu.initTexture(t); await souffler(true); }
+    await premierDessin(rendu, scene, () => { camera.layers.set(0); rendu.setRenderTarget(cibleA); rendu.clear(); rendu.render(scene, camera); }, souffler);
+  }
   const gardes = []; scene.traverse(o => { if (o.isMesh && o.frustumCulled) { gardes.push(o); o.frustumCulled = false; } });      // toutes les formes partent sur la carte graphique, même hors de l'écran
   dessiner(0, 0);
   gardes.forEach(o => { o.frustumCulled = true; });
   aDessiner = true; dessiner(0, 0);
   await laisserFinir(rendu.getContext());
+
+  // ----- Après l'ouverture : l'eau, les objets et la machine, puis le panneau et les données. Par petits morceaux, entre deux images -----
+  let morceau = performance.now();
+  const doucement = async force => {
+    if (page.hidden || 'attendre' in page.dataset) return souffler(force);
+    while (window.Pages?.occupe) await new Promise(r => setTimeout(r, 40));      // la page s'ouvre encore
+    if (!force && performance.now() - morceau < 4) return;
+    await new Promise(r => requestAnimationFrame(() => setTimeout(r)));
+    morceau = performance.now();
+  };
+  async function finir() {
+    await doucement(true);
+    await preparerAPart(rendu, labo, camera, essai, doucement);
+    scene.add(plusTard); aDessiner = true;
+    const e = creerEau(rendu.getContext(), { trace: TRACE }); rendu.resetState();
+    await e?.chauffer(() => rendu.resetState());
+    eau = e; pretes = true;
+    if (!creerSuite) return;
+    await doucement(true);
+    const g = new THREE.Object3D(), s = await creerSuite({ scene: g, camera, canvas, zone, lire, mur, souffler: doucement, decalage: () => decale });
+    labo.add(g);
+    for (let m = null; m !== donnees;) {      // la fenêtre a changé de taille entre-temps : on recommence
+      m = donnees; for (const _ of s.mesures(m)) await doucement();
+      await preparerAPart(rendu, labo, camera, essai, doucement);
+    }
+    scene.add(g); suite = s; aDessiner = true;
+  }
 
   // ----- La vie de la page -----
   let coupe = false, endormie = false, avant = 0;
@@ -368,6 +405,9 @@ export async function creerPresentation(page, { lire, souffler = async () => {},
     dessiner(t, avant ? Math.min(0.05, t - avant) : 0.016); avant = t;
   };
   if (window.gsap) gsap.ticker.add(boucle); else rendu.setAnimationLoop(ms => boucle(ms / 1000));
+  page.dataset.suite = '';      // navigation.js : les autres pages attendent, et un lien vers une partie plus bas aussi
+  const reste = finir().catch(e => { console.warn('Page Projet :', e); coupe = true; page.classList.remove('avec-valise'); }).finally(() => { delete page.dataset.suite; });
   if (page.hidden) return;
+  if (location.hash || scrollY > innerHeight / 2) await reste;      // un F5 au milieu, ou un lien vers une partie : il faut tout
   lancer(0.35);
 }

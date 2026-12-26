@@ -210,6 +210,11 @@ html.lenis-stopped { overflow: clip; }                  /* le défilement doux (
 /* Contour clavier : anneau crème puis anneau encre, lisible sur fond clair comme foncé */
 .btn:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; --outer: 0 0 0 6px var(--ink); }
 
+/* La touche de la page suivante : elle se remplit quand on continue de défiler (continuer.js) */
+.btn--suite { position: relative; isolation: isolate; }
+.btn--suite i { position: absolute; inset: 0 0 8px; z-index: -1; overflow: hidden; border-radius: 7px 7px 0 0; }      /* 8 px : les ombres de la touche restent visibles */
+.btn--suite i::before { content: ''; position: absolute; inset: 0; background: var(--statut-arrivee); transform: scaleX(var(--plein, 0)); transform-origin: 0 50%; }
+
 /* Bouton carré à icône (le bouton son) */
 .btn--icon { width: 48px; height: 48px; padding: 0 0 6px; }
 .btn--icon:active { padding: 2px 0 4px; }

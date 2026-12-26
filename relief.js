@@ -67,8 +67,23 @@ function peindreTitre(titre) {
   const px = parseFloat(getComputedStyle(titre).fontSize);
   if (!prete || !titre.offsetWidth) return;
   if (Math.abs(px - (titre._px || 0)) < 0.5) return;       // déjà peint à cette taille
+  if (titre._tard && !titre._px) { attendre(titre); return; }
   titre._px = px;
   titre.querySelectorAll('.lettre').forEach(l => peindre(l, px));
+}
+// Les titres qu'on ne voit pas en arrivant : une lettre par image, une fois la page ouverte. Tous d'un coup, ils la retardaient
+const file = [];
+async function attendre(titre) {
+  if (file.includes(titre)) return;
+  if (file.push(titre) > 1) return;
+  for (; file.length; file.shift()) {
+    const t = file[0], page = t.closest('.page');
+    while (page?.matches('[data-attendre], [data-suite]') && !page.hidden || window.Pages?.occupe) await new Promise(r => setTimeout(r, 60));
+    if (page?.hidden || t._px || !t.isConnected) continue;      // cachée : ResizeObserver la redemandera quand elle s'ouvrira
+    const px = parseFloat(getComputedStyle(t).fontSize);
+    for (const l of t.querySelectorAll('.lettre')) { await new Promise(r => requestAnimationFrame(() => setTimeout(r))); if (t._px) break; peindre(l, px); }
+    t._px ||= px;
+  }
 }
 // Les titres d'une page encore cachée, une lettre à la fois. Un titre dont la taille dépend de sa boîte sera repeint à l'ouverture
 export async function peindreDAvance(page, souffler) {
@@ -108,11 +123,12 @@ document.addEventListener('copy', ev => {
   ev.preventDefault();
 });
 
-// Les lecteurs d'écran lisent le texte entier, pas les lettres. vivant : une lettre survolée rebondit. logo : les rangs des lettres remplacées par le P du logo.
-export function creerRelief(balise, texte, { classe = '', vivant = false, logo = [], ...attributs } = {}) {
+// Les lecteurs d'écran lisent le texte entier, pas les lettres. vivant : une lettre survolée rebondit. tard : ce titre est loin du haut de la page, il se peint après son ouverture. logo : les rangs des lettres remplacées par le P du logo.
+export function creerRelief(balise, texte, { classe = '', vivant = false, tard = false, logo = [], ...attributs } = {}) {
   const e = document.createElement(balise);
   e.className = `relief ${classe}`;
   e.setAttribute('aria-label', texte);
+  e._tard = tard;
   for (const [cle, valeur] of Object.entries(attributs)) e.setAttribute(cle, valeur);
   let rang = [...texte].length;
   for (const mot of texte.toLocaleUpperCase('fr').split(' ')) {

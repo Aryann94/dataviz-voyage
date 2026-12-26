@@ -726,7 +726,7 @@ export async function init({ onProgress = () => {} } = {}) {
   // partie : on quitte l'accueil. La scène dessine encore pendant la transition, mais le son est déjà à la page suivante.
   // Sans ça, quand on part du casque, la musique y restait étouffée.
   canvas.closest('.page').addEventListener('page:sortie', () => { partie = true; });
-  canvas.closest('.page').addEventListener('page:entree', () => { partie = false; });
+  canvas.closest('.page').addEventListener('page:entree', () => { partie = false; SC.smooth = zs = SC.zoom; });      // au retour, l'astronaute est déjà à sa place. Sinon tout son trajet se rembobinait pendant l'ouverture
   const SC = window.Scroll || { zoom: 0 };          // avance du défilement (scroll.js)
   let zs = 0;                                        // avance lissée
   const U = lines.material.uniforms;

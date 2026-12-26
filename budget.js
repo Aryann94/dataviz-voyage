@@ -10,6 +10,7 @@ import { creerMur } from './mur.js';
 import { creerListe } from './liste.js';
 import { creerEchelle } from './echelle.js';
 import { creerTrace, couleur } from './courant.js';
+import { continuer } from './continuer.js';
 
 // ----- Réglages -----
 // L'ordre est celui des couleurs sur chaque ticket. de : pour écrire « 14 jours de repas ». par : ce que paie un prix.
@@ -32,6 +33,13 @@ const etat = { pays: 'JPN', jours: 14, gens: 1, niveaux: [1, 1, 1, 1], budget: n
 const racine = document.getElementById('budget'), page = racine.closest('.page');
 const $ = (s, r = racine) => r.querySelector(s);
 const mural = matchMedia('(min-width: 1240px) and (hover: hover)'), etroit = matchMedia('(max-width: 760px)');      // les mêmes seuils que dans budget.css
+
+// ----- Continuer de défiler mène à la page Projet : tout de suite quand la page tient dans l'écran, une fois en bas sinon -----
+let fond = 0;      // la hauteur à défiler, relue seulement quand la page change de taille
+new ResizeObserver(() => { if (!page.hidden && !page.inert) fond = document.documentElement.scrollHeight; }).observe(page);
+page.addEventListener('page:prete', () => { fond = document.documentElement.scrollHeight; });
+const reste = () => Math.max(0, fond - innerHeight - scrollY), versProjet = continuer({ lien: $('.budget-suite'), prudent: () => fond - innerHeight <= 2, enBas: () => !page.hidden && !page.inert && reste() <= 2, amorce: () => (fond - innerHeight > 2 ? 1 - reste() / 200 : 0) });
+window.gsap?.ticker.add((_, ms) => { if (!page.hidden && !page.inert) versProjet.avancer(ms / 1000); });
 
 // ----- Textes -----
 const nombre = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });

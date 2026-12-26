@@ -2,6 +2,8 @@
 // Un seul bouton pour tout le site, à côté du bouton son. Chaque page dit où il mène ; il se range quand on la quitte.
 // Le pays est écrit dans l'adresse (passeports.html?pays=JPN) : il reste après un F5, et le bouton Précédent le retrouve.
 // Par le menu aussi, ces pages s'ouvrent sur le pays du quiz : voir designer() dans navigation.js.
+import { continuer } from './continuer.js';
+
 const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ROULE = { duration: 320, easing: 'cubic-bezier(.16, 1, .3, 1)' };      // autre pays : le bouton reste là, ses textes montent et sa largeur suit
 
@@ -29,7 +31,7 @@ export function creerLien({ href, texte, nom }, classe = '') {
 
 // ----- Le bouton flottant : une touche de la taille du bouton son, avec le nom du pays sur une étiquette au-dessus -----
 const boite = Object.assign(document.createElement('div'), { className: 'suite' });
-boite.innerHTML = `<a class="btn"><span class="suite-pays"><span></span></span><span class="suite-texte"><span></span></span>${FLECHE}</a>`;
+boite.innerHTML = `<a class="btn btn--suite"><span class="suite-pays"><span></span></span><span class="suite-texte"><span></span></span>${FLECHE}<i></i></a>`;
 document.body.append(boite);
 const bouton = boite.firstChild, etiquette = bouton.firstChild, nomPays = etiquette.firstChild, question = etiquette.nextSibling.firstChild;
 const offres = new Map();                                         // page → son lien, ou null
@@ -52,6 +54,12 @@ export function proposer(page, offre) {
   else if (offres.get(page)?.href === offre?.href) return;
   offres.set(page, offre);
   montrer();
+}
+
+// Sur une page qui tient dans l'écran, défiler vers le bas remplit le bouton puis y mène. Au doigt, le même geste tourne déjà le globe
+export function mener(page) {
+  const suite = continuer({ lien: bouton, doigt: false, prudent: () => true, enBas: () => !page.hidden && !page.inert && boite.classList.contains('vue') && boite.offsetWidth > 0 });
+  window.gsap?.ticker.add((_, ms) => { if (!page.hidden) suite.avancer(ms / 1000); });
 }
 
 // ----- Le pays dans l'adresse -----

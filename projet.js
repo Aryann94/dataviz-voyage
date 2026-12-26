@@ -7,7 +7,7 @@ import { creerPied } from './pied.js';
 import { defilement } from './quiz-mouvement.js';
 
 const page = document.querySelector('.page-projet'), calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const enRelief = e => { const { id } = e, r = creerRelief(e.localName, e.textContent, { vivant: !calme && !!window.gsap, ...(id && { id }) }); e.replaceWith(r); };
+const enRelief = e => { const { id } = e, r = creerRelief(e.localName, e.textContent, { vivant: !calme && !!window.gsap, tard: true, ...(id && { id }) }); e.replaceWith(r); };
 page.querySelectorAll('.projet :is(h1, h2:not(.pj-dit))').forEach(enRelief);
 
 // ----- Ce qui se lit dans les fichiers du site. D3 arrive après, la page ne l'attend pas -----
@@ -43,7 +43,7 @@ const sinon = e => console.warn('Page Projet :', e);                // réseau c
 // La valise de la présentation, puis le panneau de la partie technique et les données, sur le même mur. Tant qu'elle se prépare, la page garde sa place, et la transition l'attend (data-attendre). Si elle échoue, ses textes se lisent sans elle
 async function presenter() {
   try {
-    const [{ creerPresentation }, { creerSuite }] = await Promise.all([import('./projet-valise.js'), import('./projet-donnees.js')]), json = f => fetch(f).then(r => { if (!r.ok) throw new Error(`${f} : ${r.status}`); return r.json(); });
+    const [{ creerPresentation }, { creerSuite }] = await Promise.all([import('./projet-valise.js'), import('./projet-donnees.js')]), json = f => lus.get(f) ?? lus.set(f, fetch(f).then(r => { if (!r.ok) throw new Error(`${f} : ${r.status}`); return r.json(); })).get(f);
     await creerPresentation(page, { lire: { csv, json }, souffler: window.Pages?.souffleur(page), suite: creerSuite });
   } catch (e) { sinon(e); }
   delete page.dataset.attendre;

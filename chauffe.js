@@ -26,3 +26,30 @@ export async function premierDessin(rendu, scene, dessiner, souffler) {
   }
   objets.forEach((o, i) => { [o.visible, o.layers.mask] = etats[i]; });
 }
+
+// La même chose pendant que la page vit : des objets pas encore dans sa scène, préparés dans une autre (labo) et dessinés dans une petite image que personne ne voit (essai).
+// Chaque passage range ce qu'il a changé avant de rendre la main : la page se dessine entre deux. Après, leur première apparition ne coûte plus rien
+export async function preparerAPart(rendu, labo, camera, essai, souffler) {
+  const formes = [], choisis = new Map(), matieres = new Set(), images = new Set(), gl = rendu.getContext();
+  labo.traverse(o => { if (o.isMesh) formes.push(o); });
+  for (const o of formes) for (const m of [o.material].flat()) if (!matieres.has(m)) {
+    matieres.add(m); rendu.compile(o, camera, labo); await souffler();
+    if (m.map) images.add(m.map); for (const { value } of Object.values(m.uniforms ?? {})) if (value?.isTexture) images.add(value);
+  }
+  const programme = o => rendu.properties.get([o.material].flat()[0]).currentProgram;
+  for (const o of formes) if (!choisis.has(programme(o))) choisis.set(programme(o), o);
+  for (const p of choisis.keys()) for (let i = 0; p && i < 200 && !p.isReady(); i++) await new Promise(r => setTimeout(r, 10));
+  await laisserFinir(gl);
+  for (const p of choisis.keys()) { p?.getUniforms(); p?.getAttributes(); await souffler(); }
+  for (const t of images) { rendu.initTexture(t); await laisserFinir(gl); await souffler(true); }
+  const dessiner = liste => {
+    const garde = [], vus = new Set(liste), couches = camera.layers.mask;
+    labo.traverse(o => { garde.push([o, o.visible, o.layers.mask, o.frustumCulled]); o.visible = true; o.frustumCulled = false; o.layers.set(vus.has(o) ? 0 : 1); });
+    camera.layers.set(0); rendu.setRenderTarget(essai); rendu.clear(); rendu.render(labo, camera);
+    for (const [o, v, l, f] of garde) { o.visible = v; o.layers.mask = l; o.frustumCulled = f; }
+    camera.layers.mask = couches;
+  };
+  for (const o of choisis.values()) { dessiner([o]); await laisserFinir(gl); await souffler(); }
+  const premiers = new Set(choisis.values()), reste = formes.filter(o => !premiers.has(o));
+  for (let i = 0; i < reste.length; i += 6) { dessiner(reste.slice(i, i + 6)); await souffler(); }
+}

@@ -5,6 +5,7 @@ const Pages = (() => {
   // ----- Réglages -----
   const PAGES = ['index.html', 'destinations.html', 'passeports.html', 'budget.html', 'projet.html'];   // dans l'ordre du menu
   const DUREE  = 1.05;                  // secondes : un seul geste, du lien cliqué au plein écran
+  const PRESSE = 350, LOGO = 0.7;       // une page pas prête après PRESSE ms laisse la place au logo, qui s'ouvre en LOGO secondes
   const BASCULE = 0.13;                 // radians : le hublot penche à mi-course, comme l'astronaute, puis se redresse
   const RELIEF = [                      // comme les lettres du titre : contour, décalage horizontal et vertical (px)
     ['trans-encre', 10, -12, 26],
@@ -122,7 +123,8 @@ const Pages = (() => {
   // Les bords, le voile et les traits : un seul dessin (hublot.js). Tant qu'il n'est pas là, ou si la carte graphique le perd, les calques font le même travail
   let decor = null;
   const rvb = c => { const g = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); g.fillStyle = c; g.fillRect(0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3).map(v => v / 255); };
-  if (!calme) import('./hublot.js').then(({ creerHublot }) => {
+  // Il arrive quand la première page est ouverte : le créer pendant qu'elle se prépare la retardait de 0,3 s
+  const dessinerHublot = () => !calme && import('./hublot.js').then(({ creerHublot }) => {
     const ton = n => rvb(getComputedStyle(racine).getPropertyValue(n));
     decor = creerHublot({ couleurs: [ton('--ink'), ton('--sand')], voile: [...rvb('rgb(143, 134, 118)'), 0.55], trait: ton('--cream'), traits: traits.map(({ e }) => parseFloat(e.style.left) / 100), perdu: () => { decor = null; } });
     if (decor) document.body.append(decor.canvas);
@@ -161,9 +163,10 @@ const Pages = (() => {
   for (const t of ['pointermove', 'pointerdown', 'wheel', 'touchmove', 'scroll', 'keydown']) addEventListener(t, geste, { passive: true, capture: true });
   let glisse = 0;                       // la page défile jusque-là : on n'y touche jamais, même à bout de patience. Un calcul de trop s'y voit tout de suite
   for (const t of ['wheel', 'touchmove', 'scroll']) addEventListener(t, () => { glisse = performance.now() + AVANCE.defile; }, { passive: true, capture: true });
+  let logeant = false;                  // le logo s'ouvre : la page qui se prépare laisse passer chaque image
   const cliquee = nom => occupe && nom === attendue;
   const entree = () => document.querySelector('.pl-gate.is-open');      // l'accueil attend qu'on entre : seuls les nuages bougent, c'est le meilleur moment, une fois les boutons arrivés
-  const enScene = () => occupe || document.hidden || 'attendre' in actuelle.dataset || (racine.classList.contains('is-arriving') && !entree());      // une page s'ouvre, l'astronaute tombe
+  const enScene = () => occupe || document.hidden || 'attendre' in actuelle.dataset || 'suite' in actuelle.dataset || (racine.classList.contains('is-arriving') && !entree());      // une page s'ouvre, l'astronaute tombe
   async function creux(nom) {
     while (!cliquee(nom) && pages.get(nom) !== actuelle) {
       const t = performance.now();
@@ -178,13 +181,14 @@ const Pages = (() => {
   function souffleur(page) {
     const nom = [...pages].find(([, p]) => p === page)?.[0];
     let debut = performance.now();
-    return async force => {
-      const presse = cliquee(nom) || page === actuelle;
+    const attend = () => cliquee(nom) || page === actuelle;      // quelqu'un attend cette page
+    return Object.assign(async force => {
+      const presse = attend() && !logeant;
       if (performance.now() - debut < (presse ? AVANCE.pressee : force ? 0 : AVANCE.douce)) return;
       if (presse) await (window.scheduler?.yield?.() ?? pause(0));
       else { await creux(nom); await new Promise(r => requestAnimationFrame(() => setTimeout(r))); }      // juste après une image : la suivante a le temps d'arriver
       debut = performance.now();
-    };
+    }, { presse: attend });
   }
   async function devancer() {
     if (navigator.connection?.saveData) return;        // économiseur de données : rien n'est chargé sans être demandé
@@ -212,7 +216,7 @@ const Pages = (() => {
   // Les fichiers que la page annonce, demandés tous ensemble. Sinon ils se découvrent l'un après l'autre : le script, ceux qu'il appelle, puis les données
   const apportes = new Set();
   async function apporter(nom) {
-    for (const l of (await lire(nom)).querySelectorAll('link[rel="modulepreload"], link[as="fetch"]')) {
+    for (const l of (await lire(nom)).querySelectorAll('link[rel="modulepreload"], link[as="fetch"], link[as="image"]')) {
       if (apportes.has(l.href)) continue;
       apportes.add(l.href);
       if (l.rel === 'preload') fetch(l.href, { priority: 'low' }).then(r => r.blob()).catch(() => {});
@@ -283,6 +287,27 @@ const Pages = (() => {
     debut.focus({ preventScroll: true });
   }
 
+  // ----- L'attente -----
+  // La page demandée n'est pas prête : l'écran s'ouvre tout de suite sur le logo, comme après un F5. On sait que le clic est parti
+  async function loger(avant, origine, sens) {
+    const logo = Object.assign(document.createElement('div'), { className: 'chargeur', innerHTML: '<i><img src="img/logo.svg" alt="" width="64" height="64"></i>' }), e = { t: 0 };
+    logo.setAttribute('role', 'status'); logo.setAttribute('aria-label', 'Chargement');
+    logo.style.zIndex = 990; logo.style.clipPath = 'polygon(0 0,0 0,0 0)';
+    document.body.append(logo);
+    avant.dataset.y = scrollY;
+    avant.dispatchEvent(new Event('page:sortie'));
+    if (avant === pages.get('index.html')) window.Scroll?.pause();
+    racine.classList.add('en-transition');
+    window.Sound?.whoosh(undefined, SOUFFLE); window.Sound?.voile(1);
+    logeant = true;
+    await new Promise(fin => gsap.to(e, { t: 1, duration: LOGO, ease: 'none', onComplete: fin, onUpdate: () => { const k = rythme(e.t); logo.style.clipPath = hublot(k, origine, sens); habiller(k, origine, sens, true); } }));
+    logeant = false;
+    logo.style.clipPath = ''; logo.style.zIndex = 975;      // sous le décor et la page qui va s'ouvrir
+    deshabiller();
+    avant.style.visibility = 'hidden';                 // elle garde sa hauteur : la page qui se prépare mesure un écran normal
+    return logo;
+  }
+
   // ----- La transition -----
   // Les deux pages sont affichées en même temps : l'ancienne reste où elle est, la nouvelle s'ouvre par-dessus.
   async function aller(url, { origine = [innerWidth / 2, innerHeight / 2], historique = true, retour = false } = {}) {
@@ -303,12 +328,17 @@ const Pages = (() => {
       history.pushState(null, '', url);
     } else if (url !== location.href) history.replaceState(null, '', url);
     try {
-      const page = await prete(await monter(nom), ATTENTE_MAX);
+      const arrive = monter(nom).then(p => prete(p, ATTENTE_MAX * 4));
+      let logo = null;
+      if (!calme && !await Promise.race([arrive.then(() => true, () => true), pause(PRESSE)])) logo = await loger(avant, origine, sens);
+      const page = await arrive;
+      if (!calme && !logo && page.lancer) logo = await loger(avant, origine, sens);      // la première visite de l'accueil est toujours longue
+      for (let i = 0; i < 200 && 'suite' in page.dataset && (ancre || +(page.dataset.y || 0) > innerHeight / 2); i++) await pause(20);      // on arrive plus bas que le haut : il faut aussi la suite
       // Une page déjà vue se retrouve là où on l'a laissée, comme un onglet. L'accueil repart du haut, et aussi une page à qui le lien demande un pays.
       let y = retour || !(accueil || demande) ? +(page.dataset.y || 0) : 0;
-      avant.dataset.y = scrollY;                       // relevé au dernier moment : le défilement doux continue pendant le chargement
-      avant.dispatchEvent(new Event('page:sortie'));   // la page quittée arrête son défilement doux et ses scènes
-      if (avant === pages.get('index.html')) window.Scroll?.pause();
+      if (!logo) avant.dataset.y = scrollY;            // relevé au dernier moment : le défilement doux continue pendant le chargement
+      if (!logo) avant.dispatchEvent(new Event('page:sortie'));   // la page quittée arrête son défilement doux et ses scènes
+      if (!logo && avant === pages.get('index.html')) window.Scroll?.pause();
       racine.classList.add('en-transition');
       racine.classList.remove('menu-replie');
       page.inert = true;
@@ -329,25 +359,28 @@ const Pages = (() => {
       page.dispatchEvent(new Event('page:entree'));
       for (let i = 0; i < 2 && !calme; i++) await new Promise(requestAnimationFrame);   // premier dessin de la page avant de bouger
 
-      window.Sound?.whoosh(undefined, SOUFFLE);
+      if (!logo) window.Sound?.whoosh(undefined, SOUFFLE);
       window.Sound?.vitre?.(page.vitre ?? 0);          // la page quittée n'étouffe plus la musique ; un globe resté zoomé, si
       if (!accueil) window.Sound?.set(0, 0, 1);        // hors de l'accueil : plus de vent ni de casque, la musique peut jouer
       if (!calme) {
         avant.style.transformOrigin = `50% ${scrollY + innerHeight / 2}px`;
         window.Sound?.voile(1);
         const e = { t: 0 };
+        if (logo) origine = [innerWidth / 2, innerHeight / 2];      // elle s'ouvre depuis le logo
         await new Promise(fin => gsap.to(e, { t: 1, duration: DUREE, ease: 'none', onComplete: fin, onUpdate: () => {
           const k = rythme(e.t), zoom = 1 + ELAN * (1 - k);
           page.style.transform = `scale(${zoom})`;
           page.style.clipPath = hublot(k, origine, sens, { zoom });
-          habiller(k, origine, sens, true);
-          avant.style.transform = `scale(${1 + RECUL * k})`;
+          habiller(k, origine, sens, !logo);
+          if (!logo) avant.style.transform = `scale(${1 + RECUL * k})`;
           if (e.t > 0.45) window.Sound?.voile(0);      // la musique revient pendant que la page se pose
         } }));
       }
 
       // La nouvelle page prend la place de l'ancienne, dans la même image
       avant.hidden = true;
+      avant.style.visibility = '';
+      logo?.remove();
       avant.inert = page.inert = false;
       avant.style.transform = avant.style.transformOrigin = page.style.transform = page.style.clipPath = '';
       page.classList.remove('page--entre');
@@ -437,6 +470,7 @@ const Pages = (() => {
   if (new URLSearchParams(location.search).has('fps')) import('./fps.js');      // le compteur d'images, pour vérifier qu'une page ne bloque pas
   ouvrir();
   devancer();
+  (async () => { while (enScene()) await pause(100); await creux(); dessinerHublot(); })();
   return { aller, auDebut, designer, souffleur, animer, get occupe() { return occupe; } };
 })();
 window.Pages = Pages;

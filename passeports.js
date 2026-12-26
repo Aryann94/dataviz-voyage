@@ -5,7 +5,7 @@ import { creerFrise } from './frise.js';
 import { creerRecherche } from './recherche.js';
 import { creerRelief } from './relief.js';
 import { creerTiroir } from './tiroir.js';
-import { creerLien, noterPays, paysDemande, proposer, sansPrix, versBudget } from './suite.js';
+import { creerLien, mener, noterPays, paysDemande, proposer, sansPrix, versBudget } from './suite.js';
 
 // ----- Réglages -----
 const DEPART = 'FRA';
@@ -308,6 +308,7 @@ async function demarrer() {
     }
     // La fiche glisse derrière un bord, à l'arrivée comme au départ. Au téléphone, elle prend la place du bilan : le rail du tiroir glisse
     let bascule = null;
+    mener(page);
     const suivre = () => proposer(page, offreBudget());
     function ouvrirFiche(p, { approcher = false, garder = false } = {}) {
       if (p === choisi) return;

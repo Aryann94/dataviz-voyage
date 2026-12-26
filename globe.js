@@ -551,8 +551,8 @@ export async function creerGlobe(canvas, { monde, place, gene, souffler, calme =
   canvas.addEventListener('pointerleave', () => { survoler(null); auSurvol?.(null); });
   canvas.addEventListener('wheel', ev => {
     const [x, y] = ou(ev);
-    if (!surTerre(x, y)) return;
-    ev.preventDefault();
+    if (!surTerre(x, y) || (ev.deltaY > 0 && butZoom === 1 && !ev.ctrlKey)) return;      // déjà au plus loin : le geste mène à la page suivante (suite.js)
+    ev.preventDefault(); ev.zoome = true;
     zoomer(Math.exp(-Math.max(-60, Math.min(60, ev.deltaY * (ev.deltaMode ? 30 : 1))) * (ev.ctrlKey ? 0.01 : 0.0042)), x, y);
     survoler(null); auSurvol?.(null);
   }, { passive: false });

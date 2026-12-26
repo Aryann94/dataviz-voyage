@@ -3,6 +3,7 @@
 // Tout suit le défilement, dans les deux sens : rien ne se joue tout seul. En mouvement réduit, tout est déjà en place.
 import { creerRelief } from './relief.js';
 import { creerTrace, couleur } from './courant.js';
+import { continuer } from './continuer.js';
 
 // ----- Réglages -----
 const RETARD  = 0.3;                   // les textes partent 30 % d'écran plus bas, et rattrapent leur place
@@ -12,9 +13,7 @@ const VAGUE   = 0.3;                   // hauteur de la route, de part et d'autr
 const TIRET   = [11, 12];              // px : un trait, un vide
 const BOUCLE  = 180;                   // px : place à droite du mot à partir de laquelle la route fait une boucle
 const AVION   = [44, 84];              // px : longueur, sur téléphone et sur grand écran
-// Continuer de défiler : la touche commence à se remplir pendant que le pied finit de se découvrir, continue une fois en bas, puis la page suivante s'ouvre.
-// L'élan du geste qui a mené en bas la remplit aussi, mais jamais jusqu'au bout : il faut s'arrêter puis repartir, ou tenir la molette
-const SUITE   = { debut: 0.2, des: 0.6, plafond: 0.45, cran: 60, course: 480, doigt: 0.42, silence: 260, pose: 450, reprise: 700, elan: 1.8, tient: 600, retour: 1.2 };      // part de la touche remplie en arrivant en bas, à partir de quelle part du trajet, part du reste que l'élan peut remplir, px d'un vrai cran de molette, px de molette, part de l'écran au doigt, ms sans molette pour repartir, ms à rester en bas avant, ms puis force d'une nouvelle poussée au pavé tactile, ms avant que la touche se vide, et à quelle vitesse
+const DES     = 0.6;                   // la touche de la page suivante commence à se remplir à cette part du trajet
 const calme   = !window.gsap || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const borner = v => Math.min(1, Math.max(0, v)), poser = t => 1 - (1 - t) ** 3;
@@ -53,7 +52,7 @@ const texte = n => `
     <div class="pied-bas">
       <span>Aryan Inc, 2026-2027</span>
       <a class="pied-lien" href="https://github.com/Aryann94/Periple" target="_blank" rel="noopener">Code sur GitHub</a>
-      <a class="btn pied-suite"><i></i><span>${calme ? 'Page suivante' : 'Continue de défiler'}\u00A0: <b></b></span><span class="fleche fleche--bas" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 8h11M8.5 3.5 13 8l-4.5 4.5"/></svg></span></a>
+      <a class="btn btn--suite pied-suite"><i></i><span>${calme ? 'Page suivante' : 'Continue de défiler'}\u00A0: <b></b></span><span class="fleche fleche--bas" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 8h11M8.5 3.5 13 8l-4.5 4.5"/></svg></span></a>
       <button class="pied-lien pied-remonter" type="button">Remonter <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 14V3M3.500 7.500 8 3l4.500 4.500"/></svg></button>
     </div>
   </div>
@@ -70,7 +69,7 @@ export function creerPied({ page, piste, leve, hauteur, suivante, remonter, bas,
 
   // ----- Le mot, et la route -----
   const masque = `pied-devant-${n}`;
-  const titre = creerRelief('p', 'Periple', { vivant: !calme, logo: [0] }), lettres = [...titre.querySelectorAll('.lettre')];
+  const titre = creerRelief('p', 'Periple', { vivant: !calme, tard: true, logo: [0] }), lettres = [...titre.querySelectorAll('.lettre')];
   const dessous = svg('svg', { class: 'pied-route', 'aria-hidden': 'true' }), dessus = svg('svg', { class: 'pied-route', 'aria-hidden': 'true' });
   mot.replaceChildren(dessous, titre, dessus);
   const coupe = svg('clipPath', { id: masque }, svg('defs', {}, dessus));
@@ -80,7 +79,6 @@ export function creerPied({ page, piste, leve, hauteur, suivante, remonter, bas,
   svg('path', { d: 'M.5 0C.5.05.4.1.3.11L.17.115-.1.52H-.21L-.1.115-.3.09-.41.21H-.5L-.46 0-.5-.21H-.41L-.3-.09-.1-.115-.21-.52H-.1L.17-.115.3-.11C.4-.1.5-.05.5 0Z' }, avion);
 
   let vu = false;                        // le pied a une place dans la page. Dans le quiz, seul le résultat en a un
-  const suite = { amorce: 0, v: 0, but: 0, pret: false, quand: 0, force: 0, arrivee: 0, doigt: null, parti: false };      // v : ce qu'on voit, de 0 à 1. but : ce que le geste demande
   let M = { course: 0, ecran: 1, corps: 1, mot: 1, long: 0, route: [[0, 0, 0], [0, 0, 0]], avion: 60 }, dernier = -1;
 
   // Les points de la route, calculés une fois : [x, y, distance depuis le départ]. Les demander au SVG à chaque image coûtait plusieurs millisecondes
@@ -154,43 +152,8 @@ export function creerPied({ page, piste, leve, hauteur, suivante, remonter, bas,
     avion.setAttribute('transform', `translate(${a.x.toFixed(1)} ${a.y.toFixed(1)}) rotate(${(Math.atan2(c.y - b.y, c.x - b.x) * 180 / Math.PI).toFixed(1)}) scale(${M.avion.toFixed(1)})`);
   }
 
-  // ----- La page suivante -----
-  const enBas = () => !page.hidden && !page.inert && vu && !window.Pages?.occupe && scrollY >= document.documentElement.scrollHeight - innerHeight - 2;
-  function remplir(dt) {
-    const e = suite, t = performance.now();
-    if (!enBas()) { if (!e.parti) { e.arrivee = 0; e.pret = false; e.doigt = null; e.but = 0; } } else e.arrivee ||= t;
-    if (!e.parti && e.but < 1 && e.doigt === null && t - e.quand > SUITE.tient) e.but = Math.max(0, e.but - SUITE.retour * dt);
-    const amorce = calme ? 0 : SUITE.debut * borner((dernier - SUITE.des) / (1 - SUITE.des));
-    if (e.v === e.but && amorce === e.amorce) return;
-    e.amorce = amorce;
-    e.v += (e.but - e.v) * (1 - Math.exp(-9 * Math.min(dt, 0.05)));
-    if (Math.abs(e.but - e.v) < 0.002) e.v = e.but;
-    lien.style.setProperty('--plein', (amorce + (1 - amorce) * e.v).toFixed(3));
-    if (e.but === 1 && e.v > 0.97 && !e.parti) partir();
-  }
-  async function partir() {
-    suite.parti = true;
-    const r = lien.getBoundingClientRect();
-    if (window.Pages) await Pages.aller(lien.href, { origine: [r.left + r.width / 2, r.top + r.height / 2] }); else location.href = lien.href;
-    Object.assign(suite, { v: 0, but: 0, pret: false, arrivee: 0, doigt: null, parti: false });
-    dernier = -1; suite.amorce = -1;
-  }
-  const pousser = (part, max = 1) => { const e = suite; if (!e.parti) { e.but = Math.max(Math.min(e.but, max), Math.min(max, borner(e.but + part))); if (e.but > 0.1) lien.dispatchEvent(new PointerEvent('pointerover', { bubbles: true })); } };      // comme un survol du lien : la page suivante se prépare
-  if (!calme) {
-    addEventListener('wheel', ev => {
-      const e = suite, t = ev.timeStamp, dy = ev.deltaY * (ev.deltaMode ? 30 : 1), pause = t - e.quand > SUITE.silence && t - e.arrivee > SUITE.pose, tenue = dy >= SUITE.cran && dy >= e.force, poussee = (tenue || dy > e.force * SUITE.elan + 3) && t - e.arrivee > SUITE.reprise;      // tenue : des crans qui ne faiblissent pas. L'élan d'un pavé tactile, lui, baisse
-      e.quand = t; e.force = Math.abs(dy);
-      if (ev.ctrlKey || !enBas() || !e.arrivee) return;      // timeStamp : l'heure du geste, pas celle du calcul. Une image en retard ne passe pas pour une pause
-      if (pause || poussee) e.pret = true;
-      pousser(Math.max(-120, Math.min(120, dy)) / SUITE.course, e.pret ? 1 : SUITE.plafond);
-    }, { passive: true });
-    addEventListener('touchstart', ev => { suite.doigt = enBas() && suite.arrivee && ev.touches.length === 1 ? ev.touches[0].clientY : null; }, { passive: true });
-    addEventListener('touchmove', ev => {
-      const e = suite; if (e.doigt === null) return;
-      const y = ev.touches[0].clientY; pousser((e.doigt - y) / (innerHeight * SUITE.doigt)); e.doigt = y; e.quand = performance.now();
-    }, { passive: true });
-    for (const fin of ['touchend', 'touchcancel']) addEventListener(fin, () => { suite.doigt = null; }, { passive: true });
-  }
+  // ----- La page suivante : la touche commence à se remplir pendant que le pied finit de se découvrir (continuer.js) -----
+  const suite = continuer({ lien, enBas: () => !page.hidden && !page.inert && vu && scrollY >= document.documentElement.scrollHeight - innerHeight - 2, amorce: () => (dernier - DES) / (1 - DES) });
 
   // ----- À chaque image, seulement quand la hauteur a changé. Pendant une transition, la page défile dans son propre cadre -----
   let eau = null;
@@ -203,7 +166,7 @@ export function creerPied({ page, piste, leve, hauteur, suivante, remonter, bas,
     document.documentElement.classList.toggle('au-pied', p > 0.35 && !page.inert);      // au téléphone, le menu du bas se range (style.css)
     const bouge = Math.abs(p - dernier) > 1e-4;
     if (bouge) dessiner(dernier = p);
-    if (p > 0 || bouge || suite.v || suite.but) remplir(ms / 1000);      // loin du pied, rien à mesurer
+    if (p > 0 || bouge || suite.vif) suite.avancer(ms / 1000);      // loin du pied, rien à mesurer
     if (p > 0) eau?.avancer(ms / 1000);
   }
   const taille = new ResizeObserver(() => { mesurer(); image(); });
@@ -218,7 +181,7 @@ export function creerPied({ page, piste, leve, hauteur, suivante, remonter, bas,
   (async () => {
     let geste = performance.now();
     for (const t of ['scroll', 'wheel', 'pointermove', 'touchmove']) addEventListener(t, () => { geste = performance.now(); }, { passive: true });
-    while (document.documentElement.classList.contains('is-arriving') || page.hidden || !vu || window.Pages?.occupe || performance.now() - geste < 1000) await new Promise(r => setTimeout(r, 200));
+    while (document.documentElement.classList.contains('is-arriving') || page.hidden || page.matches('[data-attendre], [data-suite]') || !vu || window.Pages?.occupe || performance.now() - geste < 1000) await new Promise(r => setTimeout(r, 200));
     eau = creerTrace({ classe: 'pied-eau', teinte: couleur('--ink') });
     if (eau) pied.prepend(eau.canvas);
   })();

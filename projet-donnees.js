@@ -3,24 +3,25 @@
 // Sans ce script, ou sans animation, elles se lisent après la partie technique.
 import { ressort, avancer, borner } from './ressort.js';
 import { MUR, entre, part } from './projet-objets.js';
-import { creerPanneau } from './projet-panneau.js';
+import { creerPanneau, ECRANS as PANNEAU } from './projet-panneau.js';
 
 const GLISSE = [0, 1], ECRANS = 1.5;      // en écrans défilés après le panneau : la caméra glisse, puis un temps pour lire. La hauteur de .pj-presentation en dépend (projet.css)
 const PENCHES = [-1.3, 0.9, -0.6, 1.4, -1, 0.7];      // en degrés
 
+creerSuite.ecrans = PANNEAU + ECRANS;      // la valise en a besoin avant que tout soit prêt
 // La suite de la valise : le panneau, puis les données (projet-valise.js l'appelle à chaque image)
 export async function creerSuite(outils) {
   const panneau = await creerPanneau(outils), { camera, zone } = outils, section = zone.querySelector('.pj-donnees'), mur = section.querySelector('.pj-accroche');
   const fiches = [...section.querySelectorAll('.pj-carte')].map((el, i) => ({ el, repos: PENCHES[(i * 5 + (i > 5 ? 2 : 0)) % 6], balance: ressort(0, 7 + (i * 7 % 5) * 0.5, 0.16, 0.01) }));
   const place = { x: 0, y: 0 }, suite = zone.closest('.page').querySelector('.pj-mur'), papier = { cle: '', url: '' };
-  let H = 1, but = 0, avant = null, vitesse = 0, arrive = false, etait = false;
+  let H = 1, but = 0, avant = null, vitesse = 0, arrive = false, etait = false;      // etait : la caméra est déjà sur les données, le panneau n'a plus à retenir le défilement
   const poser = f => { f.el.style.rotate = `${(f.repos + f.balance.v).toFixed(2)}deg`; };
   fiches.forEach(poser);
   // Au clavier, Tab peut entrer ici alors que la caméra est encore ailleurs : on y va
   section.addEventListener('focusin', () => { if (!arrive && zone.closest('.avec-valise')) document.getElementById('donnees').scrollIntoView({ behavior: 'auto' }); });
 
   return {
-    ecrans: panneau.ecrans + ECRANS, place, vif: false, clic: panneau.clic, get limite() { return panneau.limite; },
+    ecrans: creerSuite.ecrans, place, vif: false, clic: panneau.clic, get limite() { return etait ? null : panneau.limite; },
     *mesures(m) {
       yield* panneau.mesures(m); H = m.H; avant = null;
       const large = m.VH0 * m.W / m.H;

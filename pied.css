@@ -47,10 +47,8 @@ html:not(.is-arriving) .page-accueil .hero { background: var(--sky-mid); }      
 .pied-bas { position: relative; display: flex; align-items: center; gap: var(--s-8) var(--s-32); min-height: 48px; margin-top: var(--s-8); padding-right: 72px; font-size: var(--t-s); }      /* 72px : le bouton son est là */
 .pied-bas > :last-child { margin-left: auto; }
 /* La page suivante : la touche se remplit quand on continue de défiler */
-.pied-suite { position: relative; isolation: isolate; margin-left: auto; font-size: var(--t-m); white-space: nowrap; }
+.pied-suite { margin-left: auto; font-size: var(--t-m); white-space: nowrap; }
 .pied-suite b { font-weight: 800; }
-.pied-suite i { position: absolute; inset: 0 0 8px; z-index: -1; overflow: hidden; border-radius: 7px 7px 0 0; }      /* 8 px : les ombres de la touche restent visibles */
-.pied-suite i::before { content: ''; position: absolute; inset: 0; background: var(--statut-arrivee); transform: scaleX(var(--plein, 0)); transform-origin: 0 50%; }
 
 @media (max-width: 1100px) {
   .pied-haut { grid-template-columns: repeat(3, auto); justify-content: space-between; row-gap: var(--s-32); }
