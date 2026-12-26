@@ -9,6 +9,9 @@ const CONTOUR = 0.03;
 const OMBRE   = [-0.035, 0.07];                            // extrusion : vers la gauche et vers le bas
 const MARGE   = 0.13;                                      // place autour de la lettre pour le contour et l'extrusion
 const DPR_MAX = 2;
+// Le P du logo (img/logo.svg), à la place d'une lettre : ses bords dans le dessin d'origine, et la même recette par-dessus.
+// Le fichier a un trait de 1 autour de la forme : il referme la pointe de l'entaille, donc on le peint aussi
+const LOGO = { trace: new Path2D('M7 11L27.5 7.5C5 13.5289 3 15.5553 3 29L6.60676 28.5492C9.11657 28.2354 11 26.1019 11 23.5726V21C11 19.3431 12.3431 18 14 18H21H23C26.3137 18 29 15.3137 29 12C29 7.58172 25.4183 4 21 4H20H7V11Z'), trait: 1, gauche: 2.5, large: 27, haut: 26, bas: 29.5 };
 
 const police = px => `400 ${px}px Evori`;
 const mesure = document.createElement('canvas').getContext('2d');
@@ -17,9 +20,22 @@ const calque = document.createElement('canvas');
 function peindre(lettre, px) {
   const dpr = Math.min(devicePixelRatio || 1, DPR_MAX), p = px * dpr, l = lettre.dataset.l, { fond, bandes } = lettre.prise ? PRISE : REPOS;
   mesure.font = police(p);
-  const m = mesure.measureText(l), corps = mesure.measureText('E').actualBoundingBoxAscent;
+  const corps = mesure.measureText('E').actualBoundingBoxAscent, ech = (corps - 1) / LOGO.haut, logo = !!lettre.dataset.logo, t = mesure.measureText(l);
+  const m = logo ? { width: LOGO.large * ech + p * CONTOUR, actualBoundingBoxAscent: corps, actualBoundingBoxDescent: 0, fontBoundingBoxAscent: t.fontBoundingBoxAscent, fontBoundingBoxDescent: t.fontBoundingBoxDescent } : t;
+  if (logo) Object.assign(lettre.style, { width: `${m.width / p}em` });
   const marge = Math.ceil(p * MARGE), y = Math.ceil(m.actualBoundingBoxAscent) + marge;
   const cv = lettre.querySelector('canvas'), g = cv.getContext('2d');
+  // Écrire la lettre, ou poser le logo à sa place. Le tracé est mis à sa taille d'abord : agrandir le canvas agrandirait aussi le dégradé
+  const pose = (x, yy) => { const t = new Path2D(); t.addPath(LOGO.trace, new DOMMatrix([ech, 0, 0, ech, x - LOGO.gauche * ech, yy - LOGO.bas * ech])); return t; };
+  const plein = (c, x, yy) => {
+    if (!logo) return c.fillText(l, x, yy);
+    const t = pose(x, yy);
+    c.save(); c.strokeStyle = c.fillStyle; c.lineWidth = LOGO.trait * ech; c.lineJoin = 'miter'; c.miterLimit = 4; c.fill(t); c.stroke(t); c.restore();
+  };
+  const contour = (c, x, yy) => {
+    if (!logo) return c.strokeText(l, x, yy);
+    c.save(); c.lineWidth += LOGO.trait * ech; c.stroke(pose(x, yy)); c.restore();
+  };
   const L = Math.ceil(m.width) + 2 * marge, H = y + Math.ceil(m.actualBoundingBoxDescent) + marge;
   cv.width = calque.width = L; cv.height = calque.height = H;
   // Où tombe la ligne de base dans la case de la lettre (hauteur de ligne : voir .relief)
@@ -31,16 +47,16 @@ function peindre(lettre, px) {
   const pas = Math.max(8, Math.ceil(p * OMBRE[1]));        // un pas par pixel : bord lisse
   for (let k = pas; k >= 0; k--) {
     const x = marge + p * OMBRE[0] * k / pas, yy = y + p * OMBRE[1] * k / pas;
-    g.strokeText(l, x, yy); g.fillText(l, x, yy);
+    contour(g, x, yy); plein(g, x, yy);
   }
   const o = calque.getContext('2d'), clair = o.createLinearGradient(0, y - corps, 0, y);
   clair.addColorStop(0, fond[0]); clair.addColorStop(1, fond[1]);
-  o.font = police(p); o.fillStyle = clair; o.fillText(l, marge, y);
+  o.font = police(p); o.fillStyle = clair; plein(o, marge, y);
   o.save();
   o.globalCompositeOperation = 'source-atop';
   o.beginPath(); o.rect(0, Math.round(y - corps * (l === '?' ? 0.24 : ZONE)), L, H); o.clip();
-  o.fillStyle = bandes[0][1]; o.fillText(l, marge, y);
-  bandes.forEach(([haut], i) => { o.fillStyle = bandes[i + 1]?.[1] ?? clair; o.fillText(l, marge, y - p * haut); });
+  o.fillStyle = bandes[0][1]; plein(o, marge, y);
+  bandes.forEach(([haut], i) => { o.fillStyle = bandes[i + 1]?.[1] ?? clair; plein(o, marge, y - p * haut); });
   o.restore();
   g.drawImage(calque, 0, 0);
 }
@@ -80,8 +96,8 @@ document.addEventListener('copy', ev => {
   ev.preventDefault();
 });
 
-// Les lecteurs d'écran lisent le texte entier, pas les lettres. vivant : une lettre survolée rebondit.
-export function creerRelief(balise, texte, { classe = '', vivant = false, ...attributs } = {}) {
+// Les lecteurs d'écran lisent le texte entier, pas les lettres. vivant : une lettre survolée rebondit. logo : les rangs des lettres remplacées par le P du logo.
+export function creerRelief(balise, texte, { classe = '', vivant = false, logo = [], ...attributs } = {}) {
   const e = document.createElement(balise);
   e.className = `relief ${classe}`;
   e.setAttribute('aria-label', texte);
@@ -94,9 +110,13 @@ export function creerRelief(balise, texte, { classe = '', vivant = false, ...att
     for (const l of mot) {
       const s = document.createElement('span');
       s.className = 'lettre'; s.dataset.l = l; s.textContent = l; s.style.zIndex = rang--;
-      s.append(document.createElement('canvas'));
+      if (logo.includes(e.querySelectorAll('.lettre').length + m.childElementCount)) s.dataset.logo = 1;
+      const dessin = document.createElement('canvas');
+      s.append(dessin);
+      // C'est le dessin qui rebondit, pas la lettre : la page peut la déplacer au même moment (pied de page, arrivée d'un titre) sans que l'un efface l'autre
       if (vivant) s.addEventListener('pointerenter', () => {
-        gsap.timeline({ overwrite: true }).to(s, { yPercent: -9, duration: 0.16, ease: 'power2.out' }).to(s, { yPercent: 0, duration: 0.9, ease: 'elastic.out(1, .35)' });
+        gsap.killTweensOf(dessin);
+        gsap.timeline().to(dessin, { yPercent: -7, duration: 0.16, ease: 'power2.out' }).to(dessin, { yPercent: 0, duration: 0.9, ease: 'elastic.out(1, .35)' });
       });
       m.append(s);
     }

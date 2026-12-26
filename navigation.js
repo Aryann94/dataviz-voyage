@@ -3,7 +3,7 @@
 // Une page déjà visitée est gardée en mémoire, cachée : la scène 3D et le quiz se retrouvent tels quels.
 const Pages = (() => {
   // ----- Réglages -----
-  const PAGES = ['index.html', 'destinations.html', 'passeports.html', 'budget.html'];   // dans l'ordre du menu
+  const PAGES = ['index.html', 'destinations.html', 'passeports.html', 'budget.html', 'projet.html'];   // dans l'ordre du menu
   const DUREE  = 1.05;                  // secondes : un seul geste, du lien cliqué au plein écran
   const BASCULE = 0.13;                 // radians : le hublot penche à mi-course, comme l'astronaute, puis se redresse
   const RELIEF = [                      // comme les lettres du titre : contour, décalage horizontal et vertical (px)
@@ -99,7 +99,7 @@ const Pages = (() => {
   // Le hublot : un ovale arrondi qui part du lien (k = 0) et devient l'écran entier (k = 1).
   // sens : il penche à droite ou à gauche ; zoom : agrandissement de l'élément découpé, à compenser
   const POINTS = 72;
-  function hublot(k, [ox, oy], sens, { zoom = 1, marge = 0, dx = 0, dy = 0 } = {}) {
+  function hublot(k, [ox, oy], sens, { zoom = 1, marge = 0, dx = 0, dy = 0, haut = 0 } = {}) {      // haut : ce qui est défilé, quand on découpe la page entière
     const W = innerWidth, H = innerHeight;
     const n = 2.8 + 24 * k ** 5, plein = 2 ** (1 / n);           // n : arrondi (2 = ellipse, très grand = rectangle)
     const l = W / 2 * k ** 1.2 * plein + marge, h = H / 2 * k ** 0.85 * plein + marge;   // d'abord plus haut que large
@@ -110,7 +110,7 @@ const Pages = (() => {
       const o = (i + 0.5) / POINTS * 2 * Math.PI, c = Math.cos(o), s = Math.sin(o);
       const u = Math.sign(c) * Math.abs(c) ** (2 / n) * l, v = Math.sign(s) * Math.abs(s) ** (2 / n) * h;
       const X = x + u * ca - v * sa, Y = y + u * sa + v * ca;
-      pts.push(`${(W / 2 + (X - W / 2) / zoom).toFixed(1)}px ${(H / 2 + (Y - H / 2) / zoom).toFixed(1)}px`);
+      pts.push(`${(W / 2 + (X - W / 2) / zoom).toFixed(1)}px ${(haut + H / 2 + (Y - H / 2) / zoom).toFixed(1)}px`);
     }
     return `polygon(${pts.join(',')})`;
   }
@@ -264,16 +264,16 @@ const Pages = (() => {
     marquer(nom);                                      // réponse immédiate au clic
     window.Menu?.plier(1600);
     url = avecPays(url, historique);
-    const demande = new URL(url, location.href).search;                    // ?pays=JPN, du lien ou du quiz
+    const { search: demande, hash } = new URL(url, location.href), ancre = !retour && hash;      // ?pays=JPN, du lien ou du quiz. #donnees : une partie de la page Projet
     if (historique) {
       avant.dataset.adresse = location.href;
-      if (!demande) url = pages.get(nom)?.dataset.adresse || url;    // une page déjà vue retrouve son adresse (le résultat du quiz, par exemple), sauf si on lui demande un pays
+      if (!demande && !ancre) url = pages.get(nom)?.dataset.adresse || url;    // une page déjà vue retrouve son adresse (le résultat du quiz, par exemple), sauf si on lui demande un pays
       history.pushState(null, '', url);
     } else if (url !== location.href) history.replaceState(null, '', url);
     try {
       const page = await prete(await monter(nom), ATTENTE_MAX);
       // Une page déjà vue se retrouve là où on l'a laissée, comme un onglet. L'accueil repart du haut, et aussi une page à qui le lien demande un pays.
-      const y = retour || !(accueil || demande) ? +(page.dataset.y || 0) : 0;
+      let y = retour || !(accueil || demande) ? +(page.dataset.y || 0) : 0;
       avant.dataset.y = scrollY;                       // relevé au dernier moment : le défilement doux continue pendant le chargement
       avant.dispatchEvent(new Event('page:sortie'));   // la page quittée arrête son défilement doux et ses scènes
       if (avant === pages.get('index.html')) window.Scroll?.pause();
@@ -283,6 +283,8 @@ const Pages = (() => {
       page.classList.add('page--entre');
       page.style.clipPath = 'polygon(0 0,0 0,0 0)';
       page.hidden = false;
+      const partie = ancre && [...page.querySelectorAll('[id]')].find(s => `#${s.id}` === ancre);
+      if (partie) y = Math.max(0, partie.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop - parseFloat(getComputedStyle(partie).scrollMarginTop));
       page.scrollTop = y;
       racine.classList.toggle('is-loading', accueil && !!document.getElementById('preloader'));
       racine.classList.toggle('is-arriving', accueil && !('arrivee' in page.dataset));
@@ -340,6 +342,32 @@ const Pages = (() => {
     if (cle(location.href) !== nom) aller(location.href, { historique: false, retour: true });   // « précédent » pendant la transition
   }
 
+  // ----- Une arrivée directe (F5, lien partagé) : une touche avec le logo attend, puis la page s'ouvre par le même hublot. L'accueil a son propre compteur -----
+  async function ouvrir() {
+    const chargeur = document.querySelector('.chargeur'), page = actuelle;
+    if (!chargeur) return;
+    await prete(page, ATTENTE_MAX * 2);
+    if (occupe || actuelle !== page || calme) {      // déjà parti ailleurs par le menu
+      while (occupe) await pause(50);
+      chargeur.remove();
+      return;
+    }
+    occupe = true;
+    const centre = [innerWidth / 2, innerHeight / 2], e = { t: 0 };
+    Object.assign(page.style, { position: 'relative', zIndex: 990, clipPath: 'polygon(0 0,0 0,0 0)' });
+    chargeur.classList.add('pret');
+    for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+    await new Promise(fin => gsap.to(e, { t: 1, duration: DUREE, ease: 'none', onComplete: fin, onUpdate: () => {
+      const k = rythme(e.t), epais = Math.min(1, k * 6);
+      page.style.clipPath = hublot(k, centre, 1, { haut: -page.getBoundingClientRect().top });
+      relief.forEach(([el, marge, dx, dy]) => { el.style.clipPath = hublot(k, centre, 1, { marge: marge * epais, dx: dx * epais, dy: dy * epais }); });
+    } }));
+    page.style.position = page.style.zIndex = page.style.clipPath = '';
+    relief.forEach(([el]) => { el.style.clipPath = ''; });
+    chargeur.remove();
+    occupe = false;
+  }
+
   // ----- Liens, boutons du navigateur et blocage du défilement pendant la transition -----
   const interne = a => a && !a.target && !a.hasAttribute('download') && a.origin === location.origin
     && new URL('.', a.href).pathname === dossier && PAGES.includes(cle(a.href));
@@ -377,6 +405,7 @@ const Pages = (() => {
   if (cle(location.href) !== 'index.html') window.Menu?.plier(1800);
   if (cle(location.href) !== 'index.html') window.Sound?.set(0, 0, 1);
   if (new URLSearchParams(location.search).has('fps')) import('./fps.js');      // le compteur d'images, pour vérifier qu'une page ne bloque pas
+  ouvrir();
   devancer();
   return { aller, auDebut, designer, souffleur, get occupe() { return occupe; } };
 })();

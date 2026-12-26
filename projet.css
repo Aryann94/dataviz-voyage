@@ -1,0 +1,236 @@
+/* ===== Page projet.html : présentation, technique, données et crédits. Valeurs communes dans variables.css, base dans quiz.css =====
+   Les feuilles de toutes les pages restent chargées ensemble : ici, chaque classe commence par pj-, sauf .projet.
+   Un seul mur de carreaux va de la valise aux crédits. La scène le dessine, puis la page le continue (.pj-mur). */
+.projet { position: relative; }
+.projet a:not(.btn) { font-weight: 600; text-decoration-thickness: 1.5px; }
+.projet a:not(.btn):hover { text-decoration-thickness: 3px; }
+.projet :is(dl, dd) { margin: 0; }
+.projet .attend { visibility: hidden; }
+
+/* Les grands titres : la même recette que le mot du pied de page, et ils prennent la largeur de l'écran */
+.projet h1 { font: 400 min(25.5vw, 50svh)/.92 var(--font-title); text-transform: uppercase; }
+.projet h1.relief { margin-left: .03em; white-space: nowrap; }
+.projet h2 { font: 400 min(20.6vw, 38svh)/.94 var(--font-title); letter-spacing: 0; text-transform: uppercase; text-wrap: wrap; }
+.projet h2.relief { margin-left: .03em; }
+.pj-dit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* ----- Le fond. La page est opaque : le pied de page est dessous (pied.css) ----- */
+.pj-fond { position: sticky; top: 0; z-index: 0; height: var(--ecran); margin-bottom: calc(-1 * var(--ecran)); overflow: hidden; pointer-events: none; }
+.pj-fond canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.projet { z-index: 1; overflow: clip; background: var(--cream); }
+
+/* ----- Présentation : la valise (projet-valise.js). Le dessin remplit l'écran et reste en place pendant qu'on défile, les textes le suivent.
+   Sans WebGL, ou si les données manquent, il reste les textes, les uns sous les autres. En mouvement réduit, une seule image du dessin, puis les textes. */
+.pj-presentation { position: relative; }
+.pj-dessin { display: none; }
+.pj-vue { padding-block: calc(var(--menu-h) + 48px) clamp(56px, 10svh, 112px); }
+.projet .pj-vue > :is(h1, p, .pj-textes, .pj-noms) { margin-inline: var(--gutter); }
+.projet .pj-vue h1 { width: max-content; max-width: calc(100% - 2 * var(--gutter)); font-size: min(21vw, 38svh); white-space: normal; }
+.pj-fiche { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s-16) var(--s-24); box-sizing: border-box; width: 100%; padding: var(--s-24) var(--gutter); }
+.pj-fiche dt { font-size: .8125rem; line-height: 1.35; }
+.pj-fiche dd { font-size: var(--t-m); font-weight: 700; line-height: 1.3; }
+.pj-pourquoi { max-width: 24em; font-size: var(--t-2xl); font-weight: 700; line-height: 1.16; letter-spacing: var(--ls-titre); text-wrap: pretty; }
+.pj-textes, .pj-noms { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-32) clamp(24px, 4vw, 72px); }
+.pj-textes { padding-top: clamp(56px, 10svh, 112px); }
+.projet .pj-textes h3 { margin-bottom: var(--pres); font-size: var(--t-2xl); font-weight: 700; line-height: var(--lh-titre); letter-spacing: var(--ls-titre); }
+.pj-textes p { font-size: var(--t-l); line-height: 1.4; }
+.pj-textes i { font-style: normal; }
+.pj-textes b { font-weight: 800; }
+.projet .pj-textes .pj-note { margin-top: .5em; font-size: var(--t-s); color: var(--soft); }
+.page-projet .projet .pj-noms a { display: flex; align-items: center; min-height: 44px; font-size: var(--t-l); font-weight: 700; text-underline-offset: .25em; text-decoration-thickness: 2px; }
+
+.avec-valise .pj-vue { padding-top: 0; }
+.avec-valise .pj-dessin { display: block; width: 100%; height: var(--ecran); touch-action: pan-y; }
+.avec-valise .pj-vue h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.avec-valise .pj-fiche { position: absolute; left: 0; top: 0; flex-wrap: nowrap; padding-block: 0; padding-right: max(var(--gutter), 96px); pointer-events: none; }      /* écrite sur le bord du tapis, à côté du bouton du son */
+.avec-valise .pj-pourquoi { padding-top: clamp(56px, 10svh, 112px); }
+.page-projet:not(.avec-valise) .pj-ici { display: none; }      /* « Ici, les six notes du Japon » : rien à montrer sans le dessin */
+
+/* Au doigt, un geste emmène bien plus loin qu'un cran de molette et sautait des étapes : le même trajet y est plus long */
+.pj-presentation { --pas: 1; }
+@media (pointer: coarse) { .pj-presentation { --pas: 1.7; } }
+@media (prefers-reduced-motion: no-preference) {
+  .avec-valise .pj-presentation { height: calc(var(--ecran) * (15.45 * var(--pas) + 1)); }      /* en écrans défilés : la valise en prend 7, le panneau 6,95, les données 1,5 (ECRANS, dans chaque script), et l'écran lui-même 1 */
+  .avec-valise .pj-vue { position: sticky; top: 0; height: var(--ecran); padding: 0; overflow: clip; }
+  .avec-valise .pj-pourquoi { position: absolute; width: 1px; height: 1px; padding: 0; margin: 0; overflow: hidden; clip-path: inset(50%); }      /* le mur la montre */
+  .avec-valise .pj-fiche { will-change: transform; }
+  .avec-valise .projet .pj-vue > :is(.pj-textes, .pj-noms) { margin: 0; }
+  .avec-valise .pj-textes { display: block; padding: 0; }
+  /* Dans l'écran de la machine : un texte à la fois, chaque ligne monte de derrière un cache */
+  .avec-valise .pj-textes article { position: absolute; inset: auto 0 clamp(24px, 5svh, 56px); padding-bottom: var(--dock-h); text-align: center; pointer-events: none; }
+  .avec-valise .pj-textes i { display: inline-block; overflow: clip; vertical-align: top; }
+  .avec-valise .pj-textes span { display: inline-block; transform: translateY(115%); transition: transform .7s var(--ease); }
+  .avec-valise .pj-textes .vu span { transform: none; }
+  .avec-valise .pj-textes .passe span { transform: translateY(-115%); }
+  .avec-valise .pj-textes .vu p span { transition-delay: .06s; }
+  .avec-valise .pj-textes .vu p i + i span { transition-delay: .12s; }
+  /* Sous le globe, un passeport remplace l'autre à la même place */
+  .avec-valise .pj-cas { display: grid; }
+  .avec-valise .pj-cas > * { grid-area: 1 / 1; }
+  .avec-valise .pj-textes .vu .pj-cas > :not(.la) span { transform: translateY(115%); }
+  .avec-valise .pj-textes .vu .pj-cas > .parti span { transform: translateY(-115%); }
+  .avec-valise .pj-noms { display: block; position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; }
+  .page-projet.avec-valise .projet .pj-noms a { position: absolute; left: 0; top: 0; translate: -50% 0; white-space: nowrap; pointer-events: auto; }
+}
+/* Le temps que la scène se prépare, la page garde sa place : un lien qui vise plus bas arrive au bon endroit */
+@media (scripting: enabled) {
+  .page-projet[data-attendre] .pj-vue { visibility: hidden; }
+  .page-projet[data-attendre]:not(.avec-valise) .pj-vue { height: var(--ecran); box-sizing: border-box; overflow: clip; }
+  @media (prefers-reduced-motion: no-preference) { .page-projet[data-attendre] .pj-presentation { height: calc(var(--ecran) * (15.45 * var(--pas) + 1)); } }
+}
+/* ----- Technique : le panneau (projet-panneau.js) en montre les phrases. Sans lui, elles se lisent ici ----- */
+.pj-technique { padding: clamp(96px, 18svh, 192px) var(--gutter) clamp(64px, 12svh, 128px); }
+.pj-technique ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24em), 1fr)); gap: var(--s-48) clamp(24px, 5vw, 96px); margin-top: clamp(32px, 7svh, 72px); }
+.projet .pj-technique h3 { margin-bottom: var(--pres); font-size: var(--t-xl); font-weight: 700; line-height: var(--lh-titre); letter-spacing: var(--ls-titre); text-wrap: balance; }
+.pj-technique p { font-size: var(--t-l); line-height: 1.45; text-wrap: pretty; }
+@media (prefers-reduced-motion: no-preference) {
+  :is(.avec-valise, [data-attendre]) .pj-technique { position: absolute; left: 0; top: calc(var(--ecran) * 8.75 * var(--pas)); width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }      /* à la hauteur de la première étape */
+}
+
+/* La liste des photos s'ouvre comme une grande touche */
+:is(.pj-plis, .pj-liste) details { interpolate-size: allow-keywords; }
+.pj-plis { display: grid; gap: var(--s-16); }
+.pj-plis details { padding-bottom: 12px; color: var(--ink); background: var(--key); border: var(--stroke) solid var(--key-edge); border-radius: 24px; box-shadow: var(--relief); transition: background .2s; }
+.pj-plis details:not([open]):hover { background: var(--sand-light); }
+.pj-plis details:active:not([open]) { padding: 3px 0 9px; box-shadow: var(--relief-low); }
+.pj-plis summary { display: flex; justify-content: space-between; align-items: center; gap: var(--s-16); padding: clamp(14px, 2.6svh, 24px) clamp(16px, 2.4vw, 40px); font: 800 clamp(1.5rem, 3.4vw, 4rem)/1.1 var(--font-text); letter-spacing: -.025em; cursor: pointer; list-style: none; }
+.pj-plis summary::-webkit-details-marker { display: none; }
+.pj-plis summary::after { content: ''; flex: none; width: .56em; height: .56em; background: linear-gradient(currentColor 0 0) center / 100% .12em no-repeat, linear-gradient(currentColor 0 0) center / .12em 100% no-repeat; transition: rotate .5s var(--ease), background-size .5s var(--ease); }
+.pj-plis details[open] summary::after { rotate: 90deg; background-size: 0 .12em, .12em 100%; }
+.pj-plis details::details-content { height: 0; overflow: clip; transition: height .7s var(--ease), content-visibility .7s allow-discrete; }
+.pj-plis details[open]::details-content { height: auto; }
+
+/* ----- Données : les fichiers accrochés au mur (projet-donnees.js) ----- */
+.pj-accroche { --e: calc(var(--ecran) / 100); box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: calc(var(--e) * 3); padding: calc(var(--e) * 5) max(var(--gutter), 88px) calc(var(--e) * 2); }
+.pj-ancre { display: block; }
+@media (prefers-reduced-motion: no-preference) {
+  :is(.avec-valise, [data-attendre]) .pj-ancre { position: absolute; top: calc(var(--ecran) * 15.15 * var(--pas)); }
+  :is(.avec-valise, [data-attendre]) .pj-donnees { position: sticky; top: 0; height: var(--ecran); margin-top: calc(-1 * var(--ecran)); overflow: clip; pointer-events: none; }      /* par-dessus la scène, collée comme elle */
+  :is(.avec-valise, [data-attendre]) .pj-accroche { height: 100%; translate: var(--x, 110vw) 0; }
+  .avec-valise .pj-donnees a { pointer-events: auto; }
+  .avec-valise .pj-accroche { will-change: translate; }      /* préparé d'avance : sinon l'image saute quand les fiches entrent */
+  .avec-valise .pj-carte { will-change: rotate; }
+}
+.pj-accroche svg { flex: none; }
+.projet .pj-tout svg { width: 1.5em; height: 1.5em; }
+.pj-accroche svg:not(.pj-icone) { width: 1.05em; height: 1.05em; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; transition: translate .3s var(--ressort); }
+.pj-accroche a:hover svg:not(.pj-icone) { translate: 0 3px; }
+.pj-donnees-tete { display: flex; align-items: center; justify-content: space-between; gap: 24px 48px; }
+.projet .pj-accroche h2 { margin: 0; font-size: min(12.5vw, calc(var(--e) * 17.5)); }
+.pj-tout { margin: 0; }
+.pj-tout small { display: block; margin-top: .4em; font-size: max(var(--t-s), calc(var(--e) * 2.05)); font-weight: 600; letter-spacing: 0; }
+.pj-tout .btn > span { text-align: left; }
+/* Une grande touche, comme les réponses du quiz */
+.projet .pj-tout .btn { gap: .6em; padding: .55em 1.1em calc(.55em + 14px); font-size: max(1.375rem, calc(var(--e) * 3.7)); font-weight: 800; letter-spacing: var(--ls-titre); border-width: var(--stroke); border-radius: var(--r-m); box-shadow: var(--relief-big), var(--outer); }
+.projet .pj-tout .btn:hover { background: var(--dawn); }
+.projet .pj-tout .btn:active { padding: calc(.55em + 6px) 1.1em calc(.55em + 8px); box-shadow: var(--relief), var(--outer); }
+/* Les fiches : la carte de pays du quiz, avec un dessin à la place de la photo */
+.pj-cartes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: calc(var(--e) * 2.6) 18px; margin: 0; padding: 0; list-style: none; }
+.pj-carte { position: relative; transform-origin: 50% 0; }
+.projet .pj-carte a { container-type: inline-size; display: grid; grid-template: minmax(0, 1fr) auto auto auto / 100%; justify-items: center; box-sizing: border-box; height: calc(var(--e) * 33); padding: calc(var(--e) * 1.1) calc(var(--e) * 1.1) calc(var(--e) * 1.1 + 8px); text-align: center; text-decoration: none; color: var(--ink); background: var(--key); border: 3px solid var(--ink); border-radius: calc(var(--e) * 2.9); box-shadow: var(--relief); transition: translate .35s var(--ressort); }
+.pj-fenetre { position: relative; display: grid; grid-template-rows: 100%; place-items: center; width: 100%; min-height: 0; box-sizing: border-box; overflow: hidden; background: var(--c); border: 3px solid var(--ink); border-radius: calc(var(--e) * 1.9); }
+.pj-icone { stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; height: 86%; aspect-ratio: 4 / 3; overflow: visible; filter: drop-shadow(0 3px 0 rgb(13 13 51 / .35)); will-change: scale; transition: scale .4s var(--ressort), rotate .4s var(--ressort); }
+.pj-carte b { margin-top: calc(var(--e) * .9); font: 800 min(calc(var(--e) * 2.75), 10.8cqi)/1.1 var(--font-text); letter-spacing: var(--ls-titre); white-space: nowrap; }
+.pj-carte .pj-quoi { display: grid; align-items: center; height: 2.4em; margin: calc(var(--e) * .3) 0 calc(var(--e) * .7); font-size: max(.8125rem, min(calc(var(--e) * 1.95), 8.6cqi)); line-height: 1.2; font-weight: 500; text-wrap: balance; }
+.pj-touche { display: flex; align-items: center; justify-content: center; gap: .45em; box-sizing: border-box; width: 100%; height: calc(var(--e) * 5.6); padding: 0 8px 7px; font-size: max(.875rem, min(calc(var(--e) * 2.1), 8.4cqi)); line-height: 1; font-weight: 700; white-space: nowrap; color: var(--key-edge); background: var(--key-white); border: 1px solid var(--key-edge); border-radius: var(--r-s); box-shadow: var(--relief); }
+.pj-touche small { margin-left: .25em; font-size: .92em; font-weight: 500; }
+@container (max-width: 160px) { .pj-touche small { display: none; } }      /* pas la place : le bouton garde le mot, le poids s'efface */
+.pj-carte a:is(:hover, :focus-visible) { translate: 0 -6px; }
+.pj-carte a:is(:hover, :focus-visible) .pj-touche { background: var(--dawn); }
+.pj-carte a:is(:hover, :focus-visible) .pj-icone { scale: 1.12; rotate: -5deg; }
+.pj-carte a:active { translate: 0 0; }
+.pj-carte a:active .pj-touche { padding-bottom: 3px; box-shadow: var(--relief-low); }
+.projet .pj-accroche a:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+/* Tablette : quatre fiches par ligne, sans la phrase */
+@media (min-width: 761px) and (max-width: 1100px) and (min-height: 521px) {
+  .pj-accroche { --e: min(var(--ecran) / 100, 1vw); padding-inline: 56px 76px; }
+  .projet .pj-accroche h2 { font-size: min(calc(var(--e) * 14.5), 11.5vw); }
+  .projet .pj-tout .btn { font-size: 1.5rem; white-space: nowrap; }
+  .pj-tout small { font-size: .9375rem; }
+  .pj-cartes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .projet .pj-carte a { height: calc(var(--e) * 23); }
+  .pj-carte .pj-quoi { display: none; }
+  .pj-touche { margin-top: calc(var(--e) * 1); }
+}
+@media (max-width: 760px), (max-height: 520px) {
+  .pj-accroche { padding: 34px 14px calc(12px + var(--dock-h)); gap: 18px; }
+  .pj-donnees-tete { flex-direction: column; gap: 10px; } .projet .pj-accroche h2 { font-size: 15.5vw; }
+  .pj-cartes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px 10px; }
+  .projet .pj-carte a { height: calc(var(--e) * 12); grid-template-rows: minmax(0, 1fr) auto; padding: 5px 5px 12px; border-width: 2px; border-radius: 14px; }
+  .pj-fenetre { border-width: 2px; border-radius: 9px; } .pj-carte .pj-quoi, .pj-touche .pj-mot { display: none; }
+  .pj-carte b { margin: 5px -4px 0; font-size: min(.84rem, 11.9cqi); letter-spacing: -.02em; }
+  .pj-tout small { font-size: min(var(--t-s), 3.6vw); }
+  .pj-touche { position: absolute; right: 9px; top: 9px; width: 27px; height: 30px; padding: 0 0 6px; box-shadow: var(--relief-low); font-size: .8125rem; }
+  .pj-icone { translate: -10px 0; }
+}
+@media (min-width: 761px) and (max-height: 520px) {      /* téléphone couché */
+  .pj-accroche { padding-inline: 24px 84px; }      /* le bouton du son est à droite */
+  .pj-donnees-tete { flex-direction: row; }
+  .projet .pj-accroche h2 { font-size: calc(var(--e) * 17); }
+  .pj-cartes { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .projet .pj-carte a { height: calc(var(--e) * 26); }
+}
+
+
+/* ----- Les photos et les crédits, sur le même mur ----- */
+.pj-mur { --e: calc(var(--ecran) / 100); padding-bottom: clamp(72px, 14svh, 160px); background: var(--mur, none) var(--mur-x, 0) var(--mur-y, 0) / calc(var(--carreau, 1px) * 12) calc(var(--carreau, 1px) * 8); }
+/* La galerie (projet-galerie.js) : la bande prend toute la largeur, on la tire sur le côté. Le titre passe sous le menu, et le tout tient dans un écran */
+.pj-photos-mur { position: relative; z-index: 1; box-sizing: border-box; min-height: var(--ecran); padding-top: max(84px, calc(var(--e) * 9)); }
+.projet .pj-photos-mur h2 { margin-inline: max(var(--gutter), 88px); font-size: min(11vw, calc(var(--e) * 15)); white-space: nowrap; }
+.projet .pj-galerie { margin-top: calc(var(--e) * -4); }
+.pj-bande { position: relative; height: clamp(340px, calc(var(--e) * 62), 860px); overflow: hidden; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.pj-bande.est-tenue { cursor: grabbing; }
+.pj-bande canvas { display: block; width: 100%; height: 100%; }
+.pj-bande-bas { position: relative; display: grid; grid-template-columns: auto minmax(0, 34rem) auto; justify-content: center; align-items: center; gap: var(--s-24); margin-top: calc(var(--e) * -10); padding-inline: var(--gutter); }
+.pj-cartel { padding: 12px 20px 20px; background: var(--key); border: 3px solid var(--ink); border-radius: var(--r-m); box-shadow: var(--relief); }      /* comme au musée */
+.pj-legende { display: grid; overflow: hidden; text-align: center; }
+.pj-legende div { grid-area: 1 / 1; min-width: 0; }
+.pj-legende b { display: block; margin-bottom: 2px; font: 800 var(--t-xl)/1.15 var(--font-text); letter-spacing: var(--ls-titre); text-wrap: balance; }
+.pj-legende :is(span, i) { font-size: var(--t-s); font-style: normal; line-height: 1.4; white-space: pre-line; }
+.pj-legende i { white-space: nowrap; }
+.projet .pj-galerie-lien { margin-top: 4px; text-align: center; font-size: var(--t-s); }
+.projet .pj-liste { margin: var(--s-48) var(--gutter) 0; }
+.projet .pj-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: var(--s-24) var(--s-16); margin-top: var(--s-32); }
+.projet .pj-photos a { display: block; font-size: var(--t-xs); font-weight: 500; line-height: 1.3; text-decoration: none; overflow-wrap: anywhere; }
+.pj-liste .pj-photos { padding: 0 clamp(16px, 2.4vw, 40px) var(--s-24); }
+.pj-photos img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; box-sizing: border-box; object-fit: cover; margin-bottom: var(--s-8); background: var(--key); border: 4px solid var(--key); border-radius: var(--r-s); outline: 1.5px solid var(--ink); box-shadow: -3px 4px 0 var(--ink); transition: translate var(--d-mid) var(--ressort); }
+.pj-photos a:hover img { translate: 0 -6px; }
+.pj-photos b { display: block; font-size: var(--t-s); }
+.projet .pj-photos a:hover span { text-decoration: underline; }
+/* Les crédits : une grande affiche. Comme un générique, le rôle à gauche de l'axe, le nom à droite */
+#credits { position: relative; z-index: 1; padding-top: max(96px, calc(var(--e) * 14)); }
+.pj-affiche { box-sizing: border-box; width: min(100% - 2 * var(--gutter), 66rem); margin: 0 auto; padding: clamp(40px, 8svh, 88px) clamp(20px, 5vw, 80px) clamp(56px, 9svh, 96px); background: var(--key); border: 3px solid var(--ink); border-radius: 28px; box-shadow: var(--relief-big), -12px 18px 0 3px rgb(58 47 85 / .16); }
+.projet .pj-affiche h2 { margin: 0; font-size: min(17vw, calc(var(--e) * 26), 15rem); line-height: 1.06; text-align: center; }
+.projet .pj-affiche h3 { margin: clamp(56px, 10svh, 104px) 0 clamp(16px, 3svh, 32px); font: 800 var(--t-m)/1 var(--font-text); text-align: center; }
+.projet .pj-affiche h3::before, .projet .pj-affiche h3::after { content: ''; display: inline-block; vertical-align: middle; width: 2.5em; height: 3px; margin: 0 .9em; background: var(--ink); border-radius: 2px; }
+.pj-generique div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); align-items: baseline; gap: clamp(16px, 2.6vw, 36px); padding: 11px 0; line-height: 1.2; }
+.pj-generique dt { text-align: right; font-size: var(--t-m); font-weight: 500; color: var(--soft); }
+.pj-generique dd { font-size: var(--t-l); font-weight: 700; line-height: 1.25; letter-spacing: var(--ls-titre); text-wrap: balance; }
+.pj-generique small { display: block; margin-top: 4px; font-size: var(--t-s); font-weight: 500; line-height: 1.35; letter-spacing: 0; color: var(--soft); text-wrap: pretty; }
+
+@media (max-width: 760px) {
+  .projet .pj-vue h1 { font-size: 27vw; }
+  .pj-textes, .pj-noms { grid-template-columns: minmax(0, 1fr); }
+  .pj-noms { gap: 0; }
+  .avec-valise .pj-fiche { display: grid; grid-template-columns: 1fr 1fr; gap: 6px var(--s-16); padding-inline: 24px; }
+  .pj-fiche dt { font-size: .75rem; }
+  .pj-fiche dd { font-size: .875rem; }
+  .avec-valise .pj-textes p i { display: block; }
+  .page-projet .projet .pj-noms a { font-size: .9375rem; }
+  .pj-affiche { width: calc(100% - 24px); border-radius: 22px; }
+  .pj-generique div { grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 9px 0; text-align: center; }
+  .pj-generique dt { text-align: center; }
+  .projet .pj-photos { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-16) var(--s-8); }
+  .pj-photos-mur { padding-top: 28px; }
+  .projet .pj-photos-mur h2 { margin-inline: 0; font-size: 15.5vw; text-align: center; }
+  .projet .pj-galerie { margin-top: 0; }
+  .pj-bande { height: clamp(280px, calc(var(--e) * 52), 520px); }
+  .pj-bande-bas { gap: var(--s-8); margin-top: calc(var(--e) * -6); padding-inline: 12px; }
+  .pj-cartel { padding: 10px 10px 18px; }
+  .pj-legende div { min-height: 6.6em; }
+  .pj-legende i { white-space: normal; text-wrap: balance; }
+  .projet .pj-galerie-lien { line-height: 1.25; text-wrap: balance; }
+}
+/* Une ligne qui monte derrière son cache */
+.pj-monte { clip-path: inset(0 0 100%); transform: translateY(60%); }
+.pj-monte.est-monte { clip-path: inset(0 0 -20%); transform: none; transition: clip-path 1.1s var(--ease), transform 1.1s var(--ease), background-size .45s var(--ease), color .2s, padding .5s var(--ease); }

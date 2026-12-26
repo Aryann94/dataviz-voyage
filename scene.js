@@ -898,7 +898,7 @@ export async function init({ onProgress = () => {} } = {}) {
     }
     L.uZoom.value = ZOOM.land * dk;
     L.uFade.value = span(ZOOM.fade, z);                                // le paysage s'efface en douceur
-    if (!partie) window.Sound?.set(U.uSpeed.value, dk, g);             // le son suit la scène : vitesse du vent, plongée, arrivée
+    if (!partie) window.Sound?.set(U.uSpeed.value, dk * (1 - (SC.leve || 0)), g);      // le son suit la scène : vitesse du vent, plongée, arrivée. Le casque se retire quand on découvre le pied de page
   }
 
   function fitLand() {

@@ -160,6 +160,7 @@
   .page-budget .comparer h2 { width: max-content; max-width: 19em; font-size: clamp(1.625rem, 1.6vw, 2.5rem); }
   .budget-source { position: absolute; z-index: 1; left: var(--gutter); bottom: 39px; font-size: var(--t-xs); line-height: 18px; }      /* au même endroit que sur la page Passeports */
   @media (max-height: 800px) { .budget-source { bottom: 12px; } }
+  .budget-suite { position: absolute; z-index: 1; right: calc(var(--gutter) - 14px); top: calc((var(--haut) - 40px) / 2); }      /* en face du titre, au bord de la machine */
   .echelle { position: absolute; right: max(var(--gutter), 86px); top: 0; bottom: 0; width: 132px; height: auto; overflow: visible; background: none; pointer-events: none; }
   .echelle::before { left: calc(100% - var(--cle) / 2 - 7px); top: calc(var(--zero) - 8px); width: 13px; height: calc(var(--long) + 16px); }
   .echelle-prix { left: auto; right: calc(var(--cle) / 2 + 18px); top: -.5em; }
@@ -193,6 +194,7 @@
   .echelle { margin-top: var(--s-16); }
   .liste::before { content: ''; position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: 8px; background: var(--ink); border-radius: 4px; }      /* la fente d'où sortent les tickets. Sur téléphone, c'est le bord de l'écran */
   .budget-source { margin-top: var(--s-32); }
+  .budget-suite { grid-column: 1 / -1; justify-self: start; margin-top: var(--s-24); }
 }
 @media (min-width: 761px) and (max-width: 1239.9px), (min-width: 761px) and (hover: none) {
   .echelle, .ticket-zone { transition: top .5s var(--ease); }      /* le menu se replie quand on descend : l'échelle et le ticket prennent sa place */

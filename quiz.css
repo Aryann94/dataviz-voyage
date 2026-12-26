@@ -44,11 +44,6 @@
 .btn:hover .fleche--gauche { translate: -4px 0; }
 .btn:hover .fleche--bas { translate: 0 4px; }
 
-/* ----- Titres en relief : relief.js peint chaque lettre dans son dessin, le texte transparent garde la place ----- */
-.relief { font: 400 var(--t-3xl)/.92 var(--font-title); word-spacing: .11em; text-transform: uppercase; outline: none; isolation: isolate; cursor: text; }      /* .11em en plus de l'espace de la police : .26em entre deux mots */
-.mot { display: inline-block; white-space: nowrap; word-spacing: 0; }
-.lettre { position: relative; display: inline-block; color: transparent; }
-.lettre canvas { position: absolute; max-width: none; pointer-events: none; user-select: none; }
 .page-quiz .relief ::selection, .page-quiz .relief::selection { color: transparent; background: transparent; }      /* relief.js colore les lettres prises */
 
 /* ----- Mouvement : tout arrive derrière un cache (quiz-mouvement.js) ----- */

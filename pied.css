@@ -1,0 +1,69 @@
+/* ===== Le pied de page : sur l'accueil, sur la page Projet et sous le résultat du quiz =====
+   Il est posé sous la page (l'écran du casque sur l'accueil). En descendant, elle se soulève comme une grande touche, avec les deux ombres du site, et le découvre.
+   Le CSS suffit pour ça (sticky). pied.js ajoute le reste : les textes et les lettres montent moins vite que l'écran, l'avion suit la main. */
+.page-accueil .hero-track { z-index: 1; }
+html:not(.is-arriving) .page-accueil .hero { background: var(--sky-mid); }      /* opaque même si la 3D n'a pas démarré : le pied de page est dessous */
+.page-accueil .hero, .page-projet .projet, .page-pays[data-ecran="resultat"] .quiz {
+  border-radius: 0 0 calc(var(--r-l) * var(--leve, 0)) calc(var(--r-l) * var(--leve, 0));      /* --leve : 0 pendant la plongée, 1 dès que l'écran se soulève */
+  box-shadow: 0 4px 0 var(--sand), 0 8px 0 var(--key-shade), 0 14px 0 var(--ink);
+}
+
+/* Au doigt : l'élan s'arrête devant le casque, et le geste suivant soulève l'écran. À la molette, c'est scroll.js.
+   Coupé pendant un trajet automatique (lenis-smooth), qui avance image par image et resterait accroché. */
+.cran { position: absolute; left: 0; bottom: 0; width: 1px; height: var(--ecran); pointer-events: none; }
+@media (hover: none) and (pointer: coarse) {
+  html:has(.page-accueil:not([hidden], [inert])):not(.is-arriving, .lenis-smooth) { scroll-snap-type: y proximity; }
+  .cran { scroll-snap-align: start; scroll-snap-stop: always; }
+}
+
+.page-pays[data-ecran="resultat"] .quiz { overflow: clip; background: var(--cream); }
+.page-pays:not([data-ecran="resultat"]) .pied { display: none; }
+
+.pied { position: sticky; bottom: var(--pied-cale, 0px); z-index: 0; box-sizing: border-box; min-height: var(--ecran); overflow: hidden; color: var(--ink); background: var(--dawn); font: 500 var(--t-m)/var(--lh-texte) var(--font-text); }
+.is-arriving .pied { visibility: hidden; }
+.page .pied :is(p, h2, ul) { margin: 0; }      /* .page : plus fort que les règles de la page, quel que soit l'ordre où les feuilles arrivent */
+.pied ul { padding: 0; list-style: none; }
+.pied-eau { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.pied-corps { position: relative; display: flex; flex-direction: column; box-sizing: border-box; min-height: var(--ecran); padding: calc(var(--menu-h) + var(--s-8)) var(--gutter) max(var(--s-24), env(safe-area-inset-bottom)); }
+
+.pied-haut { display: grid; grid-template-columns: minmax(0, 1.7fr) repeat(3, auto); column-gap: clamp(32px, 5vw, 112px); align-items: start; }
+.pied-phrase { max-width: 17em; font-size: var(--t-xl); font-weight: 700; line-height: var(--lh-sous); letter-spacing: var(--ls-titre); text-wrap: balance; }
+.page .pied h2 { font: 800 var(--t-m)/var(--lh-sous) var(--font-text); }
+.page .pied h2 + * { margin-top: var(--s-8); }
+.pied-lien { display: inline-block; padding: 5px 0; color: inherit; background: none; border: 0; font: inherit; line-height: 1.35; cursor: pointer; text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 2px; text-underline-offset: 4px; transition: text-decoration-color var(--d-fast); }
+.pied-donnees p .pied-lien { text-decoration-color: currentColor; text-decoration-thickness: 1.5px; }      /* au milieu d'une phrase, un lien se voit tout de suite */
+.pied-lien:hover { text-decoration-color: currentColor; }
+.pied :is(.pied-lien, .btn):focus-visible { outline: var(--stroke) solid var(--ink); outline-offset: 4px; border-radius: 4px; }
+.page .pied-donnees p { margin-bottom: 6px; line-height: 1.35; white-space: nowrap; }      /* une ligne, puis le bouton : la colonne finit à la hauteur des deux autres */
+
+/* Le grand mot. La route passe tour à tour devant et derrière ses lettres : deux dessins, un sous le mot, un dessus */
+.pied-mot { position: relative; margin-top: auto; }
+.pied-mot .relief { display: block; font-size: var(--mot, 18vw); line-height: .92; white-space: nowrap; }
+.pied-mot .lettre { will-change: transform; }
+.pied-route { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.pied-route path { fill: none; stroke: var(--ink); stroke-width: 4; stroke-linecap: round; }
+.pied-route .pied-avion path { fill: var(--ink); stroke: var(--cream); stroke-width: .05; stroke-linejoin: round; paint-order: stroke; }
+
+.pied-bas { position: relative; display: flex; align-items: center; gap: var(--s-8) var(--s-32); min-height: 48px; margin-top: var(--s-8); padding-right: 72px; font-size: var(--t-s); }      /* 72px : le bouton son est là */
+.pied-bas > :last-child { margin-left: auto; }
+/* La page suivante : la touche se remplit quand on continue de défiler */
+.pied-suite { position: relative; isolation: isolate; margin-left: auto; font-size: var(--t-m); white-space: nowrap; }
+.pied-suite b { font-weight: 800; }
+.pied-suite i { position: absolute; inset: 0 0 8px; z-index: -1; overflow: hidden; border-radius: 7px 7px 0 0; }      /* 8 px : les ombres de la touche restent visibles */
+.pied-suite i::before { content: ''; position: absolute; inset: 0; background: var(--statut-arrivee); transform: scaleX(var(--plein, 0)); transform-origin: 0 50%; }
+
+@media (max-width: 1100px) {
+  .pied-haut { grid-template-columns: repeat(3, auto); justify-content: space-between; row-gap: var(--s-32); }
+  .pied-phrase { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .pied-corps { padding-top: var(--s-32); padding-bottom: calc(var(--dock-h) + var(--s-8)); }
+  .pied-haut { grid-template-columns: 1fr 1fr; gap: var(--s-24) var(--s-16); }
+  .pied-donnees { grid-column: 1 / -1; }
+  .page .pied-donnees p { margin-bottom: var(--s-16); }
+  .pied-mot { margin-top: auto; padding-top: var(--s-32); }
+  .pied-bas { flex-wrap: wrap; gap: var(--s-8) var(--s-16); padding-right: 0; white-space: nowrap; }
+  .pied-suite { order: -1; flex: 1 0 100%; box-sizing: border-box; justify-content: center; margin: 0; }
+  .pied-route path { stroke-width: 2.5; }
+}
+@media (max-width: 400px) { .pied-bas { justify-content: space-between; gap: var(--s-8); font-size: var(--t-xs); } }

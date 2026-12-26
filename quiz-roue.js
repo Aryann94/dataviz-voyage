@@ -1,6 +1,6 @@
 // ===== La roue du départ : une carte par pays, 41 sur le tour complet. On la fait tourner à la souris ou au doigt =====
 // Elle est bien plus grande que l'écran : on n'en voit que le haut. Seules les cartes visibles sont affichées.
-import { ressort, avancer, poser, borner, calme } from './ressort.js';
+import { ressort, avancer, borner, calme } from './ressort.js';
 
 // ----- Réglages -----
 const ALLURE  = 1.6;                   // degrés par seconde, quand on n'y touche pas

@@ -21,6 +21,7 @@
 <link rel="stylesheet" href="variables.css">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="quiz.css">
+<link rel="stylesheet" href="pied.css">
 <!-- Tout ce dont la page a besoin pour s'ouvrir, demandé d'un coup. Sinon chaque fichier attend que le précédent soit lu pour être découvert -->
 <link rel="preload" href="fonts/Evori.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="fonts/BricolageGrotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -31,6 +32,7 @@
 <link rel="modulepreload" href="quiz-courant.js">
 <link rel="modulepreload" href="quiz-roue.js">
 <link rel="modulepreload" href="relief.js">
+<link rel="modulepreload" href="pied.js">
 <link rel="modulepreload" href="suite.js">
 <link rel="modulepreload" href="courant.js">
 <link rel="modulepreload" href="chauffe.js">
@@ -59,11 +61,12 @@
     <a href="destinations.html"><span>Pays</span></a>
     <a href="passeports.html"><span>Passeports</span></a>
     <a href="budget.html"><span>Budget</span></a>
+    <a href="projet.html"><span>Projet</span></a>
   </nav>
 
-  <div class="page page-quiz" data-attendre>
+  <div class="chargeur" role="status" aria-label="Chargement"><i><img src="img/logo.svg" alt="" width="64" height="64"></i></div>
+  <div class="page page-quiz page-pays" data-attendre>
   <main id="quiz" class="quiz" tabindex="-1">
-    <p class="quiz-attente">Chargement du quiz…</p>
     <noscript><p class="quiz-attente">Ce quiz a besoin de JavaScript. Les données restent disponibles dans <a href="data/telechargement/periple_donnees.zip">le fichier à télécharger</a>.</p></noscript>
   </main>
   </div>

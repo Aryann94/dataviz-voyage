@@ -7,7 +7,6 @@
   --sky-top:    #FFF2D9;
   --sky-mid:    #FFF6E3;
   --sky-bottom: #FFF9E5;
-  --sky-blue:   #E8EEF7;   /* ciel en vraies couleurs, sous la loupe */
   --sand:       #CFC6B5;   /* les deux ombres du site, à bord net : la claire */
   --sand-2:     #A39A8C;   /* et la foncée, contre l'encre. D'abord sous les lettres, puis sur le globe et les papiers */
   --sand-light: #F3DFB8;   /* survol, sélection */
@@ -68,7 +67,6 @@
   --s-48:  48px;
   --s-64:  64px;
   --s-96:  96px;
-  --s-128: 128px;
   --gutter:  clamp(16px, 5vw, 128px);    /* marge de chaque côté de la page */
   --section: clamp(96px, 12vw, 192px);   /* entre deux grandes parties */
   --menu-h:  112px;                      /* place prise par le menu en haut (0 sur téléphone, où il est en bas) */
@@ -116,7 +114,6 @@
   --ressort: cubic-bezier(.3, 1.45, .5, 1);   /* dépasse un peu, puis se pose */
   --d-fast: .15s;
   --d-mid:  .4s;
-  --d-slow: .9s;
 }
 
 @supports (height: 100lvh) { :root { --ecran: 100lvh; } }

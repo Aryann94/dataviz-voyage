@@ -10,6 +10,7 @@ import {
 import { creerCourant } from './quiz-courant.js';
 import { creerRoue } from './quiz-roue.js';
 import { creerRelief } from './relief.js';
+import { creerPied } from './pied.js';
 import { creerLien, proposer, versPasseports } from './suite.js';
 
 const racine = document.getElementById('quiz');
@@ -32,6 +33,7 @@ let ancre = '';                   // partie « #r=… » de l'écran affiché
 let occupe = false;               // une question à la fois
 let animations = [];
 let scenes = null;                // les scènes au défilement de la page de résultat
+let pied = null;                  // le pied de page, sous le résultat
 let montre = null;                // le pays dont parle la page de résultat : le bouton flottant y mène
 
 // Le quiz reste en mémoire quand on visite une autre page : caché, il ne touche ni à l'adresse ni au défilement
@@ -57,9 +59,9 @@ function h(balise, proprietes = {}, ...enfants) {
 }
 
 const vitre = v => { if (!enRetrait()) window.Sound?.vitre?.(v); };      // la musique s'étouffe derrière une vitre : 0 dehors, 1 tout au fond
-// Le premier écran a déjà son bouton : le flottant arrive quand on descend
+// Le premier écran a déjà son bouton : le flottant arrive quand on descend, et laisse la place au pied de page
 function suivrePays() {
-  if (!enRetrait()) proposer(page, montre && scrollY > innerHeight * 0.6 ? versPasseports(montre.iso3, montre.nom) : null);
+  if (!enRetrait()) proposer(page, montre && scrollY > innerHeight * 0.6 && !(pied?.decouvert > 0.05) ? versPasseports(montre.iso3, montre.nom) : null);
 }
 function ecran(nom, ...contenu) {
   if (nom !== 'resultat') { montre = null; suivrePays(); }
@@ -651,13 +653,13 @@ function resultat(reponses, enchaine = false) {
 
   // 5) La fin : retour dans l'espace, le pays gagnant épinglé sur le globe
   const finTitre = relief('p', 'Bon voyage');
-  const finActions = h('div', { class: 'fin-actions' }, h('button', { class: 'btn btn--primary', type: 'button', onclick: () => accueil() }, 'Refaire le quiz'),
-    h('a', { class: 'btn', href: 'data/telechargement/periple_donnees.zip', download: true, text: 'Télécharger les données' }));
+  const finActions = h('div', { class: 'fin-actions' }, h('button', { class: 'btn btn--primary', type: 'button', onclick: () => accueil() }, 'Refaire le quiz'));
   const fin = h('section', { class: 'fin' }, finTitre, finActions);
 
   const ancienne = racine.querySelector('.rouleau li:last-child span')?.getBoundingClientRect();
   const terre = !calme && page.dataset.ecran === 'arrivee' ? decor.double() : null;
   ecran('resultat', tete, face, saviez, etsi, fin);
+  { const { href } = versPasseports(gagnant.pays.iso3, gagnant.pays.nom); pied.mener(href, href.startsWith('budget') ? 'Budget' : 'Passeports'); }      // le pied de page mène au même endroit que le bouton flottant
   if (terre) fixe.prepend(terre.boite);
   decor.fin(fin, gagnant.pays.iso3);
   if (!calme) {                                                     // ce qui attend le défilement, caché par le CSS
@@ -715,6 +717,7 @@ try {
   courant = await enChemin;
   if (courant) page.querySelector('.decor').after(courant.canvas);
   page.append(avancee.element);
+  pied = creerPied({ page, piste: racine, leve: racine, hauteur: () => innerHeight, suivante: ['passeports.html', 'Passeports'], remonter: () => defilement.vers(0), bas: () => scrollTo(0, document.documentElement.scrollHeight), auTrajet: suivrePays });
   decor.nommer(new Map(D.pays.map(p => [p.iso3, p.nom])));
   ouvrirDepuisAdresse();
   const suivre = () => { if (!page.hidden && location.hash !== ancre) ouvrirDepuisAdresse(); };

@@ -42,7 +42,6 @@ DONNEES = RACINE / "data"
 SORTIE = DONNEES / "photos_pays.csv"
 IMAGES = RACINE / "img" / "photos"
 LARGEURS = {2560: 58, 1280: 60}            # largeur : qualité AVIF
-CARTE = (420, 560)                         # la roue du départ de la page Pays : une petite carte en hauteur par pays
 RATIO_MIN, RATIO_MAX = 1.5, 2.0            # au-delà, les bords sont coupés : l'écran ne les montre jamais
 LICENCES = re.compile(r"CC BY(-SA)? [1-4]\.0( [a-z]{2})?|CC0|Public domain", re.I)
 COLONNES = ["iso3", "lieu", "description", "fichier", "auteur", "licence", "page", "image", "largeur", "hauteur",
@@ -172,13 +171,6 @@ def convertir(contenu, nom):
     return taille
 
 
-def carte(iso3):
-    """La petite carte d'un pays, découpée au même cadrage que sa grande photo"""
-    with Image.open(IMAGES / f"{iso3}-2560.avif") as image:
-        reduite = ImageOps.fit(image.convert("RGB"), CARTE, Image.Resampling.LANCZOS, centering=(CADRAGES.get(iso3, 50) / 100, 0.5))
-    reduite.save(IMAGES / f"{iso3}-carte.avif", quality=58, speed=4)
-
-
 def fiches(fichiers):
     """{fichier : page Commons}, par paquets de 20"""
     pages, renommes = {}, {}
@@ -200,11 +192,6 @@ def lire(chemin):
 
 
 def main():
-    if "--cartes" in sys.argv:                 # seulement les petites cartes, sans rien télécharger
-        for iso3 in PAYS:
-            carte(iso3)
-        print(f"{len(PAYS)} cartes, {sum(f.stat().st_size for f in IMAGES.glob('*-carte.avif')) / 1e6:.1f} Mo")
-        return
     tout = "--tout" in sys.argv
     IMAGES.mkdir(parents=True, exist_ok=True)
     attendus = {p["iso3"] for p in lire(DONNEES / "pays.csv")}
@@ -257,8 +244,6 @@ def main():
         if tout or not temoin.exists() or temoin.read_text(encoding="utf-8") != ligne["fichier"]:
             convertir(telecharger(source), nom)
             temoin.write_text(ligne["fichier"], encoding="utf-8")
-            if nom in PAYS:
-                carte(nom)
             print(f"  {nom} : {ligne['fichier'][:70]}", flush=True)
             time.sleep(1)
         with Image.open(IMAGES / f"{nom}-2560.avif") as image:

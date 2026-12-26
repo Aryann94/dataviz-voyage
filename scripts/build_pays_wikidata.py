@@ -9,7 +9,7 @@ data/pays_liste.csv, et écrit data/intermediaire/pays_wikidata.csv :
     (culturels / naturels / mixtes).
 
 Ce fichier est une étape intermédiaire : pays.csv sera assemblé plus tard avec
-les données Banque mondiale et ILOSTAT.
+les données de la Banque mondiale et du CIA World Factbook.
 
 Bibliothèque standard uniquement. Lancement depuis la racine du projet :
     python scripts/build_pays_wikidata.py

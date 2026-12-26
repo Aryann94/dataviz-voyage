@@ -1,4 +1,4 @@
-// ===== Le menu : quatre gouttes au repos, qui gonflent, se touchent et fusionnent en une barre =====
+// ===== Le menu : une goutte par page au repos, qui gonflent, se touchent et fusionnent en une barre =====
 // Le contour est un seul tracé, recalculé à chaque image : la distance à chaque goutte, puis une union douce entre voisines
 // (« smooth minimum »), qui crée le pont liquide. Aucun fondu : la même matière change de forme.
 // Sur un écran tactile ou étroit, rien de tout ça : le menu de style.css reste ouvert.

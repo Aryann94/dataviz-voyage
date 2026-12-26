@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Periple : la présentation du projet, son explication technique, les données à télécharger et les crédits.">
+<link rel="icon" href="img/favicon-32.svg" type="image/svg+xml">
+<link rel="icon" href="img/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<title>Le projet - Periple</title>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.min.js",
+    "d3": "./d3.js"
+  }
+}
+</script>
+<link rel="stylesheet" href="variables.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="quiz.css">
+<link rel="stylesheet" href="projet.css">
+<link rel="stylesheet" href="pied.css">
+<!-- Tout ce dont la page a besoin pour s'ouvrir, demandé d'un coup. Sinon chaque fichier attend que le précédent soit lu pour être découvert -->
+<link rel="preload" href="fonts/Evori.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="fonts/BricolageGrotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="projet.js">
+<link rel="modulepreload" href="projet-valise.js">
+<link rel="modulepreload" href="projet-objets.js">
+<link rel="modulepreload" href="projet-panneau.js">
+<link rel="modulepreload" href="projet-donnees.js">
+<link rel="modulepreload" href="projet-mouvement.js">
+<link rel="modulepreload" href="pied.js">
+<link rel="modulepreload" href="quiz-mouvement.js">
+<link rel="modulepreload" href="relief.js">
+<link rel="modulepreload" href="ressort.js">
+<link rel="modulepreload" href="projet-ciel.js">
+<link rel="modulepreload" href="courant.js">
+<link rel="modulepreload" href="chauffe.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.min.js">
+<link rel="preload" href="img/globe/monde.json" as="fetch" crossorigin>
+<link rel="preload" href="data/visas_historique.json" as="fetch" crossorigin>
+<link rel="preload" href="data/scores.csv" as="fetch" crossorigin>
+<link rel="preload" href="data/budget.csv" as="fetch" crossorigin>
+<link rel="preload" href="data/pays.csv" as="fetch" crossorigin>
+</head>
+<body>
+  <!-- Menu commun à toutes les pages : il reste en place pendant les transitions -->
+  <nav class="menu" aria-label="Pages du site">
+    <a href="index.html"><img src="img/logo.svg" alt="" width="20" height="20"><span>Accueil</span></a>
+    <a href="destinations.html"><span>Pays</span></a>
+    <a href="passeports.html"><span>Passeports</span></a>
+    <a href="budget.html"><span>Budget</span></a>
+    <a href="projet.html"><span>Projet</span></a>
+  </nav>
+
+  <div class="chargeur" role="status" aria-label="Chargement"><i><img src="img/logo.svg" alt="" width="64" height="64"></i></div>
+  <div class="page page-quiz page-projet" data-attendre>
+  <main class="projet">
+    <section id="presentation" class="pj-partie" aria-labelledby="t-presentation">
+      <!-- La valise (projet-valise.js). Ces textes suivent la scène ; sans elle, ils se lisent les uns sous les autres -->
+      <div class="pj-presentation">
+        <div class="pj-vue">
+          <canvas class="pj-dessin" aria-hidden="true"></canvas>
+          <h1>Le projet</h1>
+          <dl class="pj-fiche">
+            <div><dt>Fait par</dt><dd>Aryan</dd></div>
+            <div><dt>Cours</dt><dd>Web Graphique, DMA1EDA7, M1</dd></div>
+            <div><dt>Enseignant</dt><dd>Everardo Reyes</dd></div>
+            <div><dt>Année</dt><dd>2026-2027</dd></div>
+          </dl>
+          <h2 id="t-presentation" class="pj-dit">Présentation</h2>
+          <p class="pj-pourquoi">Avant de partir, on cherche un pays, les papiers qu'il demande et le prix sur place. Les réponses se trouvent d'habitude sur des sites différents. Periple les met au même endroit.</p>
+          <div class="pj-textes">
+            <article><h3><i><span>Le quiz</span></i></h3><p><i><span>Il te propose un pays à partir de tes envies.</span></i> <i class="pj-ici"><span>Ici, les six notes du Japon.</span></i></p></article>
+            <article><h3><i><span>Le globe</span></i></h3>
+              <div class="pj-cas">
+                <p><i><span>Avec un passeport français,</span></i> <i><span>tu pars directement dans <b>148 pays</b> sur 198.</span></i></p>
+                <p><i><span>Avec un passeport afghan,</span></i> <i><span>dans <b>20 pays</b>.</span></i></p>
+              </div>
+              <p class="pj-note"><i class="pj-ici"><span>En orange : rien à demander à l'avance.</span></i> <i><span>Passport Index, février 2026.</span></i></p></article>
+            <article><h3><i><span>Le budget</span></i></h3><p><i><span>Il donne le prix d'un séjour dans 40 pays.</span></i> <i class="pj-ici"><span>Ici, une journée au Japon, en euros.</span></i></p></article>
+          </div>
+          <div class="pj-noms"><a href="destinations.html">Le quiz</a><a href="passeports.html">Le globe</a><a href="budget.html">Le budget</a></div>
+        </div>
+        <!-- Le panneau (projet-panneau.js) est plus loin sur le même mur : cette partie se place à sa hauteur, et il en montre les phrases. Sans lui, elles se lisent ici -->
+        <section id="technique" class="pj-technique" aria-labelledby="t-technique">
+          <h2 id="t-technique">Explication technique</h2>
+          <ol>
+            <li><h3>J'ai cherché le prix d'une nuit au Japon.</h3><p>57&nbsp;$. Trouvé sur Budget Your Trip, à la main et avec une IA.</p></li>
+            <li><h3>Un script Python l'a converti en euros.</h3><p>50,65&nbsp;€. Puis il a fait pareil pour 40 pays.</p></li>
+            <li><h3>Un code par pays relie tous mes fichiers.</h3><p>JPN pour le Japon, par exemple&nbsp;: 51&nbsp;€ la nuit, sans visa avec un passeport français, 27 sites à l'Unesco.</p></li>
+            <li><h3>Le site compte 14 jours, puis dessine.</h3><p>Au Japon&nbsp;: 709&nbsp;€ de nuits, 597&nbsp;€ de repas, 224&nbsp;€ de sorties et 212&nbsp;€ de trajets, soit 1742&nbsp;€.</p></li>
+            <li><h3>Le quiz donne six notes à chaque pays.</h3><p>Culture (sites de l'Unesco), nature (forêts, espaces vides, zones protégées et sites naturels de l'Unesco), villes (part des habitants dans les villes de plus d'un million), prix (100 pour le moins cher), distance depuis Paris et mer (côtes et chaleur).</p><p>Le premier des 41 pays a 100, le dernier a 0. Le pays le plus proche de tes réponses gagne.</p></li>
+            <li><h3>Chaque page suit une règle simple.</h3><p>Le quiz compare tes réponses aux notes des pays. Il connaît 41 pays seulement.</p><p>Le globe colore les pays selon ton visa. Visas de février 2026, en partie vérifiés à la main.</p><p>Le budget multiplie les prix par tes jours. L'avion n'est pas compté.</p></li>
+            <li><h3>Fait en HTML, CSS et JavaScript, avec&nbsp;:</h3><p>Python (range les données), SPARQL (lit Wikidata), mapshaper (allège la carte), Three.js (dessine la 3D), D3 (trace les cartes), GSAP (anime les pages), Lenis (adoucit la molette), Web Audio (joue les sons) et GitHub (met en ligne).</p></li>
+          </ol>
+        </section>
+        <!-- Les données (projet-donnees.js) sont accrochées au même mur, à côté du panneau. #donnees marque la hauteur où la caméra est devant -->
+        <span id="donnees" class="pj-ancre"></span>
+        <section class="pj-donnees" aria-labelledby="t-donnees">
+          <div class="pj-accroche">
+            <div class="pj-donnees-tete"><h2 id="t-donnees">Données</h2>
+              <p class="pj-tout"><a class="btn btn--primary btn--grand" href="data/telechargement/periple_donnees.zip" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M6 10l6 6 6-6M4 21h16"/></svg><span>Tout télécharger<small>ZIP de 2,7&nbsp;Mo, avec les 12 CSV et l'Excel</small></span></a></p></div>
+            <ul class="pj-cartes">
+              <li class="pj-carte" style="--c:var(--dawn)"><a href="data/pays.csv" download><span class="pj-fenetre"><svg class="pj-icone" viewBox="0 0 64 48" aria-hidden="true"><path d="M32 45C21 32 17 26 17 18.5a15 15 0 0 1 30 0C47 26 43 32 32 45z" fill="#D8694A"/><path d="M32 43.4C42 31 45.9 25.6 45.9 18.5A13.9 13.9 0 0 0 38 6c4 12 1 25-6 37.4z" fill="#BF5630" stroke="none"/><circle cx="31.5" cy="18.5" r="6" fill="#FFF7E6"/></svg></span><b>Pays</b><span class="pj-quoi">Les 41 pays du quiz, avec leurs sources</span><span class="pj-touche"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M6 10l6 6 6-6M4 21h16"/></svg><span class="pj-mot">Télécharger <small>26&nbsp;Ko</small></span></span></a></li>
+              <li class="pj-carte" style="--c:var(--dawn)"><a href="data/scores.csv" download><span class="pj-fenetre"><svg class="pj-icone" viewBox="0 0 64 48" aria-hidden="true"><path d="M32.0 4.0L37.5 17.4L52.0 18.5L40.9 27.9L44.3 42.0L32.0 34.4L19.7 42.0L23.1 27.9L12.0 18.5L26.5 17.4Z" fill="#EDA85F"/><path d="M32 4.6l5.6 12.8 14 1.4-10.6 9.3 3.2 13.6L32 34.6z" fill="#C98543" stroke="none"/><path d="M32.0 4.0L37.5 17.4L52.0 18.5L40.9 27.9L44.3 42.0L32.0 34.4L19.7 42.0L23.1 27.9L12.0 18.5L26.5 17.4Z" fill="none" stroke="#0D0D33" stroke-width="2.2"/></svg></span><b>Notes</b><span class="pj-quoi">Six notes par pays, de 0 à 100</span><span class="pj-touche"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M6 10l6 6 6-6M4 21h16"/></svg><span class="pj-mot">Télécharger <small>2&nbsp;Ko</small></span></span></a></li>
+              <li class="pj-carte" style="--c:var(--statut-sans-visa)"><a href="data/budget.csv" download><span class="pj-fenetre"><svg class="pj-icone" viewBox="0 0 64 48" aria-hidden="true"><circle cx="32" cy="27" r="17" fill="#C98543"/><circle cx="32" cy="22" r="17" fill="#EDA85F"/><circle cx="32" cy="22" r="12.4" fill="#FFF7E6"/><path d="M37 17.2a6.4 6.4 0 1 0 0 9.6M24 20.4h9M24 23.8h9" fill="none" stroke="#0D0D33" stroke-width="2.4"/></svg></span><b>Budget</b><span class="pj-quoi">Le prix d'une journée dans 40 pays</span><span class="pj-touche"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M6 10l6 6 6-6M4 21h16"/></svg><span class="pj-mot">Télécharger <small>50&nbsp;Ko</small></span></span></a></li>
+              <li class="pj-carte" style="--c:var(--statut-eta)"><a href="data/unesco_sites.csv" download><span class="pj-fenetre"><svg class="pj-icone" viewBox="0 0 64 48" aria-hidden="true"><path d="M32 5 53 17H11Z" fill="#FFF7E6"/><path d="M32 5 53 17H40Z" fill="#CFC6B5" stroke="none"/><path d="M32 5 53 17H11Z" fill="none" stroke="#0D0D33" stroke-width="2.2"/><rect x="15" y="17" width="6" height="17" rx="0" fill="#FFF7E6"/><rect x="18.6" y="18" width="1.6" height="15" rx="0" fill="#CFC6B5" stroke="none"/><rect x="24.3" y="17" width="6" height="17" rx="0" fill="#FFF7E6"/><rect x="27.900000000000002" y="18" width="1.6" height="15" rx="0" fill="#CFC6B5" stroke="none"/><rect x="33.7" y="17" width="6" height="17" rx="0" fill="#FFF7E6"/><rect x="37.300000000000004" y="18" width="1.6" height="15" rx="0" fill="#CFC6B5" stroke="none"/><rect x="43" y="17" width="6" height="17" rx="0" fill="#FFF7E6"/><rect x="46.6" y="18" width="1.6" height="15" rx="0" fill="#CFC6B5" stroke="none"/><rect x="10" y="34" width="44" height="7" rx="1.5" fill="#FFF7E6"/><rect x="11.2" y="38" width="41.6" height="2" rx="0" fill="#CFC6B5" stroke="none"/></svg></span><b>Unesco</b><span class="pj-quoi">Les sites du patrimoine mondial</span><span class="pj-touche"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M6 10l6 6 6-6M4 21h16"/></svg><span class="pj-mot">Télécharger <small>96&nbsp;Ko</small></span></span></a></li>
+              <li class="pj-carte" style="--c:var(--statut-e-visa)"><a href="data/visas.csv" download><span class="pj-fenetre"><svg class="pj-icone" viewBox="0 0 64 48" aria-hidden="true"><rect x="19" y="4" width="26" height="38" rx="4" fill="#D8694A"/><path d="M39.5 5.1h2.2a2.2 2.2 0 0 1 2.2 2.2v31.4a2.2 2.2 0 0 1-2.2 2.2h-2.2z" fill="#BF5630" stroke="none"/><circle cx="30" cy="19" r="7" fill="#EDA85F"/><path d="M23 19h14M30 12c-4 4-4 10 0 14M30 12c4 4 4 10 0 14" fill="none" stroke="#0D0D33" stroke-width="1.5"/><path d="M25 33h10" fill="none" stroke="#EDA85F" stroke-width="2.6"/></svg></span><b>Visas</b><span class="pj-quoi">La règle d'entrée de chaque passeport</span><span class="pj-touche"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M6 10l6 6 6-6M4 21h16"/></svg><span class="pj-mot">Télécharger <small>861&nbsp;Ko</small></span></span></a></li>
+              <li class="pj-carte" style="--c:var(--dawn)"><a href="data/pays_monde.csv" download><span class="pj-fenetre"><svg class="pj-icone" viewBox="0 0 64 48" aria-hidden="true"><circle cx="32" cy="23" r="18" fill="#AEB8E8"/><path d="M32 41a18 18 0 0 0 11-32.3c4 12-2 25-20 29.8a18 18 0 0 0 9 2.5z" fill="#786DC8" stroke="none"/><path d="M20 12c5-1 9 0 11 3s-1 5-4 6-3 6-6 6-6-3-6-6 2-8 5-9z" fill="#FFF7E6"/><path d="M36 24c4-2 9-1 10 2s-4 10-7 10-3-4-4-6-1-5 1-6z" fill="#FFF7E6"/><circle cx="32" cy="23" r="18" fill="none"/></svg></span><b>Monde</b><span class="pj-quoi">Les 199 pays du globe</span><span class="pj-touche"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M6 10l6 6 6-6M4 21h16"/></svg><span class="pj-mot">Télécharger <small>28&nbsp;Ko</small></span></span></a></li>
+              <li class="pj-carte" style="--c:var(--statut-e-visa)"><a href="data/visas_historique_comptes.csv" download><span class="pj-fenetre"><svg class="pj-icone" viewBox="0 0 64 48" aria-hidden="true"><rect x="11" y="5" width="42" height="37" rx="4" fill="#FFF7E6"/><rect x="12.2" y="37.6" width="39.6" height="3.2" rx="0" fill="#CFC6B5" stroke="none"/><path d="M18 11v23h29" fill="none" stroke="#A39A8C" stroke-width="2"/><path d="M20 30l8-5 7 2 10-13" fill="none" stroke="#D8694A" stroke-width="3.6"/><circle cx="45" cy="14" r="3" fill="#D8694A"/></svg></span><b>Visas depuis 2019</b><span class="pj-quoi">Les pays ouverts à chaque passeport</span><span class="pj-touche"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M6 10l6 6 6-6M4 21h16"/></svg><span class="pj-mot">Télécharger <small>880&nbsp;Ko</small></span></span></a></li>
+              <li class="pj-carte" style="--c:var(--statut-e-visa)"><a href="data/visas_historique_annuel.csv" download><span class="pj-fenetre"><svg class="pj-icone" viewBox="0 0 64 48" aria-hidden="true"><rect x="13" y="7" width="38" height="35" rx="4" fill="#FFF7E6"/><path d="M13 17v-6a4 4 0 0 1 4-4h30a4 4 0 0 1 4 4v6z" fill="#D8694A"/><path d="M22 3v8M42 3v8" fill="none" stroke="#0D0D33" stroke-width="3"/><rect x="18.5" y="21.5" width="4.6" height="4" rx="0.8" fill="#AEB8E8" stroke="none"/><rect x="25.7" y="21.5" width="4.6" height="4" rx="0.8" fill="#EDA85F" stroke="none"/><rect x="32.9" y="21.5" width="4.6" height="4" rx="0.8" fill="#AEB8E8" stroke="none"/><rect x="40.1" y="21.5" width="4.6" height="4" rx="0.8" fill="#AEB8E8" stroke="none"/><rect x="18.5" y="27.9" width="4.6" height="4" rx="0.8" fill="#AEB8E8" stroke="none"/><rect x="25.7" y="27.9" width="4.6" height="4" rx="0.8" fill="#AEB8E8" stroke="none"/><rect x="32.9" y="27.9" width="4.6" height="4" rx="0.8" fill="#EDA85F" stroke="none"/><rect x="40.1" y="27.9" width="4.6" height="4" rx="0.8" fill="#AEB8E8" stroke="none"/><rect x="18.5" y="34.3" width="4.6" height="4" rx="0.8" fill="#EDA85F" stroke="none"/><rect x="25.7" y="34.3" width="4.6" height="4" rx="0.8" fill="#AEB8E8" stroke="none"/></svg></span><b>Visas par année</b><span class="pj-quoi">Les règles d'entrée, année par année</span><span class="pj-touche"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M6 10l6 6 6-6M4 21h16"/></svg><span class="pj-mot">Télécharger <small>8,3&nbsp;Mo</small></span></span></a></li>
+              <li class="pj-carte" style="--c:var(--statut-e-visa)"><a href="data/visas_historique_sources.csv" download><span class="pj-fenetre"><svg class="pj-icone" viewBox="0 0 64 48" aria-hidden="true"><rect x="29" y="3" width="24" height="30" rx="2.5" fill="#FFF7E6"/><rect x="30.1" y="4.1" width="21.8" height="6" rx="1.5" fill="#786DC8" stroke="none"/><path d="M29 10.4h24" fill="none" stroke="#0D0D33" stroke-width="1.8"/><rect x="22" y="8" width="24" height="30" rx="2.5" fill="#FFF7E6"/><rect x="23.1" y="9.1" width="21.8" height="6" rx="1.5" fill="#EDA85F" stroke="none"/><path d="M22 15.4h24" fill="none" stroke="#0D0D33" stroke-width="1.8"/><rect x="15" y="13" width="24" height="30" rx="2.5" fill="#FFF7E6"/><rect x="16.1" y="14.1" width="21.8" height="6" rx="1.5" fill="#D8694A" stroke="none"/><path d="M15 20.4h24" fill="none" stroke="#0D0D33" stroke-width="1.8"/><path d="M20 26h14M20 31h14M20 36h9" fill="none" stroke="#A39A8C" stroke-width="2"/></svg></span><b>Versions</b><span class="pj-quoi">Les 57 versions de l'historique des visas</span><span class="pj-touche"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M6 10l6 6 6-6M4 21h16"/></svg><span class="pj-mot">Télécharger <small>12&nbsp;Ko</small></span></span></a></li>
+              <li class="pj-carte" style="--c:var(--statut-e-visa)"><a href="data/corrections_visas.csv" download><span class="pj-fenetre"><svg class="pj-icone" viewBox="0 0 64 48" aria-hidden="true"><rect x="19" y="4" width="26" height="38" rx="4" fill="#D8694A"/><path d="M39.5 5.1h2.2a2.2 2.2 0 0 1 2.2 2.2v31.4a2.2 2.2 0 0 1-2.2 2.2h-2.2z" fill="#BF5630" stroke="none"/><circle cx="30" cy="19" r="7" fill="#EDA85F"/><path d="M23 19h14M30 12c-4 4-4 10 0 14M30 12c4 4 4 10 0 14" fill="none" stroke="#0D0D33" stroke-width="1.5"/><path d="M25 33h10" fill="none" stroke="#EDA85F" stroke-width="2.6"/><circle cx="47" cy="34" r="9.5" fill="#EDA85F"/><path d="M42.5 34.2l3.2 3.2 6-6.4" fill="none" stroke="#0D0D33" stroke-width="2.8"/></svg></span><b>Visas corrigés</b><span class="pj-quoi">Les visas vérifiés à la main</span><span class="pj-touche"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M6 10l6 6 6-6M4 21h16"/></svg><span class="pj-mot">Télécharger <small>8&nbsp;Ko</small></span></span></a></li>
+              <li class="pj-carte" style="--c:var(--statut-eta)"><a href="data/corrections_unesco.csv" download><span class="pj-fenetre"><svg class="pj-icone" viewBox="0 0 64 48" aria-hidden="true"><path d="M32 5 53 17H11Z" fill="#FFF7E6"/><path d="M32 5 53 17H40Z" fill="#CFC6B5" stroke="none"/><path d="M32 5 53 17H11Z" fill="none" stroke="#0D0D33" stroke-width="2.2"/><rect x="15" y="17" width="6" height="17" rx="0" fill="#FFF7E6"/><rect x="18.6" y="18" width="1.6" height="15" rx="0" fill="#CFC6B5" stroke="none"/><rect x="24.3" y="17" width="6" height="17" rx="0" fill="#FFF7E6"/><rect x="27.900000000000002" y="18" width="1.6" height="15" rx="0" fill="#CFC6B5" stroke="none"/><rect x="33.7" y="17" width="6" height="17" rx="0" fill="#FFF7E6"/><rect x="37.300000000000004" y="18" width="1.6" height="15" rx="0" fill="#CFC6B5" stroke="none"/><rect x="43" y="17" width="6" height="17" rx="0" fill="#FFF7E6"/><rect x="46.6" y="18" width="1.6" height="15" rx="0" fill="#CFC6B5" stroke="none"/><rect x="10" y="34" width="44" height="7" rx="1.5" fill="#FFF7E6"/><rect x="11.2" y="38" width="41.6" height="2" rx="0" fill="#CFC6B5" stroke="none"/><circle cx="47" cy="34" r="9.5" fill="#EDA85F"/><path d="M42.5 34.2l3.2 3.2 6-6.4" fill="none" stroke="#0D0D33" stroke-width="2.8"/></svg></span><b>Unesco corrigé</b><span class="pj-quoi">Les corrections du comptage</span><span class="pj-touche"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M6 10l6 6 6-6M4 21h16"/></svg><span class="pj-mot">Télécharger <small>1&nbsp;Ko</small></span></span></a></li>
+              <li class="pj-carte" style="--c:var(--statut-arrivee)"><a href="data/carte/correspondance_carte.csv" download><span class="pj-fenetre"><svg class="pj-icone" viewBox="0 0 64 48" aria-hidden="true"><path d="M9 11 24 6v32L9 43z" fill="#FFF7E6"/><path d="M24 6 40 11v32L24 38z" fill="#CFC6B5"/><path d="M40 11 55 6v32L40 43z" fill="#FFF7E6"/><path d="M14 33c6-9 12-2 17-8" fill="none" stroke="#D8694A" stroke-width="2.6"/><path d="M43 27c-5-6-6-8-6-11a6.4 6.4 0 0 1 12.8 0c0 3-1.800 5-6.800 11z" fill="#D8694A"/><circle cx="43.3" cy="16" r="2.2" fill="#FFF7E6"/></svg></span><b>Carte</b><span class="pj-quoi">Le lien entre la carte et les passeports</span><span class="pj-touche"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M6 10l6 6 6-6M4 21h16"/></svg><span class="pj-mot">Télécharger <small>14&nbsp;Ko</small></span></span></a></li>
+            </ul>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- Le mur continue derrière la galerie et les crédits (son dessin vient de projet-donnees.js) -->
+    <div class="pj-mur">
+    <section id="photos" class="pj-photos-mur" aria-labelledby="t-photos">
+      <h2 id="t-photos">Les photos</h2>
+      <div class="pj-galerie" role="group" aria-label="Galerie des photos" hidden>
+        <div class="pj-bande"></div>
+        <div class="pj-bande-bas">
+          <button class="btn btn--icon" type="button" data-sens="-1" aria-label="Photo précédente"><span class="fleche fleche--gauche" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 8h11M8.5 3.5 13 8l-4.5 4.5"/></svg></span></button>
+          <div class="pj-cartel"><div class="pj-legende" aria-hidden="true"></div><p class="pj-galerie-lien"><a class="pj-original" href="data/photos_pays.csv" target="_blank" rel="noopener">Voir l'original sur Wikimedia Commons</a></p></div>
+          <button class="btn btn--icon" type="button" data-sens="1" aria-label="Photo suivante"><span class="fleche fleche--droite" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 8h11M8.5 3.5 13 8l-4.5 4.5"/></svg></span></button>
+        </div>
+        <p class="pj-dit" aria-live="polite"></p>
+      </div>
+      <div class="pj-plis pj-liste"><details open><summary>Toutes les photos et leurs auteurs</summary>
+      <ul class="pj-photos"><li><a href="data/photos_pays.csv">Les photos des pays, en CSV</a></li><li><a href="data/quiz_photos.csv">Les photos des questions, en CSV</a></li></ul>
+      </details></div>
+    </section>
+    <section id="credits" aria-labelledby="t-credits">
+      <div class="pj-affiche">
+        <h2 id="t-credits">Crédits</h2>
+        <h3>Les données</h3>
+        <dl class="pj-generique">
+          <div><dt>Règles d'entrée</dt><dd><a href="https://github.com/imorte/passport-index-data" target="_blank" rel="noopener">Passport Index, version de février 2026</a><small>Fichier téléchargé. MIT.</small></dd></div>
+          <div><dt>Historique des visas</dt><dd><a href="https://github.com/ilyankou/passport-index-dataset" target="_blank" rel="noopener">Passport Index, 56 versions de 2019 à 2025</a><small>Historique Git. MIT.</small></dd></div>
+          <div><dt>Vérification des visas</dt><dd><a href="https://www.diplomatie.gouv.fr/" target="_blank" rel="noopener">France Diplomatie</a>, automne 2026<small>À la main. Lien seulement.</small></dd></div>
+          <div><dt>Capitales, drapeaux, patrimoine mondial</dt><dd><a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a>, <a href="https://fr.wikipedia.org" target="_blank" rel="noopener">Wikipédia</a><small>SPARQL et API. CC0, CC BY-SA.</small></dd></div>
+          <div><dt>Population, forêt, prix, revenu</dt><dd><a href="https://data.worldbank.org" target="_blank" rel="noopener">Banque mondiale</a><small>API. CC BY 4.0.</small></dd></div>
+          <div><dt>Côtes et surfaces</dt><dd><a href="https://github.com/factbook/factbook.json" target="_blank" rel="noopener">CIA World Factbook</a><small>Fichiers téléchargés. Domaine public.</small></dd></div>
+          <div><dt>Prix sur place</dt><dd><a href="https://www.budgetyourtrip.com" target="_blank" rel="noopener">Budget Your Trip</a>, relevé du 16 octobre 2026<small>À la main et avec une IA. Usage étudiant, pas de licence libre.</small></dd></div>
+          <div><dt>Dollar en euro</dt><dd><a href="https://data.ecb.europa.eu/data/datasets/EXR/EXR.D.USD.EUR.SP00.A" target="_blank" rel="noopener">Banque centrale européenne</a>, 16 octobre 2026<small>Fichier téléchargé. Libre avec citation.</small></dd></div>
+          <div><dt>Fond de carte</dt><dd><a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a>, point de vue de la France<small>Fichier téléchargé. Domaine public.</small></dd></div>
+        </dl>
+        <h3>Les images, la 3D et le son</h3>
+        <dl class="pj-generique">
+          <div><dt>Photos</dt><dd><a href="https://commons.wikimedia.org" target="_blank" rel="noopener">Wikimedia Commons</a>, recadrées et redessinées en affiches<small>Tous les auteurs sont dans deux fichiers&nbsp;: <a href="data/photos_pays.csv" download>les photos des pays</a> et <a href="data/quiz_photos.csv" download>celles des questions</a>. Une affiche tirée d'une photo CC BY-SA garde la même licence.</small></dd></div>
+          <div><dt>Paysage de l'accueil</dt><dd>Photo de <a href="https://northabroad.com/alpe-di-siusi-dolomites/" target="_blank" rel="noopener">Northabroad</a>, découpée en plans et retouchée</dd></div>
+          <div><dt>Astronaute</dt><dd><a href="https://poly.pizza/m/0oBRDJ9Zl9" target="_blank" rel="noopener">Rigged Astronaut</a>, de J-Toastie, <a href="https://creativecommons.org/licenses/by/3.0/deed.fr" target="_blank" rel="noopener">CC BY 3.0</a>, avec un rendu dessiné</dd></div>
+          <div><dt>Nuages</dt><dd>Avec Blender</dd></div>
+          <div><dt>Musique</dt><dd>First Light on the Peaks, générée avec Suno</dd></div>
+          <div><dt>Souffle</dt><dd><a href="https://pixabay.com/fr/sound-effects/films-et-effets-sp%C3%A9ciaux-whoosh-end-384629/" target="_blank" rel="noopener">Whoosh End</a>, sur Pixabay</dd></div>
+          <div><dt>Polices</dt><dd><a href="https://www.fontspace.com/evori-font-f174689" target="_blank" rel="noopener">Evori</a>, de Pekotype, et <a href="https://fonts.google.com/specimen/Bricolage+Grotesque" target="_blank" rel="noopener">Bricolage Grotesque</a> (<a href="fonts/BricolageGrotesque-OFL.txt" target="_blank">OFL</a>)</dd></div>
+          <div><dt>Eau sous la souris</dt><dd>D'après Jos Stam et <a href="https://github.com/PavelDoGreat/WebGL-Fluid-Simulation" target="_blank" rel="noopener">Pavel Dobryakov</a></dd></div>
+        </dl>
+        <h3>À savoir</h3>
+        <dl class="pj-generique">
+          <div><dt>Textes des pays</dt><dd>Rédigés avec l'aide d'une IA</dd></div>
+          <div><dt>Sahara occidental</dt><dd>Rattaché au Maroc, parce que la carte suit le point de vue de la France<small>L'ONU ne le présente pas de cette façon.</small></dd></div>
+          <div><dt>Culture et mer</dt><dd>Mesurées aux sites du patrimoine mondial, à la longueur des côtes et à la chaleur<small>La cuisine, les fêtes et la qualité des plages ne comptent pas.</small></dd></div>
+          <div><dt>Logement</dt><dd>Une place dans une chambre pour deux</dd></div>
+        </dl>
+      </div>
+    </section>
+    </div>
+  </main>
+  </div>
+
+  <!-- Bouton son : en bas à droite, commun à toutes les pages (le nom « Son » est lu par les lecteurs d'écran) -->
+  <button class="sound-toggle btn btn--icon" type="button" aria-pressed="false" aria-label="Son" data-magnetic>
+    <span class="sound-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+  </button>
+
+  <script src="sound.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js" crossorigin></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollTrigger.min.js" crossorigin></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/SplitText.min.js" crossorigin></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/CustomEase.min.js" crossorigin></script>
+  <script src="https://cdn.jsdelivr.net/npm/lenis@1.3.32/dist/lenis.min.js" crossorigin></script>
+  <script src="buttons.js"></script>
+  <script src="menu.js"></script>
+  <script src="navigation.js"></script>
+  <script type="module" src="projet.js"></script>
+</body>
+</html>

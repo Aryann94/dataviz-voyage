@@ -22,6 +22,7 @@
 </script>
 <link rel="stylesheet" href="variables.css">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="pied.css">
 <!-- Tout ce dont la page a besoin pour s'ouvrir, demandé d'un coup. Sinon chaque fichier attend que le précédent soit lu pour être découvert -->
 <link rel="preload" href="fonts/Evori.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="fonts/BricolageGrotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -34,6 +35,9 @@
 <link rel="modulepreload" href="courant.js">
 <link rel="modulepreload" href="chauffe.js">
 <link rel="modulepreload" href="ressort.js">
+<link rel="modulepreload" href="relief.js">
+<link rel="modulepreload" href="pied-accueil.js">
+<link rel="modulepreload" href="pied.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.min.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/loaders/GLTFLoader.js">
@@ -52,6 +56,7 @@
     <a href="destinations.html"><span>Pays</span></a>
     <a href="passeports.html"><span>Passeports</span></a>
     <a href="budget.html"><span>Budget</span></a>
+    <a href="projet.html"><span>Projet</span></a>
   </nav>
 
   <div class="page page-accueil">
@@ -70,8 +75,8 @@
     <button class="btn btn--secondary" type="button" data-sound="off" data-magnetic>Entrer sans le son</button>
   </div>
 
-  <!-- Hero : la piste de défilement, et la scène collée à l'écran pendant la plongée -->
-  <div class="hero-track">
+  <!-- Hero : la piste de défilement, et la scène collée à l'écran pendant la descente -->
+  <main class="hero-track">
     <section class="hero">
       <canvas id="scene" aria-hidden="true"></canvas>
       <h1 class="hero-title">Voyage</h1>
@@ -87,11 +92,9 @@
         </div>
       </div>
     </section>
-  </div>
-
-  <main class="site">
-    <!-- la suite du site -->
+    <span class="cran" aria-hidden="true"></span>
   </main>
+
   </div>
 
   <!-- Bouton son : en bas à droite, commun à toutes les pages (le nom « Son » est lu par les lecteurs d'écran) -->
@@ -114,5 +117,6 @@
   <script src="hero.js"></script>
   <script src="navigation.js"></script>
   <script src="main.js"></script>
+  <script type="module" src="pied-accueil.js"></script>
 </body>
 </html>

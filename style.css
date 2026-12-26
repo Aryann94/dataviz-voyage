@@ -40,6 +40,14 @@ html.lenis-stopped { overflow: clip; }                  /* le défilement doux (
 .trans-encre { background: var(--ink); }
 .trans-sable { background: var(--sand); }                    /* la bande d'ombre des lettres du titre */
 .en-transition body { overflow: clip; }
+
+/* Une arrivée directe, le temps que la page se prépare : le logo sur une touche, qui s'enfonce et remonte. navigation.js ouvre ensuite la page */
+.chargeur { position: fixed; inset: 0; z-index: 960; display: grid; place-items: center; background: var(--cream); }
+.chargeur i { display: grid; place-items: center; box-sizing: border-box; width: 128px; height: 136px; padding-bottom: 16px; background: var(--key); border: 2px solid var(--ink); border-radius: 28px; box-shadow: var(--relief-big); animation: touche 1.1s cubic-bezier(.5, 0, .2, 1) infinite; }
+.chargeur img { display: block; width: 64px; height: 64px; }
+.chargeur:not(.pret) ~ .page[data-attendre], .chargeur:not(.pret) ~ .page[data-attendre] * { visibility: hidden !important; }
+@keyframes touche { 0%, 55%, 100% { padding-bottom: 16px; box-shadow: var(--relief-big); } 25% { padding-bottom: 4px; box-shadow: var(--relief); } }
+@media (scripting: none) { .chargeur { display: none; } .chargeur:not(.pret) ~ .page[data-attendre], .chargeur:not(.pret) ~ .page[data-attendre] * { visibility: visible !important; } }
 .repere { position: fixed; inset: 0; z-index: -1; overflow: hidden; visibility: hidden; pointer-events: none; }      /* d'un bord à l'autre de l'écran, et dedans la hauteur que le navigateur annonce : navigation.js les compare */
 .repere i { display: block; height: 100vh; height: 100lvh; }
 
@@ -57,7 +65,7 @@ html.lenis-stopped { overflow: clip; }                  /* le défilement doux (
 .menu a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .is-loading .menu, .is-arriving .menu { opacity: 0; visibility: hidden; }
 .menu-replie .menu:not(:focus-within) { top: -96px; }   /* on descend dans la page : il laisse la place, et revient dès qu'on remonte */
-/* Au repos, le menu tient en quatre gouttes, une par page. Au survol et au clavier elles fusionnent en une barre : menu.js dessine
+/* Au repos, le menu tient en cinq gouttes, une par page. Au survol et au clavier elles fusionnent en une barre : menu.js dessine
    la forme et donne --m (0 = gouttes, 1 = barre). Un écran tactile n'a pas de survol : le menu y reste ouvert, sans ce dessin. */
 @media (hover: hover) and (pointer: fine) and (min-width: 761px) {
   .menu { height: 56px; align-items: center; }
@@ -78,6 +86,7 @@ html.lenis-stopped { overflow: clip; }                  /* le défilement doux (
   .menu--liquide.menu-ouvert a:nth-of-type(2) > * { transition-delay: .195s; }
   .menu--liquide.menu-ouvert a:nth-of-type(3) > * { transition-delay: .23s; }
   .menu--liquide.menu-ouvert a:nth-of-type(4) > * { transition-delay: .265s; }
+  .menu--liquide.menu-ouvert a:nth-of-type(5) > * { transition-delay: .3s; }
 }
 @media (prefers-reduced-motion: reduce) { .menu, .menu a, .menu a > * { transition: none !important; } }
 .debut { position: fixed; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -86,13 +95,18 @@ html.lenis-stopped { overflow: clip; }                  /* le défilement doux (
   .menu { left: 16px; top: auto; bottom: max(24px, env(safe-area-inset-bottom)); translate: none; padding: 4px 4px 12px; font-size: .88rem; }
   .menu-replie .menu:not(:focus-within), .menu-replie .sound-toggle:not(:focus-visible) { top: auto; bottom: -96px; }
   .menu-replie .sound-volume:not(:focus-within) { display: none; }
-  .menu a { padding: 7px 9px; }
+  .menu a { padding: 7px 8px; }
   .menu a:first-child > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* le logo seul, « Accueil » reste lu */
 }
+@media (max-width: 420px) { .menu { font-size: .8125rem; gap: 0; } .menu a { padding: 7px 6px; } }      /* cinq pages et le bouton son sur la même ligne */
+@media (max-width: 374px) { .menu { font-size: .75rem; } .menu a { padding: 7px 4px; } }
 
-/* ===== Le site (sous le hero) ===== */
-.site { transition: opacity .7s ease, transform .9s cubic-bezier(.2, .7, .2, 1); }
-.is-loading .site { opacity: 0; transform: translateY(24px); }
+/* ----- Titres en relief : relief.js peint chaque lettre dans son dessin, le texte transparent garde la place ----- */
+.relief { font: 400 var(--t-3xl)/.92 var(--font-title); word-spacing: .11em; text-transform: uppercase; outline: none; isolation: isolate; cursor: text; }      /* .11em en plus de l'espace de la police : .26em entre deux mots */
+.mot { display: inline-block; white-space: nowrap; word-spacing: 0; }
+.lettre { position: relative; display: inline-block; color: transparent; }
+.lettre canvas { position: absolute; max-width: none; pointer-events: none; user-select: none; }
+.relief ::selection, .relief::selection { color: transparent; background: transparent; }      /* relief.js colore les lettres prises */
 
 /* ===== Hero : la piste de défilement, et la scène collée à l'écran ===== */
 .hero-track {
@@ -319,7 +333,7 @@ html.lenis-stopped { overflow: clip; }                  /* le défilement doux (
 
 /* ===== Moins d'animations, si l'utilisateur l'a demandé ===== */
 @media (prefers-reduced-motion: reduce) {
-  .drift { animation: none; }
+  .drift, .chargeur i { animation: none; }
   .sound-toggle[aria-pressed="true"] .sound-bars i { animation: none; transform: scaleY(0.8); }
   .sound-toggle.attend .sound-bars i { animation: none; transform: scaleY(0.5); }
   .sound-volume { transition: none !important; }
