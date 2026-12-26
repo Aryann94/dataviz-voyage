@@ -108,7 +108,7 @@ export function creerPied({ page, piste, leve, hauteur, suivante, remonter, bas,
     vu = !!mot.clientWidth;
     if (!vu) return;
     const l = mot.clientWidth, H = hauteur();
-    M.course = piste.offsetHeight - H; M.ecran = H;
+    M.course = piste.offsetHeight - H; M.ecran = Math.min(H, pied.offsetHeight);      // un pied plus bas que l'écran se découvre en moins de chemin
     // Le mot prend toute la largeur, sauf sur un écran large et bas, où les textes gardent leur place
     const px = parseFloat(getComputedStyle(titre).fontSize) || 100, mots = titre.querySelector('.mot'), rapport = mots.offsetWidth / px;
     const libre = H - corps.querySelector('.pied-haut').offsetHeight - corps.querySelector('.pied-bas').offsetHeight - parseFloat(getComputedStyle(corps).paddingTop) - parseFloat(getComputedStyle(corps).paddingBottom) - 40;
@@ -195,10 +195,12 @@ export function creerPied({ page, piste, leve, hauteur, suivante, remonter, bas,
   // ----- À chaque image, seulement quand la hauteur a changé. Pendant une transition, la page défile dans son propre cadre -----
   let eau = null;
   function image(_, ms = 16) {
-    if (page.hidden || !vu) return;
+    if (page.hidden) return;
+    if (!vu) { if (!page.inert) document.documentElement.classList.remove('au-pied'); return; }
     const y = page.classList.contains('page--entre') ? page.scrollTop : page.inert ? null : scrollY;
     if (y === null) return;
     const p = borner((y - M.course) / M.ecran);
+    document.documentElement.classList.toggle('au-pied', p > 0.35 && !page.inert);      // au téléphone, le menu du bas se range (style.css)
     if (Math.abs(p - dernier) > 1e-4) dessiner(dernier = p);
     remplir(ms / 1000);
     if (p > 0) eau?.avancer(ms / 1000);
@@ -207,6 +209,7 @@ export function creerPied({ page, piste, leve, hauteur, suivante, remonter, bas,
   for (const e of [pied, titre, piste]) taille.observe(e);      // la page Projet grandit quand ses photos arrivent
   addEventListener('resize', () => { mesurer(); image(); });
   page.addEventListener('page:entree', () => { mesurer(); image(); });
+  page.addEventListener('page:sortie', () => document.documentElement.classList.remove('au-pied'));
   mesurer(); image();
   if (window.gsap) gsap.ticker.add(image); else addEventListener('scroll', () => image(), { passive: true });
 

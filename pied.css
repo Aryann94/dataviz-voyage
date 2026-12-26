@@ -57,7 +57,10 @@ html:not(.is-arriving) .page-accueil .hero { background: var(--sky-mid); }      
   .pied-phrase { grid-column: 1 / -1; }
 }
 @media (max-width: 760px) {
-  .pied-corps { padding-top: var(--s-32); padding-bottom: calc(var(--dock-h) + var(--s-8)); }
+  /* La hauteur de l'écran avec la barre du navigateur : tout le pied se voit, et il ne bouge pas quand elle va et vient. Le menu du bas se range (.au-pied) : ses liens sont ici */
+  .pied, .pied-corps { min-height: 100vh; min-height: 100svh; }
+  .pied-corps { padding-top: var(--s-32); padding-bottom: max(var(--s-24), env(safe-area-inset-bottom)); }
+  html:has(:is(.page-projet, .page-pays[data-ecran="resultat"]):not([hidden], [inert])) { overscroll-behavior-y: none; }      /* comme sur l'accueil : le rebond du bas faisait sauter le pied */
   .pied-haut { grid-template-columns: 1fr 1fr; gap: var(--s-24) var(--s-16); }
   .pied-donnees { grid-column: 1 / -1; }
   .page .pied-donnees p { margin-bottom: var(--s-16); }

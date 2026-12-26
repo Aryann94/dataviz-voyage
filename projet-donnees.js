@@ -20,7 +20,7 @@ export async function creerSuite(outils) {
   section.addEventListener('focusin', () => { if (!arrive && zone.closest('.avec-valise')) document.getElementById('donnees').scrollIntoView({ behavior: 'auto' }); });
 
   return {
-    ecrans: panneau.ecrans + ECRANS, place, vif: false, clic: panneau.clic,
+    ecrans: panneau.ecrans + ECRANS, place, vif: false, clic: panneau.clic, get limite() { return panneau.limite; },
     mesurer(m) {
       panneau.mesurer(m); H = m.H; avant = null;
       const large = m.VH0 * m.W / m.H;

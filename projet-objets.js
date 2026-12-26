@@ -359,7 +359,7 @@ export function creerMur() {
   });
   signes.generateMipmaps = false; signes.minFilter = THREE.LinearFilter;
   const vide = { value: new THREE.Vector4(0, 0, 0, 0) };      // le rectangle de la phrase : pas de dessin derrière
-  const bord = { value: new THREE.Vector2(1e6, 1e6) };        // la rangée coupée par le bas de l'écran devant les données, à partir de quel x : pas de dessin non plus, le mur continue dans la page
+  const bord = { value: new THREE.Vector2(1e6, 1e6) };        // la rangée coupée par le bas de l'écran devant les données, à partir de quel x : le mur continue dans la page, à plat. Elle n'a donc pas de dessin et ne se lève pas
   const matiere = rx => new THREE.ShaderMaterial({
     depthTest: !rx, depthWrite: false, uniforms: { vide, bord, hauts: { value: tex }, signes: { value: signes } }, defines: rx ? { RX: 1, CALME: '0.' } : { CALME: '1.' },      // dans l'écran de contrôle, les carreaux ne bougent pas : on regarde les objets
     vertexShader: 'varying vec2 vW; void main() { vec4 m = modelMatrix * vec4(position, 1.); vW = m.xy; gl_Position = projectionMatrix * viewMatrix * m; }',
@@ -376,7 +376,7 @@ export function creerMur() {
         vec2 g = vW / ${pas.toFixed(3)}, c0 = floor(g); float w = fwidth(g.y) * .7, reste = 1.; vec3 s = vec3(0.);
         for (int k = 0; k < 4; k++) {                    // un carreau levé dépasse sur ses voisins de droite et du dessus
           vec2 c = c0 - vec2(k == 0 || k == 1 ? 1. : 0., k == 0 || k == 2 ? 1. : 0.);
-          float v = CALME * clamp(texelFetch(hauts, ivec2(mod(c, vec2(N))), 0).r, 0., 1.4), h = v * ${MUR.haut.toFixed(2)};
+          float v = CALME * clamp(texelFetch(hauts, ivec2(mod(c, vec2(N))), 0).r, 0., 1.4) * (c.y < bord.x + .5 && vW.x > bord.y ? 0. : 1.), h = v * ${MUR.haut.toFixed(2)};
           if (k < 3 && h < .004) continue;
           vec2 q = g - c - .5; float d = carre(q), e = min(h * .3, .045);
           if (h > .004) for (float i = 1.; i < 6.; i++) d = min(d, carre(q - D * h * i / 5.));

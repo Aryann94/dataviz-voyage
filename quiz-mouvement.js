@@ -81,17 +81,34 @@ export function ouvrirListe(el, duree = 2600) {
 }
 
 // ----- Défilement -----
-let lenis = null;
+let lenis = null, bornes = null, trajet = false;             // bornes : entre quelles hauteurs la molette peut aller pour l'instant. trajet : un lien fait défiler la page, rien ne l'arrête
+function brider(d) {
+  if (d.event.type.includes('wheel')) trajet = false;
+  if (!bornes || !d.event.type.includes('wheel') || d.event.ctrlKey || !d.deltaY) return true;
+  const cible = lenis.targetScroll, voulu = d.deltaY;
+  d.deltaY = Math.max(Math.min(0, bornes[0] - cible), Math.min(Math.max(0, bornes[1] - cible), voulu));
+  if (Math.abs(d.deltaY) > 0.5) return true;
+  if (d.event.cancelable) d.event.preventDefault();
+  return false;
+}
 export const defilement = {
   ouvrir() {
     if (!vivant || !window.Lenis || lenis) return;
-    lenis = new Lenis({ lerp: LERP });
+    lenis = new Lenis({ lerp: LERP, virtualScroll: brider });
     lenis.on('scroll', ScrollTrigger.update);
   },
-  fermer() { lenis?.destroy(); lenis = null; },
+  fermer() { lenis?.destroy(); lenis = bornes = null; trajet = false; },
+  // Tant que b = [haut, bas] est donné, la molette ne sort pas de là. Rend false pendant le trajet d'un lien, qui passe quand même
+  retenir(b) {
+    bornes = trajet ? null : b;
+    if (!bornes) return !trajet;
+    const cible = lenis?.targetScroll, bord = Math.max(b[0], Math.min(b[1], cible));
+    if (lenis && Math.abs(bord - cible) > 1 && Math.abs(bord - cible) < innerHeight * 2) lenis.scrollTo(bord, { lerp: LERP, programmatic: false });      // l'élan déjà pris s'arrête au bord
+    return true;
+  },
   vers(cible) {                                               // un élément (avec sa marge scroll-margin-top) ou une hauteur
     const y = typeof cible === 'number' ? cible : cible.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(cible).scrollMarginTop) || 0);
-    if (lenis) lenis.scrollTo(y, { duration: 1.3, easing: t => 1 - Math.pow(1 - t, 4) });
+    if (lenis) { trajet = true; lenis.scrollTo(y, { duration: 1.3, easing: t => 1 - Math.pow(1 - t, 4), onComplete: () => { trajet = false; } }); }
     else scrollTo({ top: y, behavior: vivant ? 'smooth' : 'auto' });
   },
 };

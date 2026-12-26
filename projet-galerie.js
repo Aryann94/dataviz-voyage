@@ -82,7 +82,7 @@ export async function creerGalerie(zone, photos) {
   function rendre(c, sorte) { if (c[sorte]) { gl.deleteTexture(c[sorte].texture); c[sorte] = null; } }
 
   // ----- Les places : chaque affiche a son centre sur une bande qui se referme sur elle-même -----
-  let W = 0, H = 0, tour = 1, choisie = 0, neuve = true;
+  let W = 0, H = 0, tour = 1, choisie = 0, neuve = true, aLaMain = false;
   const x = ressort(0, POIDS.libre, 1, 0.05);
   const autour = d => d - Math.round(d / tour) * tour;                     // l'écart le plus court sur la boucle
   const proche = v => cartes.reduce((m, c, i) => (Math.abs(autour(c.x - v)) < Math.abs(autour(cartes[m].x - v)) ? i : m), 0);
@@ -113,6 +113,7 @@ export async function creerGalerie(zone, photos) {
     const u = Math.abs(part) * 2, decale = Math.sign(part) * u * u * (3 - 2 * u) / 2;      // le nom attend un peu au centre, pour qu'on ait le temps de le lire
     e.style.transform = `translateX(${(-decale * 104).toFixed(2)}%)`;
     autre.style.transform = `translateX(${((part < 0 ? -1 : 1) * 104 - decale * 104).toFixed(2)}%)`;
+    if (i !== choisie && aLaMain) window.Sound?.cran?.(0.5, 0.8);      // une affiche passe au centre. Rien quand c'est la page qui défile
     choisie = i;
   }
   // Presque arrêtée : le lien change, et le lecteur d'écran lit le nom
@@ -168,9 +169,10 @@ export async function creerGalerie(zone, photos) {
   // ----- Les gestes -----
   let main = null, tenue = 0;                                              // main : le doigt ou la souris qui tient la bande. tenue : quand la caler
   const pousser = d => { x.but += d; tenue = performance.now() + 140; };
-  const aller = sens => { tenue = 0; demande = true; viser(suivante(proche(x.but), sens)); };
+  const aller = sens => { aLaMain = true; tenue = 0; demande = true; viser(suivante(proche(x.but), sens)); };
   bande.addEventListener('pointerdown', ev => {
     if (ev.button || main) return;
+    aLaMain = true;
     main = { id: ev.pointerId, x: ev.clientX, depart: ev.clientX, quand: ev.timeStamp, vitesse: 0 };
     x.but = x.v;                                                           // on la rattrape là où elle est
     bande.setPointerCapture(ev.pointerId); bande.classList.add('est-tenue');
@@ -193,7 +195,7 @@ export async function creerGalerie(zone, photos) {
   bande.addEventListener('pointerup', lacher); bande.addEventListener('pointercancel', lacher);
   bande.addEventListener('wheel', ev => {                                  // de côté seulement : vers le bas, c'est la page qui défile
     if (ev.ctrlKey || Math.abs(ev.deltaX) <= Math.abs(ev.deltaY)) return;
-    ev.preventDefault(); pousser(ev.deltaX * (ev.deltaMode ? 30 : 1));
+    ev.preventDefault(); aLaMain = true; pousser(ev.deltaX * (ev.deltaMode ? 30 : 1));
   }, { passive: false });
   zone.querySelectorAll('[data-sens]').forEach(b => b.addEventListener('click', () => aller(+b.dataset.sens)));
   addEventListener('keydown', ev => {
@@ -203,7 +205,7 @@ export async function creerGalerie(zone, photos) {
     ev.preventDefault(); aller(sens);
   });
   let y = scrollY;
-  addEventListener('scroll', () => { const d = scrollY - y; y = scrollY; if (visible && !main && Math.abs(d) < innerHeight) pousser(d * PAGE); }, { passive: true });
+  addEventListener('scroll', () => { const d = scrollY - y; y = scrollY; if (visible && !main && Math.abs(d) < innerHeight) { aLaMain = false; pousser(d * PAGE); } }, { passive: true });
 
   canvas.addEventListener('webglcontextlost', () => { coupe = true; zone.dispatchEvent(new Event('galerie:coupee')); });
   mesurer();

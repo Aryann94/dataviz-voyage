@@ -13,7 +13,7 @@ export function creerCiel(page) {
   gsap.ticker.add(t => {
     // La valise a son propre mur, et sa propre eau : tant qu'elle remplit l'écran, celle d'ici ne calcule rien
     const couvert = page.hidden || page.matches('.avec-valise, [data-attendre]') && valise.getBoundingClientRect().bottom >= innerHeight;
-    if (!couvert) trace.avancer(Math.min(0.05, t - avant));
+    if (!couvert) trace.avancer(Math.min(0.05, t - avant), page.matches('.avec-valise') && valise.getBoundingClientRect().bottom > 0 ? 0.065 : undefined);      // tant qu'on voit la scène, la même largeur de trace qu'elle (TRACE, projet-objets.js) : la tache passe d'un mur à l'autre sans se couper
     avant = t;
   });
 }

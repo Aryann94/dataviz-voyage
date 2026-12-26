@@ -5,6 +5,7 @@
 // Tous les textes sont dans projet.html. Sans WebGL ou sans les données, la page les affiche les uns sous les autres (projet.js, projet.css).
 import * as THREE from 'three';
 import { creerEau, souris, TRACEE, TONS } from './courant.js';
+import { defilement } from './quiz-mouvement.js';
 import { calme, borner, ressort, avancer } from './ressort.js';
 import { laisserFinir, premierDessin } from './chauffe.js';
 import { VUE, V, TRACE, BIAIS, MUR, C, AXES, U, SOMMETS, entre, part, rvb, piece, image, peindreTitre, peindrePhrase, creerValise, creerBoussole, creerGlobe, creerTicket, creerTapis, creerMachine, creerMur } from './projet-objets.js';
@@ -153,7 +154,7 @@ export async function creerPresentation(page, { lire, souffler = async () => {},
     canvas.addEventListener('click', ev => {
       const b = ecranDe(valise.g.position.x, V.h / 2, V.p / 2), u = H / hauteurVue(V.p / 2);
       if (Math.abs(ev.clientX - b.x) < V.l / 2 * u && Math.abs(ev.clientY - decale - b.y) < (V.h / 2 + 0.2) * u && saut.y < 0.02) { saut.v = 3.4; etiquette.vitesse += 5; }
-      else if (!suite?.clic(ev.clientX, ev.clientY - decale)) { const m = surMur(ev.clientX, ev.clientY); mur.choc(m.x, m.y, 1.1, 9); }
+      else if (!suite?.clic(ev.clientX, ev.clientY - decale)) { const m = surMur(ev.clientX, ev.clientY); mur.choc(m.x, m.y, 1.1, 9); window.Sound?.clic?.(); }
     });
   }
   // Où est la trace : les places de la souris depuis qu'une goutte met à disparaître, et de la marge pour le courant qui l'emporte
@@ -168,13 +169,42 @@ export async function creerPresentation(page, { lire, souffler = async () => {},
     return places.length > 0;
   }
 
+  // ----- Les sons (sound.js) : chacun part quand le défilement passe son moment, dans un sens ou dans l'autre. Un saut dans la page n'en joue aucun -----
+  const ROULEAU = 0.34, son = (nom, ...r) => window.Sound?.[nom]?.(...r);      // distance entre deux rouleaux du tapis
+  const MOMENTS = [
+    [T.entre[0], () => son('bip'), null],
+    [T.ouvre[0] + 0.004, () => son('loquets', true), () => son('loquets', false)],
+    ...[2, 1, 0].map((i, k) => { const f = () => son('tic', 0.35 + 0.25 * k, 0.45); return [T.sort[0] + (2 - i) * 0.011 + 0.012, f, f]; }),      // les trois objets sortent
+    // Les pays se colorent sur le globe : des notes douces qui montent, comme sur Passeports. Beaucoup pour le passeport français, deux pour l'afghan
+    ...[[T.francais, 7], [T.afghan, 2]].flatMap(([[a, b], n]) => Array.from({ length: n }, (_, i) => [a + (b - a) * (i + 1) / (n + 1), () => son('tic', 0.1 + 0.8 * i / 6, 0.3), null])),
+  ];
+  let pSon = null, tapisSon = 0, imprime = false, marque = 0, vue = false;      // marque : la graduation de la boussole sous l'aiguille
+  function sonner(p, tapis, dt) {
+    const d = pSon === null ? 1 : p - pSon, deroule = Math.abs(part(T.deroule, p) - part(T.deroule, pSon ?? p)), cran = Math.floor(tapis / ROULEAU);
+    if (d && Math.abs(d) < 0.06) for (const [m, aller, retour] of MOMENTS) if (pSon < m && p >= m) aller(); else if (pSon >= m && p < m) retour?.();
+    if (cran !== tapisSon && Math.abs(d) < 0.06) son('rouleau');
+    const force = Math.abs(d) < 0.06 && dt ? Math.min(1, deroule / dt / 2.2) : 0, sort = force > 0.02;      // le ticket se déroule : le bruit de l'imprimante suit le papier
+    if (sort || imprime) son('papier', sort ? force : 0);
+    imprime = sort; pSon = p; tapisSon = cran;
+  }
+  // La boussole (le quiz) : l'aiguille tourne en arrivant, et fait un petit cran à chaque graduation. Elle suit aussi la souris
+  function graduer(montree, a) {
+    if (montree && !vue) a.vitesse += 26;
+    const n = Math.round(a.v / (Math.PI / 6));
+    if (montree && n !== marque) son('cran', 0.35, 0.45);
+    marque = n; vue = montree;
+  }
+  const taire = () => { if (imprime) { imprime = false; son('papier', 0); } pSon = null; };
+
   // ----- Une image -----
   const fiche = un('.pj-fiche'), boiteNoms = un('.pj-noms'), noms = tous('.pj-noms a'), textes = tous('.pj-textes article'), cas = tous('.pj-cas > *');
   const vueAvant = new THREE.Vector3(), murAvant = { x: 0, y: 0, v: 0 };
   let tout = null, p = 0, xAvant = 0, vAvant = 0, lancee = calme, arrivee = calme ? 1 : 0, traceAvant = false;      // arrivee : la valise entre une seule fois, quand la page s'ouvre
   function dessiner(t, dt) {
     mesurer();
-    const course = Math.max(1, zone.offsetHeight - H), but = calme ? 0 : borner(0, 1, defile() / course) * (1 + PLUS);      // de 0 à 1 : la valise. Au-delà : la suite
+    const course = Math.max(1, zone.offsetHeight - H); let but = calme ? 0 : borner(0, 1, defile() / course) * (1 + PLUS);      // de 0 à 1 : la valise. Au-delà : la suite
+    // Le panneau n'a pas fini d'écrire : la molette attend. Au doigt, la page file toute seule, alors c'est le dessin qui attend, puis rattrape
+    if (suite && !calme) { const l = suite.limite?.map(s => 1 + s / ECRANS) ?? null; if (defilement.retenir(l?.map(v => v / (1 + PLUS) * course) ?? null) && l && tout !== null && Math.abs(but - tout) < 0.25) but = borner(l[0], l[1], but); }
     decale = -Math.max(0, defile() - course);
     tout = tout === null || calme || Math.abs(but - tout) > 0.25 ? but : tout + (but - tout) * (1 - Math.exp(-suivi * dt)); p = Math.min(1, tout);      // un saut dans la page ne rejoue pas toute la scène
     if (lancee && arrivee < 1) arrivee = p > 0.05 ? 1 : Math.min(1, arrivee + dt / 1.5);
@@ -193,7 +223,7 @@ export async function creerPresentation(page, { lire, souffler = async () => {},
     const entree = -((1 - borner(0, 1, arrivee)) ** 3) * (VH0 * camera.aspect / 2 + V.l), sortie = part(T.part, p) * (M.l + 3);
     const x = route + entree + sortie, vx = dt ? vAvant + ((x - xAvant) / dt - vAvant) * (1 - Math.exp(-12 * dt)) : 0, ax = dt ? borner(-40, 40, (vx - vAvant) / dt) : 0; xAvant = x; vAvant = vx;      // la vitesse est adoucie : la molette avance par à-coups, et l'élan de chaque image ferait trembler la valise
     let ay = 0;
-    if (saut.v || saut.y > 0) { saut.v -= 15 * dt; saut.y += saut.v * dt; ay = -15; if (saut.y <= 0) { const choc = -saut.v; saut.y = 0; saut.v = choc > 1.6 ? choc * 0.32 : 0; saut.e.vitesse -= choc * 0.55; if (choc > 1) mur.choc(x, 0.6, 2.2, choc * 3.6); ay = choc * 14; } }
+    if (saut.v || saut.y > 0) { saut.v -= 15 * dt; saut.y += saut.v * dt; ay = -15; if (saut.y <= 0) { const choc = -saut.v; saut.y = 0; saut.v = choc > 1.6 ? choc * 0.32 : 0; saut.e.vitesse -= choc * 0.55; if (choc > 1) mur.choc(x, 0.6, 2.2, choc * 3.6); if (choc > 0.5) son('pose', Math.min(1, choc / 3.4)); ay = choc * 14; } }
     avancer(saut.e, dt);
     const creux = 1.1 * (part(T.descend, p) - part(T.monte, p)); tapis.g.position.y = -creux;
     valise.g.position.set(x, saut.y - creux, 0);
@@ -205,6 +235,7 @@ export async function creerPresentation(page, { lire, souffler = async () => {},
     valise.porte.rotation.x = part(T.ouvre, p) * 1.75;
     etiquette.vitesse -= ax * 0.09 * dt * 6; avancer(etiquette, dt); valise.fil.rotation.z = borner(-1.2, 1.2, etiquette.v); valise.g.visible = p < T.part[1] + 0.005;
     U.uTapis.value = route + entree + fin * (XF - XM);
+    if (lancee && !calme) sonner(p, U.uTapis.value, dt);
 
     // ----- Les trois objets : rangés, puis montrés un par un, puis posés sur le tapis -----
     const c = part(T.tours[0], p) + part(T.tours[1], p), range = part(T.range, p), D = portrait ? VH1 * camera.aspect * 0.86 : 1.85, yM = M.bas + M.h / 2 + (portrait ? 0.5 : 0.15), grand = portrait ? Math.min(0.9, VH1 * camera.aspect / 1.95) : 0.92;
@@ -238,6 +269,7 @@ export async function creerPresentation(page, { lire, souffler = async () => {},
     // ----- Les textes suivent la scène -----
     const a0 = ecranDe(0, -0.17 - rail / 2 + 0.05, 1.23); fiche.style.transform = `translate(${(a0.x - W / 2).toFixed(1)}px, ${a0.y.toFixed(1)}px) translateY(-50%)`; fiche.style.visibility = a0.x < -W / 2 ? 'hidden' : '';
     const montre = p > T.sort[1] + 0.012 && p < T.range[0] ? Math.round(c) : -1;
+    if (lancee && !calme) graduer(montre === 0, aiguille);
     if (!calme) {
       noms.forEach((e, i) => { const b = ecranDe(objets[i].o.g.position.x, -0.17 - rail / 2 + 0.05, 1.23); e.style.transform = `translate(${b.x.toFixed(1)}px, ${b.y.toFixed(1)}px) translateY(-50%)`; e.style.visibility = fin > 0.02 && zoom < 0.2 ? '' : 'hidden'; });
       boiteNoms.style.clipPath = `inset(-3000px -9000px -3000px ${ecranDe(XM + machine.L, 0, machine.plan).x.toFixed(1)}px)`;      // la machine passe devant les noms
@@ -314,9 +346,9 @@ export async function creerPresentation(page, { lire, souffler = async () => {},
   if (calme) { new ResizeObserver(() => { if (!coupe && !page.hidden) dessiner(0, 0); }).observe(canvas); return; }
   const lancer = delai => { if (!lancee) { lancee = true; arrivee = -delai / 1.5; } };
   page.addEventListener('page:entree', () => { endormie = false; aDessiner = true; lancer(0.35); });
-  page.addEventListener('page:sortie', () => { endormie = true; if (enPassage) { enPassage = false; souris.ici = false; } });
+  page.addEventListener('page:sortie', () => { endormie = true; taire(); if (enPassage) { enPassage = false; souris.ici = false; } });
   const boucle = t => {
-    if (coupe || endormie || page.hidden || defile() > zone.offsetHeight) { avant = 0; return; }
+    if (coupe || endormie || page.hidden || defile() > zone.offsetHeight) { avant = 0; if (!page.hidden) taire(); return; }
     dessiner(t, avant ? Math.min(0.05, t - avant) : 0.016); avant = t;
   };
   if (window.gsap) gsap.ticker.add(boucle); else rendu.setAnimationLoop(ms => boucle(ms / 1000));

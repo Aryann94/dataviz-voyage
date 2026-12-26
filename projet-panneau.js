@@ -208,13 +208,15 @@ export async function creerPanneau({ scene, camera, canvas, zone, lire, mur, sou
     const avant = montre; montre = n;
     for (const q of cellules) {
       const f = dessin.faces[n][q.i], k = dessin.cles[n][q.i], pareil = avant >= 0 && k === q.cle; q.cle = k; q.but = f;
-      if (direct) { Object.assign(q, { face: f, tombe: false, t: 0, reste: 0, attend: 0 }); continue; }
+      if (direct) { Object.assign(q, { face: f, tombe: false, t: 0, reste: 0, attend: 0, etape: false }); continue; }
       if (pareil && !q.tombe && !q.reste) { q.face = f; continue; }      // même lettre : le volet ne bouge pas
-      q.reste = (k ? 3 : 2) + Math.floor(Math.random() * 4); if (!q.tombe) q.attend = q.c * 0.016 + q.r * 0.045 + Math.random() * 0.05;
+      q.etape = true; q.reste = (k ? 3 : 2) + Math.floor(Math.random() * 4); if (!q.tombe) q.attend = q.c * 0.016 + q.r * 0.045 + Math.random() * 0.05;
     }
   }
+  let enCours = false;      // les lettres d'une nouvelle étape tournent encore
+  let entendu = false;      // les volets ne claquent que si on voit le panneau
   function tourner(dt) {
-    let vif = false;
+    let vif = false, tombes = 0; enCours = false;
     for (const q of cellules) {
       if (q.reste > 0 || q.tombe) {
         vif = true;
@@ -223,16 +225,19 @@ export async function creerPanneau({ scene, camera, canvas, zone, lire, mur, sou
           if (!q.tombe) { q.tombe = true; q.t = 0; q.suite = q.reste > 1 ? hasard() : q.but; q.fin = q.reste <= 1; q.duree = q.fin ? DUREE * 1.5 : DUREE * (0.85 + Math.random() * 0.3); }
           q.t += dt / q.duree;
           if (q.t >= 1) {
+            tombes++;
             q.face = q.suite; q.reste = Math.max(0, q.reste - 1);
             if (q.reste) { q.t -= 1; q.suite = q.reste > 1 ? hasard() : q.but; q.fin = q.reste <= 1; if (q.fin) q.duree = DUREE * 1.5; } else { q.tombe = false; q.t = 0; if (q.face !== q.but) q.reste = 1; }
           }
         }
       }
+      if (q.etape) { if (q.reste > 0 || q.tombe) enCours = true; else q.etape = false; }
       // Le volet part doucement, tape en bas et rebondit un peu au dernier tour
       let a = 0; if (q.tombe) { const t = q.t; a = q.fin ? (t < 0.68 ? (t / 0.68) ** 2 * Math.PI : Math.PI - Math.sin((t - 0.68) / 0.32 * Math.PI) * 0.34) : t ** 1.7 * Math.PI; }
       const i = q.i, s = q.tombe ? q.suite : q.face; dessin.de[2 * i] = q.face[0]; dessin.de[2 * i + 1] = q.face[1]; dessin.vers[2 * i] = s[0]; dessin.vers[2 * i + 1] = s[1]; dessin.T[i] = a;
     }
     for (const n of ['aDe', 'aVers', 'aT']) volets.geometry.attributes[n].needsUpdate = true;
+    if (tombes && entendu) window.Sound?.volets?.(tombes);
     return vif;
   }
 
@@ -250,6 +255,8 @@ export async function creerPanneau({ scene, camera, canvas, zone, lire, mur, sou
   const poserPanneau = () => { pendu.position.set(G.x, G.y, 0); pendu.rotation.set(tourX.v - 0.03, tourY.v, balance.v * 0.2); ombre.position.set(G.x - 0.5 + tourY.v * 0.6, G.y - 0.62, MUR.z + 0.02); ombre.rotation.z = pendu.rotation.z; pendu.updateMatrixWorld(); };
   const suite = {
     ecrans: ECRANS, place, mesurer, clic, vif: false,
+    // Tant que les lettres tournent, on ne quitte pas l'étape : entre quels écrans défilés on peut aller. Dedans, on défile librement
+    get limite() { return enCours && !loin && etape >= 0 ? [etape ? MONTE[1] + etape * PAS + 0.005 : -1e3, MONTE[1] + (etape + 1) * PAS - 0.01] : null; },
     // s : les écrans défilés depuis la fin de la valise. Rend le chemin fait par la caméra, de 0 à 1
     avancer(dt, s, souris) {
       const chemin = part(MONTE, s); loin = s < MONTE[0];
@@ -260,6 +267,7 @@ export async function creerPanneau({ scene, camera, canvas, zone, lire, mur, sou
       if (la && avant.la && (souris.x !== avant.x || souris.y !== avant.y)) { const d = Math.ceil(Math.hypot(souris.x - avant.x, souris.y - avant.y) / 14), m = Math.min(d, 30); for (let i = 1; i <= m; i++) frole(avant.x + (souris.x - avant.x) * i / m, avant.y + (souris.y - avant.y) * i / m); }
       avant.la = la; if (la) { avant.x = souris.x; avant.y = souris.y; }
       let vif = false; for (const r of [tourX, tourY, balance]) vif = avancer(r, dt) || vif;
+      entendu = chemin > 0.4 && s < ECRANS + 0.5;
       suite.vif = tourner(dt) || vif || chemin < 1; poserPanneau(); return chemin;
     },
   };

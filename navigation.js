@@ -396,9 +396,10 @@ const Pages = (() => {
   // Le menu se replie quand on descend et revient quand on remonte. L'accueil le garde toujours : on y défile dans une seule scène.
   let hauteur = 0;
   addEventListener('scroll', () => {
-    if (occupe || Math.abs(scrollY - hauteur) < 8) return;
-    racine.classList.toggle('menu-replie', actuelle !== pages.get('index.html') && scrollY > hauteur && scrollY > 120);
-    hauteur = scrollY;
+    const y = Math.max(0, Math.min(scrollY, racine.scrollHeight - innerHeight));      // sans le rebond d'un iPhone : son retour passait pour une remontée
+    if (occupe || Math.abs(y - hauteur) < 8) return;
+    racine.classList.toggle('menu-replie', actuelle !== pages.get('index.html') && y > hauteur && y > 120);
+    hauteur = y;
   }, { passive: true });
 
   marquer(cle(location.href));

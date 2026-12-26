@@ -93,8 +93,8 @@ html.lenis-stopped { overflow: clip; }                  /* le défilement doux (
 .debut:focus { outline: none; }
 @media (max-width: 760px) {                             /* téléphone : en bas, à côté du bouton son */
   .menu { left: 16px; top: auto; bottom: max(24px, env(safe-area-inset-bottom)); translate: none; padding: 4px 4px 12px; font-size: .88rem; }
-  .menu-replie .menu:not(:focus-within), .menu-replie .sound-toggle:not(:focus-visible) { top: auto; bottom: -96px; }
-  .menu-replie .sound-volume:not(:focus-within) { display: none; }
+  :is(.menu-replie, .au-pied) .menu:not(:focus-within), :is(.menu-replie, .au-pied) .sound-toggle:not(:focus-visible) { top: auto; bottom: -96px; }
+  :is(.menu-replie, .au-pied) .sound-volume:not(:focus-within) { display: none; }
   .menu a { padding: 7px 8px; }
   .menu a:first-child > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* le logo seul, « Accueil » reste lu */
 }

@@ -246,10 +246,10 @@ export function creerTrace({ classe = 'trace', teinte, tons = TONS.jour } = {}) 
   canvas.addEventListener('webglcontextlost', () => { coupe = true; canvas.remove(); });
   return {
     canvas,
-    avancer(dt) {
+    avancer(dt, large) {
       const l = canvas.clientWidth, h = canvas.clientHeight;
       if (coupe || !l || !h) return false;
-      const vif = eau.avancer(dt, canvas.getBoundingClientRect());
+      const vif = eau.avancer(dt, canvas.getBoundingClientRect(), large);
       if (!vif && vide) return false;
       const f = Math.min(devicePixelRatio || 1, 2), L = Math.round(l * f), H = Math.round(h * f);
       if (L !== canvas.width || H !== canvas.height) { canvas.width = L; canvas.height = H; }

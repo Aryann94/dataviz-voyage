@@ -14,7 +14,8 @@ const SOUND = {
   },
   depart: 70,                                    // le curseur de volume à la première visite, sur 100
   volume: { master: 1.3, music: 0.28, wind: 0.45, whoosh: 0.7, ui: 0.25,
-            cran: 0.18, tampon: 0.5, avion: 0.14, papier: 0.3, ciseaux: 0.3 },
+            cran: 0.18, tampon: 0.5, avion: 0.14, papier: 0.3, ciseaux: 0.3,
+            volet: 0.24, valise: 0.4, rouleau: 0.16, bip: 0.2 },      // la page Projet
   survol: { force: 0.3, arret: 80 },             // un pays, une ligne : 30 % du tic d'un bouton, et seulement si la souris y reste 80 ms
   notes:  [587, 659, 784, 880, 988, 1175, 1319, 1568, 1760, 1976],   // ré mi sol la si, deux fois : des notes de la musique, pour ne jamais sonner faux avec elle
   wind:   { low: 250, high: 1400, rest: 0.1 },   // bande du vent (Hz) : au repos, à pleine vitesse ; part du vent au repos
@@ -281,6 +282,28 @@ const Sound = (() => {
       note(3150, 3100, V.ciseaux * 0.16, { quand: 0.085, duree: 0.09 });
       note(5230, 5180, V.ciseaux * 0.1, { quand: 0.085, duree: 0.07 });
     },
+    // ----- La page Projet -----
+    volets(n) {                                  // le panneau de départs : n volets viennent de tomber. Beaucoup à la fois font un crépitement, un seul fait un petit clac
+      if (tropTot('volets', 0.013)) return;
+      const h = Math.random(), force = V.volet * (0.4 + 0.6 * Math.min(1, n / 6)) * (0.6 + 0.4 * Math.random()), quand = 0.008 * Math.random();
+      frotter(2100 + 1300 * h, 1300 + 500 * h, force * 1.6, { quand, duree: 0.024, attaque: 0.002, pince: 1.2 });
+      note(430 + 170 * h, 280, force * 0.7, { quand, duree: 0.026, attaque: 0.002, forme: 'triangle' });
+    },
+    rouleau() {                                  // un rouleau du tapis passe sous la valise
+      if (tropTot('rouleau', 0.05)) return;
+      note(230 + 40 * Math.random(), 160, V.rouleau, { duree: 0.05, forme: 'triangle' });
+      frotter(950, 600, V.rouleau * 1.5, { duree: 0.035 });
+    },
+    bip() { note(1175, 1174, V.bip, { duree: 0.16, attaque: 0.01, echo: 0.25 }); },      // la machine a vu la valise
+    loquets(ouvre = true) {                      // les deux loquets sautent, puis le cuir s'écarte. À la fermeture, le cuir d'abord
+      const clac = quand => { frotter(3400, 2000, V.valise * 0.7, { quand, duree: 0.024 }); note(860, 430, V.valise * 0.4, { quand, duree: 0.045, forme: 'triangle' }); };
+      frotter(ouvre ? 420 : 800, ouvre ? 800 : 420, V.valise * 0.5, { quand: ouvre ? 0.13 : 0, duree: 0.24, attaque: 0.09, pince: 0.7 });
+      clac(ouvre ? 0 : 0.2); clac(ouvre ? 0.085 : 0.27);
+    },
+    pose(force = 1) {                            // la valise retombe
+      note(210, 85, V.valise * 1.5 * force, { duree: 0.17, forme: 'triangle' });
+      frotter(900, 320, V.valise * 1.3 * force, { duree: 0.09, pince: 0.6 });
+    },
   };
   // Tout est muet tant que le son est coupé, et un bruitage raté n'arrête jamais la page qui l'a demandé
   const permis = Object.fromEntries(Object.entries(bruitages).map(([nom, f]) => [nom, (...r) => { try { if (joue()) f(...r); } catch (e) { console.warn('Son :', nom, e); } }]));
@@ -384,7 +407,7 @@ const Sound = (() => {
   let tenue = false;                                 // une touche du clavier gardée enfoncée se répète : un seul bruit, au début
   document.addEventListener('keydown', e => { tenue = e.repeat; }, true);
   document.addEventListener('keyup', () => { tenue = false; }, true);
-  document.addEventListener('click', e => { if (!tenue && e.target.closest?.('button')) permis.clic(); });
+  document.addEventListener('click', e => { if (!tenue && e.target.closest?.('button, a[download]')) permis.clic(); });
 
   // Le son de la dernière visite revient. Sur l'accueil, il attend que les nuages s'ouvrent (gate.js)
   if (voulu) { if (document.querySelector('.pl-gate')) autorise(); else setOn(true); }
